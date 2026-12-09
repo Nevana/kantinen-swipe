@@ -39,3 +39,9 @@ test('Seite bleibt für Suchmaschinen gesperrt (noindex im Build)', async () => 
 test('Datumsauswahl-Eingabe ist entfernt (nur Tagesleiste)', async () => {
   assert.ok(!(await read('index.html')).includes('type="date"'));
 });
+
+test('Build schreibt Sicherheits-Header als dist/_headers', async () => {
+  const build = await readFile(path.join(ROOT, 'build-static.js'), 'utf8');
+  assert.match(build, /_headers/);
+  assert.match(build, /SECURITY_HEADERS/);
+});

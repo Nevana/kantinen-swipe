@@ -41,7 +41,7 @@ Live unter **Cloudflare-Pages-Seite** (Cloudflare-Pages-Projekt `kantinen-swipe`
 
 `.github/workflows/update.yml` baut die statische Version und lädt sie per `wrangler pages deploy` zu Cloudflare Pages hoch:
 
-- **Zeitplan:** Mo–Fr von 9:00 bis 12:00 Uhr (deutsche Zeit) alle 15 Minuten. Sonst läuft nichts, auch nicht am Wochenende. GitHub rechnet in UTC ohne Sommerzeit, deshalb startet der Plan von 8 bis 12 Uhr UTC und der erste Schritt prüft die deutsche Uhrzeit selbst. Geplante Läufe startet GitHub oft ein paar Minuten verspätet.
+- **Zeitplan:** Mo–Fr von 9:00 bis 12:00 Uhr (deutsche Zeit) alle 15 Minuten. Sonst läuft nichts, auch nicht am Wochenende. GitHub rechnet in UTC ohne Sommerzeit, deshalb startet der Plan von 7 bis 11 Uhr UTC (Sommer 9–13, Winter 8–12 Uhr Berlin) und der erste Schritt prüft die deutsche Uhrzeit selbst. Geplante Läufe startet GitHub oft ein paar Minuten verspätet.
 - **Außerdem:** bei jedem Push auf `main` und manuell unter *Actions → Speiseplan aktualisieren → Run workflow*.
 - **Bilder** werden zwischen den Läufen im Actions-Cache aufgehoben, pro Lauf werden nur neue Bilder geladen.
 - **Fällt die API aus,** schlägt der Lauf fehl und die zuletzt veröffentlichte Seite bleibt online.
@@ -74,9 +74,11 @@ Intervall oder Zeitfenster ändern: In `update.yml` die Zeile `cron:` (in UTC) u
 
 | Endpunkt | Beschreibung |
 |---|---|
-| `GET /api/menu?date=YYYY-MM-DD&location=ffm` | Alle Gerichte des Tages aus allen Bistros des Standorts (`ffm` = Frankfurt, Standard; `dus` = Düsseldorf, `han` = Hannover), mit internem/externem Preis, Labels und Allergenen. Ein ausgefallenes Bistro landet in `errors[]`, die anderen kommen trotzdem. Ungültiges Datum oder unbekannter Standort: 400. Alle Bistros des Standorts ausgefallen: 502. Cache: 10 min pro Standort und Tag. |
-| `GET /api/image/:restaurantId/:detailId` | Gerichtsbild (PNG/JPEG, aus Base64 dekodiert) mit `Cache-Control: public, max-age=86400`. restaurantId ist auf die Bistros der bekannten Standorte beschränkt (Whitelist), sonst 400. Kein Bild: 404. Server-Cache: 24 h. |
+| `GET /api/menu?date=YYYY-MM-DD&location=ffm` | Alle Gerichte des Tages aus allen Bistros des Standorts (`ffm` = Frankfurt, Standard; `dus` = Düsseldorf, `han` = Hannover), mit internem/externem Preis, Labels und Allergenen. Ein ausgefallenes Bistro landet in `errors[]`, die anderen kommen trotzdem. Ungültiges Datum (auch mehr als 31 Tage zurück oder 62 Tage voraus) oder unbekannter Standort: 400. Alle Bistros des Standorts ausgefallen: 502. Cache: 10 min pro Standort und Tag. |
+| `GET /api/image/:restaurantId/:detailId` | Gerichtsbild (PNG/JPEG, aus Base64 dekodiert) mit `Cache-Control: public, max-age=86400`. restaurantId ist auf die Bistros der bekannten Standorte beschränkt (Whitelist), sonst 400. Nur für Gerichte, die der Server im Menü geliefert hat, sonst 404 (kein Abfragen beliebiger IDs). Kein Bild: 404. Server-Cache: 24 h. |
 | alles andere | statische Dateien aus `public/` |
+
+Alle Antworten tragen Sicherheits-Header (`nosniff`, `Referrer-Policy`, `Content-Security-Policy`) aus `headers.js`. Der statische Build schreibt sie als `dist/_headers` für Cloudflare Pages. Der Server-Cache ist auf 500 Einträge begrenzt.
 
 ### Neuen Standort ergänzen
 
@@ -129,6 +131,7 @@ Das Feld im Menü-JSON heißt `protein: number | null`.
 
 ```
 server.js          Server + Proxy + Cache (node:http, fetch)
+headers.js         Sicherheits-Header (Server und `dist/_headers`)
 locations.js       Standorte und ihre Restaurants (IDs, Screens), von Server und Build genutzt
 kcal.js            Kalorien-Faustregeln
 protein.js         Protein-Faustregeln
