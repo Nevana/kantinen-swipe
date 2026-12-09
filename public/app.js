@@ -45,6 +45,8 @@ const els = {
 // Kategorien (vom Server je Gericht geliefert). Standardfilter: nur Hauptgerichte.
 const CATEGORIES = ['Hauptgericht', 'Suppe', 'Salat', 'Beilage', 'Dessert', 'Snack', 'Getränk'];
 const CATEGORY_PLURAL = { Hauptgericht: 'Hauptgerichte', Suppe: 'Suppen', Salat: 'Salate', Beilage: 'Beilagen', Dessert: 'Desserts', Snack: 'Snacks', Getränk: 'Getränke' };
+// Dativ Plural für „3 von 5 … geliked“
+const CATEGORY_DATIVE = { Hauptgericht: 'Hauptgerichten', Suppe: 'Suppen', Salat: 'Salaten', Beilage: 'Beilagen', Dessert: 'Desserts', Snack: 'Snacks', Getränk: 'Getränken' };
 // Ernährung: jede Stufe schließt die strengeren ein (vegan ⊂ vegetarisch ⊂ pescetarisch ⊂ alles).
 // diet/dietGuess kommen vom Server (diet.js); fehlt diet (alter Snapshot), zählt das Gericht nur bei „Alles“.
 const DIETS = {
@@ -631,6 +633,8 @@ function renderSummary() {
         rm.title = 'Aus Favoriten entfernen';
         rm.setAttribute('aria-label', `${d.name} aus Favoriten entfernen`);
         rm.addEventListener('click', () => {
+          // erst löschen, damit die Entfernung ans Ende des Verlaufs rückt und Undo sie zuerst zurücknimmt
+          delete state.decisions[d.key];
           state.decisions[d.key] = 'dislike';
           saveDecisions();
           renderSummary();
@@ -641,9 +645,9 @@ function renderSummary() {
       list.append(group);
     }
   }
-  const what = state.filter.length === 1 ? CATEGORY_PLURAL[state.filter[0]] : 'Gerichten';
+  const what = state.filter.length === 1 ? CATEGORY_DATIVE[state.filter[0]] : 'Gerichten';
   const adj = DIETS[state.diet].adj;
-  els.summaryCount.textContent = `${liked.length} von ${total} ${adj ? adj + ' ' : ''}${what === 'Hauptgerichte' ? 'Hauptgerichten' : what} geliked`;
+  els.summaryCount.textContent = `${liked.length} von ${total} ${adj ? adj + ' ' : ''}${what} geliked`;
   els.undoSummary.hidden = decidedKeys().length === 0;
 }
 
@@ -665,13 +669,13 @@ function setDiet(key) {
 }
 function openDietMenu(btn) {
   dietMenu.textContent = '';
+  // Anzahl in den aktiven Kategorien, also genau so viele Karten, wie man dann im Stapel hätte
+  const inCats = state.allDishes.filter((x) => state.filter.includes(categoryOf(x)));
   for (const [key, d] of Object.entries(DIETS)) {
     const item = el('button', 'diet-item');
     item.type = 'button';
     item.setAttribute('role', 'menuitemradio');
     item.setAttribute('aria-checked', String(key === state.diet));
-    // Anzahl in den aktiven Kategorien, also genau so viele Karten, wie man dann im Stapel hätte
-    const inCats = state.allDishes.filter((x) => state.filter.includes(categoryOf(x)));
     const n = d.allow ? inCats.filter((x) => d.allow.includes(x.diet)).length : inCats.length;
     item.append(el('span', 'diet-item-icon', d.icon));
     const txt = el('span', 'diet-item-text');
@@ -822,7 +826,8 @@ function askConfirm(text) {
     const backdrop = (e) => { if (e.target === els.confirm) close(false); };
     const esc = (e) => {
       if (e.key === 'Escape') { e.stopPropagation(); close(false); }
-      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopPropagation(); // nicht swipen, solange der Dialog offen ist
+      // nicht swipen oder rückgängig machen, solange der Dialog offen ist
+      else if (['ArrowLeft', 'ArrowRight', 'z', 'Backspace'].includes(e.key)) e.stopPropagation();
     };
     els.confirmYes.addEventListener('click', yes);
     els.confirmNo.addEventListener('click', no);
