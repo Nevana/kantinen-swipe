@@ -42,6 +42,13 @@ before(async () => {
   if (!chromium) return;
   srv = await startServer();
   browser = await chromium.launch();
+  // Die Kurzanleitung soll die übrigen Tests nicht verdecken: Standard ist „schon gesehen“.
+  const neu = browser.newContext.bind(browser);
+  browser.newContext = async ({ intro, ...opts } = {}) => {
+    const ctx = await neu(opts);
+    if (!intro) await ctx.addInitScript(() => localStorage.setItem('swipe-intro', '1'));
+    return ctx;
+  };
 });
 after(async () => {
   await browser?.close();
@@ -799,4 +806,23 @@ test('Abgebrochener Tipp: ein späterer click ohne neuen Tipp öffnet nichts', {
   await page.waitForTimeout(150);
   assert.equal(await page.locator('.lightbox:not([hidden])').count(), 0, 'alter Tipp hat noch ein Overlay geöffnet');
   await close();
+});
+
+test('Kurzanleitung: kommt beim ersten Besuch genau einmal und blockiert das Swipen im Hintergrund', { skip }, async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, intro: true });
+  const page = await ctx.newPage();
+  await page.route('**/api/menu*', (r) => r.fulfill({ json: menu() }));
+  await page.route('**/img.svg', (r) => r.fulfill({ contentType: 'image/svg+xml', body: SVG }));
+  await page.goto(srv.base + '/');
+  await page.waitForSelector('.card.top');
+  assert.ok(await page.locator('#intro').isVisible(), 'Kurzanleitung fehlt beim ersten Besuch');
+  assert.equal(await page.evaluate(() => localStorage.getItem('swipe-intro')), '1');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.textContent('#progress'), '1 / 9', 'Pfeiltaste hat im Hintergrund gewischt');
+  await page.keyboard.press('Escape');
+  assert.ok(!(await page.locator('#intro').isVisible()));
+  await page.reload();
+  await page.waitForSelector('.card.top');
+  assert.ok(!(await page.locator('#intro').isVisible()), 'Kurzanleitung kam ein zweites Mal');
+  await ctx.close();
 });

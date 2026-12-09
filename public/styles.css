@@ -421,6 +421,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent-text
 }
 .modal-box p { margin: 0 0 18px; font-size: 1rem; line-height: 1.4; }
 .modal-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+.intro-title { margin: 0 0 10px; font-size: 1.15rem; }
+.intro-list { margin: 0 0 18px; padding-left: 20px; font-size: 1rem; line-height: 1.5; }
 .pill-btn.danger { background: var(--nope-fill); }
 .snapshot-note { text-align: center; font-size: .78rem; margin: 0 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 

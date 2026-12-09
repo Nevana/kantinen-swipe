@@ -1534,7 +1534,38 @@ $('day-title').addEventListener('click', () => {
   if (fatTaps >= 5) { fatTaps = 0; setFat(!state.fat); }
 });
 
+// ---------- Kurzanleitung beim ersten Besuch ----------
+// Kommt genau einmal: der Schlüssel wird schon beim Anzeigen gesetzt, nicht erst beim Schließen.
+const INTRO_KEY = 'swipe-intro';
+function showIntro() {
+  try {
+    if (localStorage.getItem(INTRO_KEY)) return;
+    localStorage.setItem(INTRO_KEY, '1');
+  } catch { return; } // ohne Speicher lieber nie zeigen als bei jedem Besuch
+  const box = $('intro');
+  const ok = $('intro-ok');
+  const prevFocus = document.activeElement;
+  box.hidden = false;
+  ok.focus();
+  const close = () => {
+    box.hidden = true;
+    box.removeEventListener('click', backdrop);
+    ok.removeEventListener('click', close);
+    document.removeEventListener('keydown', key, true);
+    if (prevFocus && prevFocus.focus) prevFocus.focus();
+  };
+  const backdrop = (e) => { if (e.target === box) close(); };
+  const key = (e) => {
+    if (e.key === 'Escape') { e.stopPropagation(); close(); }
+    else if (['ArrowLeft', 'ArrowRight', 'z', 'Backspace'].includes(e.key)) e.stopPropagation(); // nicht im Hintergrund swipen
+  };
+  ok.addEventListener('click', close);
+  box.addEventListener('click', backdrop);
+  document.addEventListener('keydown', key, true);
+}
+
 // ---------- Start ----------
+showIntro();
 detectLocation();
 buildDayStrip();
 const fromHash = location.hash.slice(1);
