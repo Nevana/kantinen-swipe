@@ -557,17 +557,27 @@ test('Kategorien: abgewählte Zeile ist nicht grau (nur der Haken zeigt den Zust
   await close();
 });
 
-test('Hell/Dunkel schaltet nur zwischen zwei Modi, Farbthema getrennt davon', { skip }, async () => {
+test('Design schaltet System → Hell → Dunkel reihum, Farbthema getrennt davon', { skip }, async () => {
   const { page, close } = await open(390);
   const root = (a) => page.evaluate((n) => document.documentElement.dataset[n] || null, a);
   const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const stored = () => page.evaluate(() => localStorage.getItem('swipe-theme'));
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.reload();
+  assert.equal(await stored(), null, 'Standard: System');
+  assert.equal(await root('theme'), 'dark', 'System folgt dem Gerät (dunkel)');
+  await page.click('#theme-btn');
+  assert.equal(await root('theme'), 'light');
+  assert.equal(await stored(), 'light');
+  await page.click('#theme-btn');
+  assert.equal(await root('theme'), 'dark');
+  assert.equal(await stored(), 'dark');
+  await page.click('#theme-btn');
+  assert.equal(await stored(), null, 'dritter Tipp: zurück zu System');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'light', null, { timeout: 2000 });
+  assert.equal(await root('theme'), 'light', 'System folgt Änderungen des Geräts');
   const t0 = await root('theme');
-  await page.click('#theme-btn');
-  const t1 = await root('theme');
-  assert.notEqual(t0, t1);
-  await page.click('#theme-btn');
-  assert.equal(await root('theme'), t0, 'zweiter Tipp geht zurück (kein System-Zustand)');
-  assert.equal(await page.evaluate(() => localStorage.getItem('swipe-theme')), t0);
   // Farbthema wählen, Hell/Dunkel bleibt
   const bgClassic = await bg();
   await page.click('#palette-btn');
@@ -596,12 +606,13 @@ test('Hell/Dunkel schaltet nur zwischen zwei Modi, Farbthema getrennt davon', { 
   assert.equal(await root('theme'), t0);
   assert.notEqual(await bg(), bgClassic);
   assert.equal(await page.evaluate(() => localStorage.getItem('swipe-palette')), 'nordic');
-  await page.click('#theme-btn');
+  await page.click('#theme-btn'); // System → Hell
   assert.equal(await root('palette'), 'nordic');
+  await page.emulateMedia({ colorScheme: 'dark' });
   // bleibt nach Neuladen, ohne Aufblitzen (gesetzt vor dem ersten Zeichnen)
   await page.reload();
   assert.equal(await root('palette'), 'nordic');
-  assert.equal(await root('theme'), t1);
+  assert.equal(await root('theme'), 'light', 'feste Wahl Hell gilt trotz dunklem System');
   // Klassisch entfernt die Wahl wieder; Esc schließt das Menü
   await page.click('#palette-btn');
   await page.click('#palette-menu .diet-item:nth-child(1)');

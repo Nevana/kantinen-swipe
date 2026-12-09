@@ -1244,32 +1244,32 @@ window.addEventListener('hashchange', () => {
   if (isValidISO(h) && h !== state.date) selectDate(h);
 });
 
-// ---------- Design: Hell / Dunkel (ohne gespeicherte Wahl folgt es dem System) ----------
+// ---------- Design: System / Hell / Dunkel (Standard: System, folgt dem Gerät) ----------
 const THEME_KEY = 'swipe-theme';
 const THEME_UI = {
-  light: { icon: '☀️', label: 'Hell', other: 'dark' },
-  dark: { icon: '🌙', label: 'Dunkel', other: 'light' },
+  system: { icon: '🖥️', label: 'System', next: 'light' },
+  light: { icon: '☀️', label: 'Hell', next: 'dark' },
+  dark: { icon: '🌙', label: 'Dunkel', next: 'system' },
 };
 const darkQuery = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
 const themeBtn = $('theme-btn');
 function loadTheme() {
   try {
     const t = localStorage.getItem(THEME_KEY);
-    return t === 'light' || t === 'dark' ? t : null; // null (auch altes "system"): System
+    return t === 'light' || t === 'dark' ? t : 'system'; // nichts gespeichert (auch altes "system"): System
   } catch {
-    return null;
+    return 'system';
   }
 }
 let themeMode = loadTheme();
 function currentTheme() {
-  return themeMode || (darkQuery?.matches ? 'dark' : 'light');
+  return themeMode === 'system' ? (darkQuery?.matches ? 'dark' : 'light') : themeMode;
 }
 function applyTheme() {
-  const cur = currentTheme();
-  document.documentElement.dataset.theme = cur;
+  document.documentElement.dataset.theme = currentTheme();
   syncThemeColor();
-  const ui = THEME_UI[cur];
-  const next = THEME_UI[ui.other];
+  const ui = THEME_UI[themeMode];
+  const next = THEME_UI[ui.next];
   themeBtn.textContent = ui.icon;
   themeBtn.setAttribute('aria-label', `Design: ${ui.label}. Tippen für ${next.label}`);
   themeBtn.title = `Design: ${ui.label} (tippen für ${next.label})`;
@@ -1280,15 +1280,16 @@ function syncThemeColor() {
   if (c) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', c);
 }
 themeBtn.addEventListener('click', () => {
-  themeMode = THEME_UI[currentTheme()].other;
+  themeMode = THEME_UI[themeMode].next;
   try {
-    localStorage.setItem(THEME_KEY, themeMode);
+    if (themeMode === 'system') localStorage.removeItem(THEME_KEY);
+    else localStorage.setItem(THEME_KEY, themeMode);
   } catch {
     /* ohne Speicher gilt die Wahl nur bis zum Neuladen */
   }
   applyTheme();
 });
-darkQuery?.addEventListener?.('change', () => !themeMode && applyTheme());
+darkQuery?.addEventListener?.('change', () => themeMode === 'system' && applyTheme());
 applyTheme();
 
 // ---------- Farbthema (unabhängig von Hell/Dunkel) ----------
