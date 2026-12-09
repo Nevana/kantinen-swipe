@@ -301,8 +301,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 .nearby-main::-webkit-details-marker { display: none; }
 .nearby-main:hover, .nearby-main:focus-visible { background: var(--chip); }
 .nearby-item[open] .nearby-go { transform: rotate(180deg); }
-.nearby-body { display: grid; gap: 8px; padding: 0 12px 12px; justify-items: center; text-align: center; }
-.nearby-lokal { display: flex; flex-direction: column; align-items: center; font-size: .95rem; }
+.nearby-body { display: grid; gap: 10px; padding: 14px 16px 12px; justify-items: center; text-align: center; }
+.nearby-lokal { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: .95rem; }
 .nearby-map { display: inline-flex; align-items: center; min-height: 40px; color: var(--accent); font-weight: 600; text-decoration: none; }
 .nearby-icon { font-size: 1.6rem; width: 40px; text-align: center; flex: none; }
 .nearby-go { width: 40px; text-align: center; font-size: 1.1rem; }
