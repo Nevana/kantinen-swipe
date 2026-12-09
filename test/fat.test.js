@@ -6,10 +6,10 @@ const f = (name, description = '', category) => estimateFat({ name, description,
 
 test('fett: Baukasten zählt Hauptkomponente, Beilage und Extras zusammen', () => {
   assert.equal(f('Fish & Chips', 'Kräuter-Senf-Remoulade | Zitrone', 'Hauptgericht'), 50);
-  assert.equal(f('Schweineschnitzel "Wiener Art" |', 'Pommes frites | Zitrone', 'Hauptgericht'), 45);
+  assert.equal(f('Schweineschnitzel "Wiener Art" |', 'Pommes frites | Zitrone', 'Hauptgericht'), 50);
   assert.equal(f('Hähnchenbrust | Wokgemüse | Bratnudeln', '', 'Hauptgericht'), 20);
   assert.equal(f('Currywurst [Bock oder Brat] | hausgemachte Sauce | Pommes frites', '', 'Hauptgericht'), 60); // nicht als Curry mit Reis
-  assert.equal(f('Fleischkäse', 'Bratkartoffeln | Spiegelei', 'Hauptgericht'), 45); // kein Käse-Extra
+  assert.equal(f('Fleischkäse', 'Bratkartoffeln | Spiegelei', 'Hauptgericht'), 65); // kein Käse-Extra, Spiegelei zählt dazu
   assert.equal(f('Käsekuchen', '', 'Dessert'), f('Cheesecake', '', 'Dessert'));
   assert.ok(f('Ofenkartoffel | überbacken | Schmand | Cheddar', '', 'Hauptgericht') > f('Ofenkartoffel', '', 'Hauptgericht'));
   assert.ok(f('Hähnchenbrust |', 'Pommes frites', 'Hauptgericht') > f('Hähnchenbrust |', 'Reis', 'Hauptgericht'));
@@ -17,10 +17,10 @@ test('fett: Baukasten zählt Hauptkomponente, Beilage und Extras zusammen', () =
 
 test('fett: Suppe, Dessert, Beilage, Getränk', () => {
   assert.equal(f('Salzkartoffeln', '', 'Beilage'), 1);
-  assert.equal(f('Pommes frites', '', 'Beilage'), 15);
+  assert.equal(f('Pommes frites', '', 'Beilage'), 20);
   assert.equal(f('Obstsalat', '', 'Dessert'), 0);
-  assert.equal(f('Mousse au Chocolate', '', 'Dessert'), 20);
-  assert.equal(f('Milchreis | Erdbeerragout', '', 'Dessert'), 7);
+  assert.equal(f('Mousse au Chocolate', '', 'Dessert'), 15);
+  assert.equal(f('Milchreis | Erdbeerragout', '', 'Dessert'), 5);
   assert.equal(f('Holunder-Limonade', '', 'Getränk'), 0);
   assert.ok(estimateFat({ name: 'Tomatencreme Suppe', category: 'Suppe', slot: 'Suppe Groß' }) > f('Tomatencreme Suppe', '', 'Suppe'));
 });

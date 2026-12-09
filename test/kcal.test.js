@@ -6,12 +6,12 @@ const k = (name, description = '', category, priceIntern = null) => estimateKcal
 
 test('kcal: Baukasten zählt Hauptkomponente, Beilage und Soße zusammen', () => {
   // Komponenten statt eines einzelnen Stichworts: früher 150 bzw. 200, weil nur „Kartoffel“ bzw. „Reis“ zählte
-  assert.equal(k('Entenkeule', 'Orangenjus | Petersilienwurzelpüree | glacierte Karotten', 'Hauptgericht'), 850);
-  assert.equal(k('Fleischkäse', 'Bratkartoffeln | Spiegelei', 'Hauptgericht'), 700); // „Käse“ in Fleischkäse ist kein Käse
-  assert.equal(k('Currywurst | Sauce | Pommes frites', '', 'Hauptgericht'), 900); // Currywurst ist kein Curry-Gericht
+  assert.equal(k('Entenkeule', 'Orangenjus | Petersilienwurzelpüree | glacierte Karotten', 'Hauptgericht'), 1000);
+  assert.equal(k('Fleischkäse', 'Bratkartoffeln | Spiegelei', 'Hauptgericht'), 850); // „Käse“ in Fleischkäse ist kein Käse, Spiegelei zählt als Extra
+  assert.equal(k('Currywurst | Sauce | Pommes frites', '', 'Hauptgericht'), 950); // Currywurst ist kein Curry-Gericht
   assert.equal(k('Königsberger Klopse | Kapernsauce | Reis | Rote Bete-Salat', '', 'Hauptgericht'), 750);
   // Beilage steht in der Beschreibung
-  assert.equal(k('Schweineschnitzel "Wiener Art" |', 'Pommes frites | Zitrone', 'Hauptgericht'), 900);
+  assert.equal(k('Schweineschnitzel "Wiener Art" |', 'Pommes frites | Zitrone', 'Hauptgericht'), 950);
   assert.ok(k('Hähnchenbrust |', 'Pommes frites | Sauce Choron', 'Hauptgericht') > k('Hähnchenbrust |', '', 'Hauptgericht'));
 });
 
@@ -28,18 +28,25 @@ test('kcal: Bowl mit Falafel, Nüssen und Käse ist schwerer als eine Gemüse-Bo
   assert.ok(heavy > light + 200, `${heavy} vs ${light}`);
 });
 
+test('kcal: Pasta-Gerichte im Bereich üblicher Nährwerttabellen', () => {
+  // Hackfleischsoße zählt trotz „Rind“ in der Beschreibung, Parmesan nur als Streukäse
+  assert.equal(k('Spaghetti Bolognese', 'Rind | italienischer Hartkäse', 'Hauptgericht'), 700);
+  assert.equal(k('Linguine | Pesto Genovese', 'Grana Padano', 'Hauptgericht'), 750);
+  assert.ok(k('Makkaroni', 'Käse-Kräutersauce', 'Hauptgericht') > k('Makkaroni', 'Parmesan', 'Hauptgericht'));
+});
+
 test('kcal: Hauptgericht liegt zwischen 400 und 1400', () => {
   assert.equal(k('Sizilianisches Schmorgemüse', '', 'Hauptgericht'), 400);
   assert.ok(k('Pizza Calzone | Bacon | Salami | BBQ-Sauce | Käse | Mayo | Speck', '', 'Hauptgericht') <= 1400);
 });
 
 test('kcal: Suppe, Dessert, Beilage, Getränk eigene Portionsgrößen', () => {
-  assert.equal(k('Gemüsesuppe'), 150); // Kategorie wird geraten
-  assert.equal(k('Rinderbrühe | Gemüse', '', 'Suppe'), 150); // früher 650 wegen „Rind“
+  assert.equal(k('Gemüsesuppe'), 100); // Kategorie wird geraten
+  assert.equal(k('Rinderbrühe | Gemüse', '', 'Suppe'), 50); // früher 650 wegen „Rind“; Rinderbrühe ist kein Rindfleisch
   assert.ok(k('Tomatencreme Suppe (Groß)', '', 'Suppe') > k('Tomatencreme Suppe (klein)', '', 'Suppe'));
   assert.ok(estimateKcal({ name: 'Tomatencreme Suppe', category: 'Suppe', slot: 'Suppe Groß' }) > k('Tomatencreme Suppe', '', 'Suppe')); // Düsseldorf: Größe nur im Slot
-  assert.equal(k('Milchreis | Erdbeerragout', '', 'Dessert'), 300); // früher 600 wegen „Ragout“
-  assert.equal(k('Pommes frites', '', 'Beilage'), 350);
+  assert.equal(k('Milchreis | Erdbeerragout', '', 'Dessert'), 200); // früher 600 wegen „Ragout“, „Milchreis“ ist kein Eis
+  assert.equal(k('Pommes frites', '', 'Beilage'), 400);
   assert.equal(k('Blattspinat', '', 'Beilage'), 100);
   assert.equal(k('Großer Beilagenteller', '', 'Beilage'), 500);
   assert.equal(k('Smoothie', '', 'Getränk'), 200);

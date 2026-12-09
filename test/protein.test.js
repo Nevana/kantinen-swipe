@@ -6,9 +6,9 @@ const p = (name, description = '', category, priceIntern = null) => estimateProt
 
 test('protein: Baukasten zählt Hauptkomponente, Beilage und Käse zusammen', () => {
   // früher 4 bzw. 5 g, weil nur „Kartoffel“ bzw. „Reis“ zählte
-  assert.equal(p('Fleischkäse', 'Bratkartoffeln | Spiegelei', 'Hauptgericht'), 25);
+  assert.equal(p('Fleischkäse', 'Bratkartoffeln | Spiegelei', 'Hauptgericht'), 30);
   assert.equal(p('Königsberger Klopse | Kapernsauce | Reis | Rote Bete-Salat', '', 'Hauptgericht'), 35);
-  assert.equal(p('Entenkeule', 'Orangenjus | Petersilienwurzelpüree | glacierte Karotten', 'Hauptgericht'), 40);
+  assert.equal(p('Entenkeule', 'Orangenjus | Petersilienwurzelpüree | glacierte Karotten', 'Hauptgericht'), 45);
   assert.equal(p('Schweineschnitzel "Wiener Art" |', 'Pommes frites | Zitrone', 'Hauptgericht'), 45);
   assert.ok(p('Ofenkartoffel | überbacken | Cheddar', '', 'Hauptgericht') > p('Ofenkartoffel', '', 'Hauptgericht'));
 });
@@ -19,8 +19,9 @@ test('protein: Fleisch auf der Pizza zählt anteilig', () => {
 });
 
 test('protein: Suppe, Dessert, Beilage, Getränk eigene Portionsgrößen', () => {
-  assert.equal(p('Gemüsesuppe'), 5); // Kategorie wird geraten
-  assert.equal(p('Rinderbrühe | Gemüse', '', 'Suppe'), 15); // Fleisch in der Suppe zählt, aber nicht als Steak
+  assert.equal(p('Gemüsesuppe'), 4); // Kategorie wird geraten
+  assert.equal(p('Rinderbrühe | Gemüse', '', 'Suppe'), 3); // Brühe ist kein Fleisch
+  assert.ok(p('Rindfleischsuppe', '', 'Suppe') > p('Rinderbrühe', '', 'Suppe')); // Fleisch in der Suppe zählt, aber nicht als Steak
   assert.ok(estimateProtein({ name: 'Hühnersuppe', category: 'Suppe', slot: 'Suppe Groß' }) > p('Hühnersuppe', '', 'Suppe'));
   assert.equal(p('Milchreis | Erdbeerragout', '', 'Dessert'), 6); // früher 40 g wegen „Ragout“
   assert.equal(p('Quark | Pfirsich', '', 'Dessert'), 15);
