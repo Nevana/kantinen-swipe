@@ -610,9 +610,17 @@ function flyOut(card, dish, verdict, dy = 0) {
   void card.offsetWidth;
   card.style.transform = `translate(${dir * 150}vw, ${dy}px) rotate(${dir * 30}deg)`;
   card.style.opacity = '0.6';
-  const done = () => card.remove();
-  card.addEventListener('transitionend', done, { once: true });
-  setTimeout(done, 500);
+  // Nur das Ende der eigenen Flug-Bewegung zählt: transitionend steigt aus Kindelementen auf (z. B. das
+  // Einblenden des Textes einer eben nachgerückten Karte) und würde die Karte sonst mitten im Flug entfernen.
+  let timer = 0;
+  const done = (e) => {
+    if (e && (e.target !== card || e.propertyName !== 'transform')) return;
+    clearTimeout(timer);
+    card.removeEventListener('transitionend', done);
+    card.remove();
+  };
+  card.addEventListener('transitionend', done);
+  timer = setTimeout(done, 500);
   decide(dish, verdict);
 }
 
@@ -660,10 +668,12 @@ function attachDrag(card, dish) {
   let samples = []; // [{t, x}]
   let tapImg = null;
   let tapText = false;
+  let tapAction = null; // wird beim Tipp gesetzt und im click-Ereignis ausgeführt
 
   card.addEventListener('pointerdown', (e) => {
     if (e.button !== undefined && e.button !== 0) return;
     if (card.classList.contains('flying')) return;
+    tapAction = null;
     dragging = true;
     pointerId = e.pointerId;
     startX = e.clientX;
@@ -678,7 +688,7 @@ function attachDrag(card, dish) {
   });
 
   card.addEventListener('pointermove', (e) => {
-    if (!dragging || e.pointerId !== pointerId) return;
+    if (!dragging || e.pointerId !== pointerId || card.classList.contains('flying')) return;
     dx = e.clientX - startX;
     dy = (e.clientY - startY) * 0.3;
     samples.push({ t: e.timeStamp, x: e.clientX });
@@ -692,6 +702,8 @@ function attachDrag(card, dish) {
     dragging = false;
     card.classList.remove('dragging');
     if (card.hasPointerCapture(e.pointerId)) card.releasePointerCapture(e.pointerId);
+    // Hat ein Knopf (z. B. ✗ mit dem zweiten Finger) die Karte schon weggeschickt, nichts mehr entscheiden
+    if (card.classList.contains('flying')) return;
 
     // Geschwindigkeit der Bewegung in den letzten ~100 ms vor der letzten Bewegung.
     // Wer vor dem Loslassen still hält (> 80 ms), wischt nicht schnell.
@@ -710,14 +722,21 @@ function attachDrag(card, dish) {
       card.style.transform = '';
       setStamps(card, 0);
       // Tipp (kaum Bewegung) auf das Bild: groß anzeigen
+      // Tipp: die Aktion erst beim „click“ ausführen. Auf dem Handy trifft der Klick nach dem Loslassen
+      // die Stelle, an der das Overlay schon liegt, und würde es sofort wieder schließen.
       if (e.type === 'pointerup' && Math.abs(dx) < 8 && Math.abs(dy) < 8) {
-        if (tapImg) openLightbox(tapImg);
-        else if (tapText) openDetail(dish);
+        if (tapImg) tapAction = () => openLightbox(tapImg);
+        else if (tapText) tapAction = () => openDetail(dish);
       }
     }
   };
   card.addEventListener('pointerup', end);
   card.addEventListener('pointercancel', end);
+  card.addEventListener('click', () => {
+    const act = tapAction;
+    tapAction = null;
+    act?.();
+  });
 }
 
 // ---------- Vorschläge aus der Umgebung ----------

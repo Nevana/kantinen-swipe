@@ -347,6 +347,14 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent-text
 @media (min-width: 700px) {
     main { padding-top: 24px; }
 }
+/* Querformat auf dem Handy: die Kopfzeile nimmt viel Höhe, damit Karte und Knöpfe ohne Scrollen auf den Schirm passen */
+@media (max-height: 520px) and (orientation: landscape) {
+  .stack { height: calc(100dvh - 250px); min-height: 120px; }
+  .card-img { min-height: 60px; }
+  .controls { margin-top: 6px; }
+  .round-btn { width: 48px; height: 48px; font-size: 1.4rem; }
+  .round-btn.small { width: 40px; height: 40px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .card.animate, .card.fly, .card.behind-1, .card.behind-2 { transition-duration: .01s; }
 }
