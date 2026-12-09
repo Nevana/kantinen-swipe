@@ -186,6 +186,7 @@ async function loadRestaurant(r, date, allergens) {
     if (d.hasImage) knownImages.add(key);
     const description = fromDesc ? '' : cleanDescription(name, d.guestDescription);
     const priceIntern = price.intern ?? null;
+    const category = categorize(e.article.name, e.article.articleListIds);
     dishes.push({
       key,
       restaurantId: r.id,
@@ -194,12 +195,12 @@ async function loadRestaurant(r, date, allergens) {
       description,
       priceIntern,
       priceExtern: price.extern ?? null,
-      category: categorize(e.article.name, e.article.articleListIds),
+      category,
       labels,
       allergens: allergenList,
       slot: e.article.name, // nur intern, wird unten wieder entfernt
       image: d.hasImage ? `/api/image/${r.id}/${d.id}` : null,
-      kcal: estimateKcal({ name, description, priceIntern }), // Faustregel-Schätzung, keine Herstellerangabe
+      kcal: estimateKcal({ name, description, priceIntern, category, slot: e.article.name }), // Baukasten-Schätzung, keine Herstellerangabe
       protein: estimateProtein({ name, description, priceIntern }), // Gramm, ebenfalls Schätzung
       ...classifyDiet({ name, description, labels, allergens: allergenList }), // diet + dietGuess
     });

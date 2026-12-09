@@ -118,7 +118,16 @@ Falsch eingeordnete Gerichte behebst du mit einem zusätzlichen Stichwort in `ME
 
 ### Kalorien (Schätzung)
 
-Die API liefert keine Nährwerte (`nutrientValues` ist immer leer). `kcal.js` schätzt die Kalorien deshalb per Faustregel anhand von Stichworten im Namen, z. B. Pizza ≈ 900, Pasta ≈ 700, Grünkohl ≈ 750, Curry ≈ 650, Fleisch (Hähnchen, Rind, Lamm …) ≈ 650, Bowl ≈ 600 (auch mit Falafel), Pommes ≈ 350, Dessert ≈ 250, Gemüsebeilage ≈ 100. Die Werte werden auf 50 gerundet. Passt kein Stichwort, entscheidet der Preis. Die Salatbar (Preis pro kg) bekommt keinen Wert. **Das sind grobe Richtwerte (±30 %), keine Herstellerangaben.** Neue Gerichte, die falsch eingeordnet werden, behebst du mit einer zusätzlichen Zeile in `RULES`, die Reihenfolge ist dabei wichtig.
+Die API liefert keine Nährwerte (`nutrientValues` ist immer leer). `kcal.js` schätzt die Kalorien deshalb per Baukasten: Name und Beschreibung werden gegen eine lange Begriffsliste (`TERMS`) geprüft, und jeder Bestandteil zählt mit seiner Rolle:
+
+- **Gericht** mit Sättigungsbeilage (Pizza ≈ 850, Lasagne ≈ 700, Bowl ≈ 600, Curry ≈ 600, Eintopf ≈ 450),
+- **Hauptkomponente** ohne Beilage (Schnitzel ≈ 550, Bratwurst ≈ 400, Hähnchenbrust ≈ 250, Falafel ≈ 450, Tofu ≈ 250),
+- **Sättigungsbeilage** (Pommes ≈ 350, Pasta ≈ 300, Reis ≈ 220, Püree ≈ 200, Kartoffeln ≈ 150),
+- **Gemüse/Salat** als Beilage,
+- **Extras** wie Käse, Rahm, Butter, paniert, Speck, Mayo, Pesto, Kokos, Nüsse, Soße (je Gruppe zählt der höchste Treffer),
+- **Süßes**, **Suppe** und **Getränk** mit eigenen Portionsgrößen.
+
+Ein Hauptgericht ist dann Gericht + 40 % der Hauptkomponente (Salami auf der Pizza) oder Hauptkomponente + Beilage oder doppelte Beilage (Pasta, Rösti als Hauptgericht), dazu die Extras (beim fertigen Gericht nur halb, Käse auf Pizza und Auflauf gar nicht) und 50 kcal für Gemüse. Es liegt zwischen 400 und 1400 kcal. Beispiel: „Fleischkäse | Bratkartoffeln | Spiegelei“ = 450 + 250 + 150 → ≈ 850. Suppe, Dessert, Beilage, Getränk und Salat werden nach der Kategorie aus `server.js` kleiner gerechnet; „(Groß)“ bei Suppen zählt × 1,6. Die Werte werden auf 50 gerundet. Passt kein Begriff, entscheidet der Preis. Die Salatbar und Salat nach Gewicht bekommen keinen Wert. **Das sind grobe Richtwerte (±30 %), keine Herstellerangaben.** Falsch geschätzte Gerichte behebst du mit einem Begriff in `TERMS` oder einem angepassten Wert; die Reihenfolge der Liste spielt keine Rolle.
 
 Das Feld im Menü-JSON heißt `kcal: number | null`.
 
@@ -134,7 +143,7 @@ Das Feld im Menü-JSON heißt `protein: number | null`.
 server.js          Server + Proxy + Cache (node:http, fetch)
 headers.js         Sicherheits-Header (Server und `dist/_headers`)
 locations.js       Standorte und ihre Restaurants (IDs, Screens), von Server und Build genutzt
-kcal.js            Kalorien-Faustregeln
+kcal.js            Kalorien-Schätzung (Baukasten aus Begriffsliste)
 protein.js         Protein-Faustregeln
 diet.js            Einordnung vegan / vegetarisch / Fisch / Fleisch
 test/              Tests (`npm test`, node:test; UI-Tests mit Playwright, API gemockt)
