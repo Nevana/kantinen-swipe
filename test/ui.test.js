@@ -572,14 +572,20 @@ test('Hell/Dunkel schaltet nur zwischen zwei Modi, Farbthema getrennt davon', { 
   const bgClassic = await bg();
   await page.click('#palette-btn');
   assert.equal(await page.locator('#palette-menu .diet-item').count(), 4);
-  // Vorschaupunkte zeigen die echten Farben der Palette (Akzent, Akzenttext, Hintergrund) im aktuellen Hell/Dunkel
+  // Vorschaupunkte zeigen die echten Farben der Palette im aktuellen Hell/Dunkel: Vergleich mit <html>, das die Palette wirklich trägt
   const swatchColors = () => page.evaluate(() => {
+    const root = document.documentElement;
     const px = (v) => { const d = document.createElement('i'); d.style.background = v; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; };
-    return [...document.querySelectorAll('#palette-menu .palette-swatch')].map((sw) => ({
-      id: sw.dataset.palette,
-      got: [...sw.children].map((i) => getComputedStyle(i).backgroundColor),
-      want: ['--accent', '--accent-text', '--bg'].map((v) => px(getComputedStyle(sw).getPropertyValue(v).trim())),
-    }));
+    const keep = root.dataset.palette;
+    const res = [...document.querySelectorAll('#palette-menu .palette-swatch')].map((sw) => {
+      const got = [...sw.children].map((i) => getComputedStyle(i).backgroundColor);
+      if (sw.dataset.palette === 'classic') delete root.dataset.palette; else root.dataset.palette = sw.dataset.palette;
+      const rs = getComputedStyle(root);
+      const want = ['--accent', '--surface', '--bg'].map((v) => px(rs.getPropertyValue(v).trim()));
+      return { id: sw.dataset.palette, got, want };
+    });
+    if (keep) root.dataset.palette = keep; else delete root.dataset.palette;
+    return res;
   });
   const sw1 = await swatchColors();
   assert.equal(sw1.length, 4);
