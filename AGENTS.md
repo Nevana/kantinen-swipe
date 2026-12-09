@@ -11,7 +11,9 @@ Kantinen-Swipe: Vanilla JS, Node ≥ 18, **keine Dependencies**. Sprache von UI,
 
 ## Bauen und testen
 
-- Es gibt keine Tests, keinen Linter und keine Build-Abhängigkeiten, `npm install` entfällt.
+- Es gibt keinen Linter und keine Build-Abhängigkeiten, `npm install` entfällt. Tests nutzen den eingebauten Runner von Node (`node:test`).
+- **Vor jedem Push `npm test` ausführen. Nur pushen, wenn alles grün ist.** Schlägt ein Test fehl, den Fehler beheben (nicht den Test löschen oder abschwächen) und erneut laufen lassen.
+- Neue oder geänderte Funktionen bekommen Tests in `test/` (`*.test.js`): Logik (`kcal.js`, `diet.js`, Server-Validierung) als Unit-/HTTP-Test, UI-Verhalten in `test/ui.test.js` (Playwright mit gemockter API, ohne Netz). Ohne Playwright werden die UI-Tests übersprungen: das in der Abschlussnachricht sagen.
 - Start: `npm start` (Port per `PORT=…`, Standard 3000). Prüfe Änderungen im laufenden Server und im Browser (Playwright ist vorinstalliert), nicht nur per Lesen.
 - Hinter einem Proxy: `NODE_USE_ENV_PROXY=1 npm start`. Der Server muss `gw-dzbank.ventopay.cloud` erreichen.
 - Statische Version prüfen: Server starten, dann `node build-static.js` → `dist/` (nicht committen). Ohne Netz zur API lässt sich das nicht prüfen: sag das, behaupte nie, es hätte geklappt.
