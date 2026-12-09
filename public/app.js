@@ -1,12 +1,12 @@
 // Kantinen-Swipe – Vanilla JS, kein Framework.
-import { NEARBY, nearbyUrl, lokalUrl } from './nearby.js';
+import { nearbyFor, nearbyUrl, lokalUrl } from './nearby.js';
 import './pull-refresh.js';
 
 const SWIPE_THRESHOLD = 100; // px
 const VELOCITY_THRESHOLD = 0.5; // px/ms
 const VISIBLE_CARDS = 3;
 const STORAGE_PREFIX = 'swipe:';
-// Statischer Modus: Menü-Snapshots liegen als data/menu-YYYY-MM-DD.json neben der Seite (siehe build-static.js).
+// Statischer Modus: Menü-Snapshots liegen als data/menu-<standort>-YYYY-MM-DD.json neben der Seite (siehe build-static.js).
 const STATIC = document.documentElement.dataset.mode === 'static';
 
 const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
@@ -66,6 +66,25 @@ function loadDiet() {
 }
 const dietOk = (d) => !DIETS[state.diet].allow || DIETS[state.diet].allow.includes(d.diet);
 
+// ---------- Standort ----------
+// Muss zu locations.js passen. Standort wählbar statt per GPS: wer zu Hause ist oder woanders arbeitet, will trotzdem „seine“ Kantine sehen.
+const LOCATIONS = [
+  { id: 'ffm', name: 'Frankfurt' },
+  { id: 'dus', name: 'Düsseldorf' },
+];
+const LOCATION_KEY = 'swipe-location';
+function loadLocation() {
+  try {
+    const l = localStorage.getItem(LOCATION_KEY);
+    return LOCATIONS.some((x) => x.id === l) ? l : LOCATIONS[0].id;
+  } catch {
+    return LOCATIONS[0].id;
+  }
+}
+const locationName = (id) => (LOCATIONS.find((x) => x.id === id) || LOCATIONS[0]).name;
+// „Frankfurt Pavillon“ -> „Pavillon“: der Standort steht ohnehin im Standort-Chip
+const shortName = (n) => n.replace(/^(Frankfurt|Düsseldorf) /, '');
+
 const DEFAULT_FILTER = ['Hauptgericht'];
 const FILTER_KEY = 'swipe-filter';
 const categoryOf = (d) => d.category || 'Hauptgericht';
@@ -91,6 +110,7 @@ const state = {
   dishes: [], // davon die, die zu Kategorie- und Ernährungsfilter passen (Stapel, Fortschritt und Übersicht beziehen sich darauf)
   filter: loadFilter(),
   diet: loadDiet(),
+  location: loadLocation(),
   fat: false, // Easter Egg „Fettsack-Modus“: nur im Speicher, nie in localStorage
   decisions: {}, // key -> 'like' | 'dislike' (Einfügereihenfolge = Verlauf für Undo)
   view: null,
@@ -187,7 +207,7 @@ function kcalOf(d) {
   return typeof d.kcal === 'number' ? d.kcal : Infinity;
 }
 // Feste Reihenfolge der Kantinen: Betriebsrestaurant (Kantine), Pavillon, Campus Bistro.
-const RESTAURANT_ORDER = ['DE3B1998-C11A-47BF-9FFB-5BA5329DB44C', '97F044E4-1472-4868-BB7A-8C7E832998BF', '3BD2154E-4F22-4909-954D-11DDE5277541'];
+const RESTAURANT_ORDER = ['DE3B1998-C11A-47BF-9FFB-5BA5329DB44C', '97F044E4-1472-4868-BB7A-8C7E832998BF', '3BD2154E-4F22-4909-954D-11DDE5277541', 'E280A2C4-8E36-4E5F-9273-52662C22DD7A'];
 function restRank(id) {
   const i = RESTAURANT_ORDER.indexOf(id);
   return i < 0 ? RESTAURANT_ORDER.length : i;
@@ -211,21 +231,23 @@ async function selectDate(iso) {
 async function load() {
   const token = ++state.loadToken;
   const date = state.date;
+  const location = state.location;
   show('loading');
   try {
     let menu;
     if (STATIC) {
       if (!snapshot) snapshot = await (await fetch('data/index.json')).json();
-      menu = snapshot.dates.includes(date)
-        ? await (await fetch(`data/menu-${date}.json`)).json()
+      const dates = snapshot.locations ? snapshot.locations[location] || [] : snapshot.dates;
+      menu = dates.includes(date)
+        ? await (await fetch(`data/menu-${location}-${date}.json`)).json()
         : { date, restaurants: [], dishes: [], errors: [], notInSnapshot: true };
       showSnapshotNote(menu);
     } else {
-      const res = await fetch(`/api/menu?date=${encodeURIComponent(date)}`);
+      const res = await fetch(`/api/menu?date=${encodeURIComponent(date)}&location=${encodeURIComponent(location)}`);
       if (!res.ok) throw new Error(`Server antwortet mit ${res.status}`);
       menu = await res.json();
     }
-    if (token !== state.loadToken) return; // inzwischen anderes Datum gewählt
+    if (token !== state.loadToken) return; // inzwischen anderes Datum oder anderer Standort gewählt
     state.menu = menu;
     state.allDishes = [...menu.dishes].sort(byRestaurant);
     applyFilter();
@@ -292,7 +314,16 @@ function renderCatStrip() {
   diet.setAttribute('aria-label', `Ernährung: ${cur.label}. Ändern`);
   diet.append(el('span', 'diet-icon', cur.icon), el('span', null, state.diet === 'alles' ? 'Ernährung' : cur.label), el('span', 'diet-caret', '▾'));
   diet.addEventListener('click', () => (dietMenu.hidden ? openDietMenu(diet) : closeDietMenu()));
-  els.catStrip.append(all, el('span', 'cat-sep'), diet, el('span', 'cat-sep'));
+  // Standort: öffnet ein kleines Auswahlmenü, steht ganz vorn, weil er bestimmt, was überhaupt angezeigt wird
+  const loc = el('button', 'cat-btn loc-btn');
+  loc.type = 'button';
+  loc.id = 'loc-btn';
+  loc.setAttribute('aria-haspopup', 'menu');
+  loc.setAttribute('aria-expanded', 'false');
+  loc.setAttribute('aria-label', `Standort: ${locationName(state.location)}. Ändern`);
+  loc.append(el('span', 'diet-icon', '📍'), el('span', null, locationName(state.location)), el('span', 'diet-caret', '▾'));
+  loc.addEventListener('click', () => (locMenu.hidden ? openLocMenu(loc) : closeLocMenu()));
+  els.catStrip.append(loc, el('span', 'cat-sep'), all, el('span', 'cat-sep'), diet, el('span', 'cat-sep'));
   for (const c of CATEGORIES) {
     const active = state.filter.includes(c);
     const n = counts[c] || 0;
@@ -355,7 +386,7 @@ function render() {
   const errs = state.menu.errors || [];
   els.warn.hidden = errs.length === 0;
   if (errs.length) {
-    els.warn.textContent = `Nicht erreichbar: ${errs.map((e) => e.restaurantName.replace(/^Frankfurt /, '')).join(', ')}. Die übrigen Bistros werden angezeigt.`;
+    els.warn.textContent = `Nicht erreichbar: ${errs.map((e) => shortName(e.restaurantName)).join(', ')}. Die übrigen Bistros werden angezeigt.`;
   }
 
   if (remaining().length === 0) {
@@ -446,7 +477,7 @@ function buildCard(dish) {
   const imgWrap = el('div', 'card-img');
   imageInto(imgWrap, dish.image, dish.name);
   const cat = categoryOf(dish);
-  imgWrap.append(el('span', 'badge', dish.restaurantName.replace(/^Frankfurt /, '') + (cat === 'Hauptgericht' ? '' : ` · ${cat}`)));
+  imgWrap.append(el('span', 'badge', shortName(dish.restaurantName) + (cat === 'Hauptgericht' ? '' : ` · ${cat}`)));
   card.append(imgWrap);
 
   const like = el('div', 'stamp like', 'LIKE');
@@ -644,12 +675,12 @@ function nearbySection() {
   const items = el('div', 'nearby-list');
   const link = (cls, eintrag) => {
     const a = el('a', cls);
-    a.href = nearbyUrl(eintrag);
+    a.href = nearbyUrl(eintrag, state.location);
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
     return a;
   };
-  for (const n of NEARBY) {
+  for (const n of nearbyFor(state.location)) {
     // Auf- und zuklappbar: <details> funktioniert per Touch, Maus und Tastatur ohne eigenen Code.
     const box = el('details', 'nearby-item');
     const head = el('summary', 'nearby-main');
@@ -661,7 +692,7 @@ function nearbySection() {
     const body = el('div', 'nearby-body');
     for (const l of n.lokale || []) {
       const row = el('a', 'nearby-lokal');
-      row.href = lokalUrl(l);
+      row.href = lokalUrl(l, state.location);
       row.target = '_blank';
       row.rel = 'noopener noreferrer';
       row.append(el('strong', null, `${l.name} ↗`));
@@ -671,7 +702,7 @@ function nearbySection() {
     }
     if (!n.lokale?.length) {
       const a = el('a', 'nearby-map', 'In der Karte suchen ↗');
-      a.href = nearbyUrl(n);
+      a.href = nearbyUrl(n, state.location);
       a.target = '_blank';
       a.rel = 'noopener noreferrer';
       body.append(a);
@@ -770,6 +801,7 @@ function setDiet(key) {
   $('diet-btn')?.focus();
 }
 function openDietMenu(btn) {
+  closeLocMenu();
   dietMenu.textContent = '';
   // Anzahl in den aktiven Kategorien, also genau so viele Karten, wie man dann im Stapel hätte
   const inCats = state.allDishes.filter((x) => state.filter.includes(categoryOf(x)));
@@ -826,6 +858,71 @@ document.addEventListener(
   true
 );
 
+// ---------- Standort-Menü ----------
+const locMenu = $('loc-menu');
+function setLocation(id) {
+  closeLocMenu();
+  if (id === state.location) return $('loc-btn')?.focus();
+  state.location = id;
+  try {
+    localStorage.setItem(LOCATION_KEY, id);
+  } catch {
+    /* ohne Speicher gilt die Wahl bis zum Neuladen */
+  }
+  load().then(() => $('loc-btn')?.focus());
+}
+function openLocMenu(btn) {
+  closeDietMenu();
+  locMenu.textContent = '';
+  for (const l of LOCATIONS) {
+    const item = el('button', 'diet-item');
+    item.type = 'button';
+    item.setAttribute('role', 'menuitemradio');
+    item.setAttribute('aria-checked', String(l.id === state.location));
+    item.append(el('span', 'diet-item-icon', '📍'));
+    const txt = el('span', 'diet-item-text');
+    txt.append(el('span', 'diet-item-label', l.name));
+    item.append(txt, el('span', 'diet-check', l.id === state.location ? '✓' : ''));
+    item.addEventListener('click', () => setLocation(l.id));
+    locMenu.append(item);
+  }
+  locMenu.append(el('p', 'diet-note', 'Die Wahl wird auf diesem Gerät gespeichert. Bewertungen bleiben pro Gericht erhalten.'));
+  locMenu.hidden = false;
+  const r = btn.getBoundingClientRect();
+  const w = locMenu.offsetWidth;
+  locMenu.style.top = `${Math.round(r.bottom + 6)}px`;
+  locMenu.style.left = `${Math.round(Math.max(8, Math.min(r.left, innerWidth - w - 8)))}px`;
+  btn.setAttribute('aria-expanded', 'true');
+  (locMenu.querySelector('[aria-checked="true"]') || locMenu.querySelector('.diet-item')).focus();
+}
+function closeLocMenu() {
+  if (locMenu.hidden) return;
+  locMenu.hidden = true;
+  $('loc-btn')?.setAttribute('aria-expanded', 'false');
+}
+document.addEventListener('pointerdown', (e) => {
+  if (!locMenu.hidden && !locMenu.contains(e.target) && !e.target.closest('#loc-btn')) closeLocMenu();
+});
+window.addEventListener('resize', closeLocMenu);
+els.catStrip.addEventListener('scroll', closeLocMenu, { passive: true });
+document.addEventListener(
+  'keydown',
+  (e) => {
+    if (locMenu.hidden) return;
+    const items = [...locMenu.querySelectorAll('.diet-item')];
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') {
+      closeLocMenu();
+      $('loc-btn')?.focus();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
+    }
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape', 'z', 'Backspace'].includes(e.key)) e.stopPropagation();
+  },
+  true
+);
+
 // ---------- Tagesübersicht: alle Gerichte ungefiltert als Kacheln ----------
 const sheet = {
   root: $('all-sheet'),
@@ -840,7 +937,7 @@ function buildTile(d) {
   const tile = el('article', 'tile' + (decision === 'dislike' ? ' is-nope' : decision === 'like' ? ' is-like' : ''));
   const img = el('div', 'tile-img');
   imageInto(img, d.image, d.name);
-  img.append(el('span', 'tile-badge', d.restaurantName.replace(/^Frankfurt /, '')));
+  img.append(el('span', 'tile-badge', shortName(d.restaurantName)));
   if (decision) {
     const mark = el('span', 'tile-mark', decision === 'like' ? '♥' : '✕');
     mark.setAttribute('aria-label', decision === 'like' ? 'geliked' : 'abgelehnt');
@@ -1062,7 +1159,7 @@ function openDetail(dish) {
   if (dish.priceExtern != null) prices.append(el('div', 'price-extern', `extern ${priceText(dish.priceExtern)}`));
   head.append(prices);
   detailBox.append(head);
-  detailBox.append(el('p', 'detail-rest muted', dish.restaurantName.replace(/^Frankfurt /, '')));
+  detailBox.append(el('p', 'detail-rest muted', shortName(dish.restaurantName)));
   if (dish.description) detailBox.append(el('p', 'detail-desc', dish.description));
   if (dish.labels.length || dish.allergens.length || typeof dish.kcal === 'number' || typeof dish.protein === 'number') detailBox.append(chips(dish));
   if (dish.allergens.length) {

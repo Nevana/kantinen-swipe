@@ -314,3 +314,102 @@ test('Pull-to-Refresh ruht bei offenem Dialog und wenn die Seite nicht oben ist'
   assert.equal(await page.evaluate(() => window.__marke), 1);
   await ctx.close();
 });
+
+// ---------- Standort ----------
+const DUS_ID = 'E280A2C4-8E36-4E5F-9273-52662C22DD7A';
+function menuDus() {
+  const dishes = [0, 1, 2].map((i) => ({
+    key: 'd' + i, restaurantId: DUS_ID, restaurantName: 'Düsseldorf Betriebsrestaurant', name: `Rindergulasch Düsseldorf ${i}`,
+    description: '', category: 'Hauptgericht', image: null, allergens: [], labels: [], kcal: 700 + i, protein: 30, priceIntern: 4.95, priceExtern: 7,
+  }));
+  return { date: '2026-12-09', location: 'dus', restaurants: [{ id: DUS_ID, name: 'Düsseldorf Betriebsrestaurant', short: 'Betriebsrestaurant' }], errors: [], dishes };
+}
+async function openLoc(width, { stored, height = 800 } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: false });
+  const page = await ctx.newPage();
+  const requests = [];
+  if (stored) await page.addInitScript((v) => localStorage.setItem('swipe-location', v), stored);
+  await page.route('**/api/menu*', (r) => {
+    const loc = new URL(r.request().url()).searchParams.get('location');
+    requests.push(loc);
+    return r.fulfill({ json: loc === 'dus' ? menuDus() : menu() });
+  });
+  await page.route('**/img.svg', (r) => r.fulfill({ contentType: 'image/svg+xml', body: SVG }));
+  await page.goto(srv.base + '/');
+  await page.waitForSelector('.card.top');
+  return { page, requests, close: () => ctx.close() };
+}
+
+test('Standort: Standard Frankfurt, Wechsel auf Düsseldorf lädt neu und merkt sich die Wahl', { skip }, async () => {
+  const { page, requests, close } = await openLoc(390);
+  assert.deepEqual(requests, ['ffm']);
+  const chip = page.locator('#loc-btn');
+  assert.match(await chip.textContent(), /Frankfurt/);
+  // gleiche Größe wie die Nachbar-Chips in der Leiste (alle Chips dort sind 28 px hoch)
+  const [b, d] = [await chip.boundingBox(), await page.locator('#diet-btn').boundingBox()];
+  assert.equal(b.height, d.height);
+  assert.ok(b.width >= 40);
+  await chip.click();
+  const items = page.locator('#loc-menu .diet-item');
+  assert.deepEqual(await items.locator('.diet-item-label').allTextContents(), ['Frankfurt', 'Düsseldorf']);
+  assert.equal(await page.locator('#loc-menu [aria-checked="true"] .diet-item-label').textContent(), 'Frankfurt');
+  const box = await page.locator('#loc-menu').boundingBox();
+  assert.ok(box.x >= 0 && box.x + box.width <= 390, 'Menü ragt aus dem Bild');
+  await items.nth(1).click();
+  await page.waitForFunction(() => document.querySelector('.card.top .card-name')?.textContent.includes('Düsseldorf'));
+  assert.deepEqual(requests, ['ffm', 'dus']);
+  assert.equal(await page.evaluate(() => localStorage.getItem('swipe-location')), 'dus');
+  assert.match(await page.locator('#loc-btn').textContent(), /Düsseldorf/);
+  assert.equal(await page.locator('#loc-menu').isHidden(), true);
+  // Kantinenname ohne Standort-Präfix, kein seitliches Scrollen
+  assert.equal((await page.locator('.card.top .badge').textContent()).trim(), 'Betriebsrestaurant');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  // nach Neuladen bleibt Düsseldorf
+  await page.reload();
+  await page.waitForSelector('.card.top');
+  assert.equal(requests.at(-1), 'dus');
+  assert.match(await page.locator('#loc-btn').textContent(), /Düsseldorf/);
+  await close();
+});
+
+test('Standort-Menü: Esc schließt, Pfeiltasten swipen nicht im Hintergrund, Wahl derselben Stadt lädt nicht neu', { skip }, async () => {
+  const { page, requests, close } = await openLoc(390);
+  const progress = await page.locator('#progress').textContent();
+  await page.locator('#loc-btn').click();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#loc-menu').isHidden(), true);
+  assert.equal(await page.locator('#progress').textContent(), progress);
+  await page.locator('#loc-btn').click();
+  await page.locator('#loc-menu [aria-checked="true"]').click();
+  assert.deepEqual(requests, ['ffm']);
+  await close();
+});
+
+test('Standort: gespeicherte Wahl und ungültiger Wert; Vorschläge ohne Frankfurter Läden in Düsseldorf', { skip }, async () => {
+  const bad = await openLoc(390, { stored: 'mars' });
+  assert.deepEqual(bad.requests, ['ffm']);
+  await bad.close();
+  const { page, requests, close } = await openLoc(390, { stored: 'dus' });
+  assert.deepEqual(requests, ['dus']);
+  for (let i = 0; i < 3; i++) { await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(350); }
+  await page.waitForSelector('#view-summary:not([hidden])');
+  assert.ok((await page.locator('.nearby-main').count()) >= 5);
+  await page.locator('.nearby-item:has(.nearby-name:text-is("Asiatisch")) .nearby-main').click();
+  assert.equal(await page.locator('.nearby-lokal').count(), 0, 'Frankfurter Läden in Düsseldorf');
+  const href = await page.locator('.nearby-item:has(.nearby-name:text-is("Asiatisch")) .nearby-map').getAttribute('href');
+  assert.match(href, /D%C3%BCsseldorf$/);
+  assert.doesNotMatch(href, /Frankfurt|Platz%20der%20Republik/);
+  await close();
+});
+
+test('Standort-Chip: kein Überlauf und Menü sichtbar von 320 bis 1024 px', { skip }, async () => {
+  for (const w of [320, 360, 390, 1024]) {
+    const { page, close } = await openLoc(w, { stored: 'dus' });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Überlauf bei ${w}px`);
+    await page.locator('#loc-btn').click();
+    const box = await page.locator('#loc-menu').boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= w && box.y + box.height <= 800, `Menü außerhalb bei ${w}px`);
+    await close();
+  }
+});

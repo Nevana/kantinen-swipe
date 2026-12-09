@@ -1,7 +1,10 @@
 // Vorschläge für den Fall, dass in den Kantinen nichts Passendes dabei war.
 // Bewusst keine festen Adressen oder Entfernungen: jeder Eintrag öffnet eine Kartensuche rund um den Platz der Republik,
 // so bleiben Öffnungszeiten und Lage immer aktuell. Neue Vorschläge einfach hier ergänzen.
-export const NEARBY_ORT = 'Platz der Republik, Frankfurt am Main';
+// Ort der Kartensuche je Standort. Die konkreten Läden unten (`lokale`) gelten nur für Frankfurt.
+// Für Düsseldorf ist bewusst nur die Stadt eingetragen, solange keine genaue Adresse gepflegt ist.
+export const NEARBY_ORTE = { ffm: 'Platz der Republik, Frankfurt am Main', dus: 'Düsseldorf' };
+export const NEARBY_ORT = NEARBY_ORTE.ffm;
 
 // `lokale` sind konkrete Läden innerhalb der Kategorie, sichtbar nach dem Aufklappen. Jeder Laden ist ein direkter Link auf Google Maps
 // (Suche nach Name + Adresse, sonst + Ort). `hinweis` nur mit belegter Angabe, Entfernungen sind nicht gemessen.
@@ -22,14 +25,20 @@ export const NEARBY = [
   { icon: '🥪', name: 'Bäcker & Snack', art: 'Brötchen, Snacks', suche: 'Bäckerei Snack', lokale: [{ name: 'Wiener Feinbäcker Heberer', adresse: 'Düsseldorfer Str. 19–23', hinweis: 'Düsseldorfer Str. 19–23, belegte Brötchen, bis 17 Uhr' }] },
 ];
 
+// Vorschläge für einen Standort: nur in Frankfurt mit konkreten Läden, sonst nur die Kategorien mit Kartensuche.
+export function nearbyFor(loc) {
+  return loc === 'ffm' ? NEARBY : NEARBY.map(({ lokale, ...rest }) => rest);
+}
+
+const ortOf = (loc) => NEARBY_ORTE[loc] || NEARBY_ORTE.ffm;
 const maps = (q) => 'https://www.google.com/maps/search/' + encodeURIComponent(q);
 
 // Kategorie: allgemeine Suche rund um den Platz der Republik.
-export function nearbyUrl(eintrag) {
-  return maps(`${eintrag.suche} ${NEARBY_ORT}`);
+export function nearbyUrl(eintrag, loc = 'ffm') {
+  return maps(`${eintrag.suche} ${ortOf(loc)}`);
 }
 
 // Einzelner Laden: direkt nach Name und Adresse (oder Ort) suchen.
-export function lokalUrl(lokal) {
-  return maps(`${lokal.name} ${lokal.adresse ? lokal.adresse + ', Frankfurt am Main' : NEARBY_ORT}`);
+export function lokalUrl(lokal, loc = 'ffm') {
+  return maps(`${lokal.name} ${lokal.adresse ? lokal.adresse + ', Frankfurt am Main' : ortOf(loc)}`);
 }
