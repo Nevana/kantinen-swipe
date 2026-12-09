@@ -119,6 +119,16 @@ test('Tipp auf Beschreibung öffnet Detailansicht mit vollem Text', { skip }, as
   await close();
 });
 
+test('Tipp auf die Chips zeigt Allergene und Zusatzstoffe ausgeschrieben', { skip }, async () => {
+  const { page, close } = await open(390);
+  await page.locator('.card.top .chips').click();
+  assert.ok(await page.locator('.detail').isVisible());
+  const rows = await page.locator('.detail-allergens dd').allTextContents();
+  assert.deepEqual(rows, ['Gluten', 'x', 'F']);
+  assert.equal(await page.locator('.detail-allergens dt').first().textContent(), 'Glu');
+  await close();
+});
+
 test('Wischen über Bild oder Text öffnet keine Overlays', { skip }, async () => {
   const { page, close } = await open(390);
   const b = await page.locator('.card.top .card-desc').boundingBox();
