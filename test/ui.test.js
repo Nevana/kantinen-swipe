@@ -572,6 +572,19 @@ test('Hell/Dunkel schaltet nur zwischen zwei Modi, Farbthema getrennt davon', { 
   const bgClassic = await bg();
   await page.click('#palette-btn');
   assert.equal(await page.locator('#palette-menu .diet-item').count(), 4);
+  // Vorschaupunkte zeigen die echten Farben der Palette (Akzent, Grün, Hintergrund) im aktuellen Hell/Dunkel
+  const swatchColors = () => page.evaluate(() => {
+    const px = (v) => { const d = document.createElement('i'); d.style.background = v; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; };
+    return [...document.querySelectorAll('#palette-menu .palette-swatch')].map((sw) => ({
+      id: sw.dataset.palette,
+      got: [...sw.children].map((i) => getComputedStyle(i).backgroundColor),
+      want: ['--accent', '--like', '--bg'].map((v) => px(getComputedStyle(sw).getPropertyValue(v).trim())),
+    }));
+  });
+  const sw1 = await swatchColors();
+  assert.equal(sw1.length, 4);
+  for (const s of sw1) assert.deepEqual(s.got, s.want, `Swatch ${s.id}`);
+  assert.equal(new Set(sw1.map((s) => s.got.join())).size, 4, 'Swatches unterscheiden sich');
   await page.click('#palette-menu .diet-item:nth-child(2)');
   assert.equal(await root('palette'), 'nordic');
   assert.equal(await root('theme'), t0);

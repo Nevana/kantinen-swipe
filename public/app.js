@@ -1275,10 +1275,10 @@ applyTheme();
 // ---------- Farbthema (unabhängig von Hell/Dunkel) ----------
 const PALETTE_KEY = 'swipe-palette';
 const PALETTES = [
-  { id: 'classic', label: 'Klassisch', hint: 'Blau und Grün', swatch: ['#2761d6', '#157f43', '#f3f4f7'] },
-  { id: 'nordic', label: 'Nordic Earth & Sage', hint: 'Waldgrün, Ocker, Sand', swatch: ['#1e2d24', '#c68b45', '#ede7dc'] },
-  { id: 'editorial', label: 'Warm Editorial', hint: 'Terrakotta, Olive, Creme', swatch: ['#9c432f', '#414e3e', '#efe5d9'] },
-  { id: 'ink', label: 'Architectural Ink', hint: 'Marine, Amber, Schiefer', swatch: ['#111d2d', '#d98c35', '#e4e7ec'] },
+  { id: 'classic', label: 'Klassisch', hint: 'Blau und Grün' },
+  { id: 'nordic', label: 'Nordic Earth & Sage', hint: 'Waldgrün, Salbei, Sand' },
+  { id: 'editorial', label: 'Warm Editorial', hint: 'Terrakotta, Olive, Creme' },
+  { id: 'ink', label: 'Architectural Ink', hint: 'Marine, Grün, Schiefer' },
 ];
 const paletteMenu = $('palette-menu');
 const paletteBtn = $('palette-btn');
@@ -1324,11 +1324,10 @@ function openPaletteMenu(btn) {
     item.setAttribute('aria-checked', String(p.id === paletteId));
     const sw = el('span', 'palette-swatch');
     sw.setAttribute('aria-hidden', 'true');
-    for (const c of p.swatch) {
-      const i = document.createElement('i');
-      i.style.background = c;
-      sw.append(i);
-    }
+    // Farben kommen aus styles.css: Palette und Hell/Dunkel des Swatches folgen der Seite
+    sw.dataset.palette = p.id;
+    sw.dataset.theme = document.documentElement.dataset.theme || 'light';
+    for (let k = 0; k < 3; k++) sw.append(document.createElement('i'));
     const txt = el('span', 'diet-item-text');
     txt.append(el('span', 'diet-item-label', p.label), el('span', 'diet-item-hint', p.hint));
     item.append(sw, txt, el('span', 'diet-check', p.id === paletteId ? '✓' : ''));
