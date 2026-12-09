@@ -41,7 +41,7 @@ Live unter **Cloudflare-Pages-Seite** (Cloudflare-Pages-Projekt `kantinen-swipe`
 
 `.github/workflows/update.yml` baut die statische Version und lädt sie per `wrangler pages deploy` zu Cloudflare Pages hoch:
 
-- **Zeitplan:** Mo–Fr von 9:00 bis 12:00 Uhr (deutsche Zeit) alle 15 Minuten. Sonst läuft nichts, auch nicht am Wochenende. GitHub rechnet in UTC ohne Sommerzeit, deshalb startet der Plan von 7 bis 11 Uhr UTC und der erste Schritt prüft die deutsche Uhrzeit selbst. Geplante Läufe startet GitHub oft ein paar Minuten verspätet.
+- **Zeitplan:** Mo–Fr von 9:00 bis 12:00 Uhr (deutsche Zeit) alle 15 Minuten. Sonst läuft nichts, auch nicht am Wochenende. GitHub rechnet in UTC ohne Sommerzeit, deshalb startet der Plan von 8 bis 12 Uhr UTC und der erste Schritt prüft die deutsche Uhrzeit selbst. Geplante Läufe startet GitHub oft ein paar Minuten verspätet.
 - **Außerdem:** bei jedem Push auf `main` und manuell unter *Actions → Speiseplan aktualisieren → Run workflow*.
 - **Bilder** werden zwischen den Läufen im Actions-Cache aufgehoben, pro Lauf werden nur neue Bilder geladen.
 - **Fällt die API aus,** schlägt der Lauf fehl und die zuletzt veröffentlichte Seite bleibt online.
