@@ -35,16 +35,20 @@ Das Skript holt die Menüs für Mo–Fr dieser und der nächsten Woche und lädt
 
 Weitere Optionen: `IMG_CACHE=.cache/img` hebt die verkleinerten Bilder auf, spätere Läufe laden nur neue Bilder. `PUBLIC=1` sperrt die Seite für Suchmaschinen (`noindex` und `robots.txt`). Kommt für keinen einzigen Tag ein Speiseplan zurück, bricht das Skript mit Fehler ab, damit keine leere Seite veröffentlicht wird.
 
-## Öffentliches Hosting: GitHub Pages mit automatischer Aktualisierung
+## Öffentliches Hosting: Cloudflare Pages mit automatischer Aktualisierung
 
-`.github/workflows/update.yml` baut die statische Version und veröffentlicht sie auf GitHub Pages:
+Live unter **https://kantinen-swipe.pages.dev** (Cloudflare-Pages-Projekt `kantinen-swipe`, kostenloser Tarif).
+
+`.github/workflows/update.yml` baut die statische Version und lädt sie per `wrangler pages deploy` zu Cloudflare Pages hoch:
 
 - **Zeitplan:** Mo–Fr von 9:00 bis 12:00 Uhr (deutsche Zeit) alle 15 Minuten. Sonst läuft nichts, auch nicht am Wochenende. GitHub rechnet in UTC ohne Sommerzeit, deshalb startet der Plan von 7 bis 11 Uhr UTC und der erste Schritt prüft die deutsche Uhrzeit selbst. Geplante Läufe startet GitHub oft ein paar Minuten verspätet.
 - **Außerdem:** bei jedem Push auf `main` und manuell unter *Actions → Speiseplan aktualisieren → Run workflow*.
 - **Bilder** werden zwischen den Läufen im Actions-Cache aufgehoben, pro Lauf werden nur neue Bilder geladen.
 - **Fällt die API aus,** schlägt der Lauf fehl und die zuletzt veröffentlichte Seite bleibt online.
 
-Einrichtung (einmalig): Repository auf GitHub anlegen und den Code pushen, dann *Settings → Pages → Build and deployment → Source: GitHub Actions* wählen und den Workflow einmal manuell starten. Die Seite liegt danach unter `https://<benutzername>.github.io/<repo>/`. GitHub Pages ist im kostenlosen Plan nur für öffentliche Repositories verfügbar.
+Einrichtung (einmalig): Im Repository unter *Settings → Secrets and variables → Actions → New repository secret* das Secret `CLOUDFLARE_API_TOKEN` anlegen. Der Token braucht nur die Berechtigung *Konto → Cloudflare Pages → Bearbeiten*. Die Konto-ID steht im Workflow.
+
+Kosten: Cloudflare Pages Free hat 500 Deployments pro Monat, der Zeitplan braucht etwa 290. Für private Repositories gibt es 2.000 freie Actions-Minuten im Monat, der Zeitplan braucht etwa 300 bis 600. Ohne hinterlegte Zahlungsart wird bei beiden nichts abgerechnet.
 
 Intervall oder Zeitfenster ändern: In `update.yml` die Zeile `cron:` (in UTC) und die Prüfung `>= 900 && <= 1214` anpassen.
 
