@@ -554,6 +554,8 @@ test('Kategorien: abgewählte Zeile ist nicht grau (nur der Haken zeigt den Zust
   assert.equal(await page.locator('#cat-menu .diet-item').nth(1).getAttribute('aria-checked'), 'false');
   assert.equal(await bg(1), clear, 'abgewählte Zeile bleibt grau');
   assert.equal(await bg(0), clear);
+  await close();
+});
 
 test('Detail über der Übersicht: Esc schließt nur das Detail, Pfeiltasten swipen nicht im Hintergrund', { skip }, async () => {
   const { page, close } = await open(390);
