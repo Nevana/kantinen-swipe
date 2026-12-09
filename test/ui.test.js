@@ -160,9 +160,9 @@ test('Fettsack-Modus: nur schwerste Gerichte, Nope zählt als Like, nichts im lo
   await close();
 });
 
-test('Fettsack-Modus per 7× Tippen auf das Datum', { skip }, async () => {
+test('Fettsack-Modus per 5× Tippen auf das Datum', { skip }, async () => {
   const { page, close } = await open(390);
-  for (let i = 0; i < 7; i++) await page.locator('#day-title').click();
+  for (let i = 0; i < 5; i++) await page.locator('#day-title').click();
   await page.waitForSelector('#fat-banner:not([hidden])');
   await close();
 });
@@ -181,7 +181,7 @@ test('Fettsack-Modus: Hotdog-Regen läuft, blockiert nichts und verschwindet wie
   await close();
 });
 
-test('Fettsack-Modus auf dem Handy: 7× Tippen, auch mit „Bewegung reduzieren“', { skip }, async () => {
+test('Fettsack-Modus auf dem Handy: 5× Tippen, auch mit „Bewegung reduzieren“', { skip }, async () => {
   for (const reducedMotion of ['no-preference', 'reduce']) {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion });
     const page = await ctx.newPage();
@@ -189,7 +189,7 @@ test('Fettsack-Modus auf dem Handy: 7× Tippen, auch mit „Bewegung reduzieren�
     await page.route('**/img.svg', (r) => r.fulfill({ contentType: 'image/svg+xml', body: SVG }));
     await page.goto(srv.base + '/');
     await page.waitForSelector('.card.top');
-    for (let i = 0; i < 7; i++) { await page.tap('#day-title'); await page.waitForTimeout(150); }
+    for (let i = 0; i < 5; i++) { await page.tap('#day-title'); await page.waitForTimeout(150); }
     await page.waitForSelector('#fat-banner:not([hidden])');
     assert.ok((await page.locator('.fat-drop').count()) > 20, `kein Regen (${reducedMotion})`);
     assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('day-title')).touchAction), 'manipulation');

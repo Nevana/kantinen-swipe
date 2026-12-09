@@ -1024,7 +1024,7 @@ document.addEventListener('keydown', (e) => {
 }, true);
 
 // ---------- Easter Egg: Fettsack-Modus ----------
-// Aktivieren/beenden: „fettsack“ tippen (Tastatur), 7× schnell auf das Datum tippen (Handy) oder auf den Banner tippen (beenden).
+// Aktivieren/beenden: „fettsack“ tippen (Tastatur), 5× schnell auf das Datum tippen (Handy) oder auf den Banner tippen (beenden).
 // Zeigt nur die kalorienreichsten Gerichte, jedes Nope zählt als Like. Bewertungen bleiben im Speicher (kein localStorage).
 const FAT_NOPE = [
   'Ablehnen? Nicht mit dir. 🐷',
@@ -1090,7 +1090,7 @@ $('day-title').addEventListener('click', () => {
   const now = Date.now();
   fatTaps = now - fatLastTap < 900 ? fatTaps + 1 : 1;
   fatLastTap = now;
-  if (fatTaps >= 7) { fatTaps = 0; setFat(!state.fat); }
+  if (fatTaps >= 5) { fatTaps = 0; setFat(!state.fat); }
 });
 
 // ---------- Start ----------
