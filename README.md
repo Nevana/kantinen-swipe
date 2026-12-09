@@ -33,7 +33,7 @@ node build-static.js     # -> dist/
 
 Das Skript holt die Menüs für Mo–Fr dieser und der nächsten Woche und lädt alle Bilder. Mit ImageMagick (`convert`) werden die Bilder auf 800 px JPEG verkleinert (ca. 4 MB statt 45 MB). Ergebnis ist eine reine Dateisammlung, die überall als statische Seite läuft. Pro Standort gibt es eigene Dateien. Die Seite merkt das am `data-mode="static"` und liest `data/menu-<standort>-YYYY-MM-DD.json` (z. B. `menu-dus-2026-12-09.json`) statt `/api/menu`. Fehlt Frankfurt komplett, bricht der Build ab; ein einzelner ausgefallener Standort fehlt dann nur auf der Seite. Oben steht der Stand des Snapshots. Neue Speisepläne erscheinen erst nach einem erneuten Build.
 
-Weitere Optionen: `IMG_CACHE=.cache/img` hebt die verkleinerten Bilder auf, spätere Läufe laden nur neue Bilder. `PUBLIC=1` sperrt die Seite für Suchmaschinen (`noindex` und `robots.txt`). Kommt für keinen einzigen Tag ein Speiseplan zurück, bricht das Skript mit Fehler ab, damit keine leere Seite veröffentlicht wird.
+Weitere Optionen: `IMG_CACHE=.cache/img` hebt die verkleinerten Bilder auf, spätere Läufe laden nur neue Bilder. `PUBLIC=1` sperrt die Seite für Suchmaschinen (`noindex` und `robots.txt`). `DIST=pfad` schreibt in einen anderen Ordner als `dist/` (für Tests, `test/build.test.js`). Ist die API für Frankfurt (Standard-Standort) gestört, bricht das Skript mit Fehler ab, damit die bestehende Seite online bleibt und nicht durch eine leere ersetzt wird: wenn kein Frankfurter Tag geladen wurde oder mehr Tage fehlschlagen als gelingen. Ein Tag, an dem jedes Bistro einen Fehler meldet, zählt dabei als fehlgeschlagen und landet nicht als leerer Tag auf der Seite.
 
 ## Öffentliches Hosting: Cloudflare Pages mit automatischer Aktualisierung
 

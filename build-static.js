@@ -14,7 +14,9 @@
 // Umgebungsvariablen:
 //   IMG_CACHE=.cache/img   fertig verkleinerte Bilder hier zwischenspeichern; spätere Läufe laden nur neue Bilder
 //   PUBLIC=1               öffentliche Variante: noindex für Suchmaschinen + robots.txt
-// Beendet sich mit Fehler, wenn kein einziger Tag geladen werden konnte (dann bleibt die alte Seite online).
+//   DIST=pfad              Zielordner statt dist/ (für Tests)
+// Beendet sich mit Fehler, wenn für Frankfurt (Standard-Standort) mehr Tage fehlschlagen als geladen werden
+// (dann bleibt die alte Seite online). Ein Tag, an dem jedes Bistro einen Fehler meldet, zählt als fehlgeschlagen.
 import { mkdir, readFile, writeFile, rm, copyFile, access, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,7 +25,7 @@ import { LOCATIONS } from './locations.js';
 import { SECURITY_HEADERS } from './headers.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
-const DIST = path.join(ROOT, 'dist');
+const DIST = process.env.DIST ? path.resolve(process.env.DIST) : path.join(ROOT, 'dist');
 const BASE = process.env.BASE_URL || `http://localhost:${process.env.PORT || 3000}`;
 const IMG_CACHE = process.env.IMG_CACHE ? path.resolve(process.env.IMG_CACHE) : null;
 const PUBLIC = process.env.PUBLIC === '1';
@@ -66,19 +68,28 @@ const images = new Map(); // server-URL -> relativer Pfad
 let fromCache = 0;
 let downloaded = 0;
 const byLocation = {}; // Standort -> Tage mit Speiseplan
-for (const loc of LOCATIONS) byLocation[loc.id] = [];
+const failed = {}; // Standort -> Zahl fehlgeschlagener Tage
+for (const loc of LOCATIONS) { byLocation[loc.id] = []; failed[loc.id] = 0; }
 for (const loc of LOCATIONS) for (const date of weekdays()) {
   const res = await fetch(`${BASE}/api/menu?date=${date}&location=${loc.id}`, { signal: AbortSignal.timeout(FETCH_TIMEOUT) }).catch((err) => ({ ok: false, status: err.cause?.code || err.message }));
   if (!res.ok) {
     console.warn(`${loc.id} ${date}: ${typeof res.status === 'number' ? 'HTTP ' : ''}${res.status}, übersprungen`);
+    failed[loc.id]++;
     continue;
   }
   const menu = await res.json().catch(() => null);
   if (!menu || !Array.isArray(menu.dishes)) {
     console.warn(`${loc.id} ${date}: ungültige Antwort, übersprungen`);
+    failed[loc.id]++;
     continue;
   }
   if (menu.errors?.length) console.warn(`${loc.id} ${date}: Fehler bei ${menu.errors.map((e) => e.restaurantName).join(', ')}`);
+  // Alle Bistros ausgefallen: kein leerer Tag, sondern fehlgeschlagen (die API war nicht erreichbar)
+  if (menu.errors?.length && menu.dishes.length === 0) {
+    console.warn(`${loc.id} ${date}: keine Gerichte wegen Fehlern, übersprungen`);
+    failed[loc.id]++;
+    continue;
+  }
   for (const dish of menu.dishes) {
     if (!dish.image) continue;
     if (!images.has(dish.image) && IMG_CACHE) {
@@ -123,8 +134,10 @@ for (const loc of LOCATIONS) for (const date of weekdays()) {
 }
 const dates = [...new Set(Object.values(byLocation).flat())].sort();
 // Frankfurt ist der Standard-Standort: ohne dessen Daten wäre die Seite für die meisten leer, also kein Deploy.
-if (byLocation[LOCATIONS[0].id].length === 0) {
-  console.error('Kein einziger Tag geladen – Abbruch, damit die bestehende Seite nicht durch eine leere ersetzt wird.');
+// Auch bei mehr Fehlern als geladenen Tagen nicht: dann ist die API gestört und die alte Seite vollständiger.
+const main = LOCATIONS[0].id;
+if (byLocation[main].length === 0 || failed[main] > byLocation[main].length) {
+  console.error(`${main}: ${byLocation[main].length} Tage geladen, ${failed[main]} fehlgeschlagen – Abbruch, damit die bestehende Seite nicht durch eine leere ersetzt wird.`);
   process.exit(1);
 }
 await writeFile(path.join(DIST, 'data', 'index.json'), JSON.stringify({ generatedAt: new Date().toISOString(), dates, locations: byLocation }));
