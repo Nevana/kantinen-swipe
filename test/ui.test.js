@@ -352,10 +352,9 @@ test('Standort: Standard Frankfurt, Wechsel auf Düsseldorf lädt neu und merkt 
   assert.ok(b.height >= 40 && b.width >= 40, 'Tap-Ziel zu klein');
   assert.ok(b.x < day.x, 'Standort nicht links neben den Tagen');
   assert.equal(await page.locator('#cat-strip #loc-btn').count(), 0);
-  // die Kategorien sind neben „Alle“ und „Ernährung“ schon sichtbar angeschnitten: man sieht, dass es mehr Filter gibt
-  const firstCat = await page.locator('#cat-strip .cat-btn:not(.all-btn):not(.diet-btn)').first().boundingBox();
-  assert.ok(firstCat.x < 390 - 80, `Kategorien kaum sichtbar (x=${firstCat.x})`);
-  assert.equal(await page.evaluate(() => document.querySelector('#cat-strip').classList.contains('more')), true, 'kein Verlauf-Hinweis');
+  // kein Pfeil an Standort und Ernährung
+  assert.doesNotMatch(await chip.textContent(), /▾/);
+  assert.doesNotMatch(await page.locator('#diet-btn').textContent(), /▾/);
   await chip.click();
   const items = page.locator('#loc-menu .diet-item');
   assert.deepEqual(await items.locator('.diet-item-label').allTextContents(), ['Frankfurt', 'Düsseldorf']);
@@ -452,11 +451,11 @@ test('Standort-Erkennung: nächste Kantine beim ersten Besuch, sonst Frankfurt, 
 // ---------- Qualitäts-Checks (Tap-Größe, Fokus, Lazy-Loading) ----------
 test('Filter-Chips sind mindestens 40 px hoch, Fokus in den Menüs ist sichtbar, Übersicht lädt Bilder lazy', { skip }, async () => {
   const { page, close } = await open(390);
-  for (const sel of ['#all-btn', '#diet-btn', '#cat-strip .cat-btn:not(.all-btn):not(.diet-btn)']) {
+  for (const sel of ['#all-btn', '#diet-btn', '#cat-btn']) {
     const b = await page.locator(sel).first().boundingBox();
     assert.ok(b.height >= 40, `${sel} nur ${b.height}px hoch`);
   }
-  for (const btn of ['#diet-btn', '#loc-btn']) {
+  for (const btn of ['#diet-btn', '#cat-btn', '#loc-btn']) {
     await page.locator(btn).focus();
     await page.keyboard.press('Enter'); // per Tastatur geöffnet: nur dann gilt :focus-visible
     const f = await page.evaluate(() => {
@@ -473,5 +472,34 @@ test('Filter-Chips sind mindestens 40 px hoch, Fokus in den Menüs ist sichtbar,
   assert.ok(modes.length > 0 && modes.every((m) => m === 'lazy'), 'Kachelbilder nicht lazy');
   const topImg = await page.locator('.card.top .card-img img').evaluate((i) => i.loading);
   assert.notEqual(topImg, 'lazy', 'oberste Karte darf nicht lazy laden');
+  await close();
+});
+
+test('Kategorien: Dropdown mit Mehrfachauswahl, Standard nur Hauptgerichte', { skip }, async () => {
+  const { page, close } = await open(390);
+  const m = menu();
+  m.dishes[0].category = 'Suppe';
+  await page.route('**/api/menu*', (r) => r.fulfill({ json: m }));
+  await page.reload();
+  await page.waitForSelector('.card.top');
+  const btn = page.locator('#cat-btn');
+  assert.match(await btn.textContent(), /^Hauptgerichte$/);
+  assert.equal(await page.locator('#cat-strip .cat-btn').count(), 3); // Alle, Ernährung, Kategorien
+  await btn.click();
+  const checked = page.locator('#cat-menu [aria-checked="true"] .diet-item-label');
+  assert.deepEqual(await checked.allTextContents(), ['Hauptgerichte']);
+  const unchecked = page.locator('#cat-menu [aria-checked="false"]');
+  assert.ok(await unchecked.count() > 0, 'keine weitere Kategorie');
+  await unchecked.first().click();
+  assert.equal(await page.locator('#cat-menu').isHidden(), false, 'Menü schließt nach Mehrfachauswahl');
+  assert.equal(await page.locator('#cat-menu [aria-checked="true"]').count(), 2);
+  assert.match(await btn.textContent(), /2 Kategorien/);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('swipe-filter')).length), 2);
+  // die letzte aktive Kategorie bleibt an
+  await page.locator('#cat-menu [aria-checked="true"]').first().click();
+  await page.locator('#cat-menu [aria-checked="true"]').first().click();
+  assert.equal(await page.locator('#cat-menu [aria-checked="true"]').count(), 1);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#cat-menu').isHidden(), true);
   await close();
 });

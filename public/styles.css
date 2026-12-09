@@ -480,7 +480,6 @@ body.sheet-open { overflow: hidden; }
 /* ---------- Ernährungs-Filter ---------- */
 .diet-btn { color: var(--text); }
 .diet-icon { font-size: .9rem; line-height: 1; }
-.diet-caret { font-size: .65rem; opacity: .7; margin-left: -2px; }
 .diet-btn[aria-pressed="true"] { background: var(--like); border-color: var(--like); color: #fff; }
 .diet-menu {
   position: fixed; z-index: 70; width: min(300px, calc(100vw - 16px));

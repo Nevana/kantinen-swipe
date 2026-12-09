@@ -321,6 +321,7 @@ function applyFilter() {
   renderCatStrip();
 }
 
+let catCounts = {};
 function renderCatStrip() {
   const counts = {};
   for (const d of state.allDishes) if (dietOk(d)) counts[categoryOf(d)] = (counts[categoryOf(d)] || 0) + 1;
@@ -343,21 +344,21 @@ function renderCatStrip() {
   diet.setAttribute('aria-expanded', 'false');
   diet.setAttribute('aria-pressed', String(state.diet !== 'alles'));
   diet.setAttribute('aria-label', `Ernährung: ${cur.label}. Ändern`);
-  diet.append(el('span', 'diet-icon', cur.icon), el('span', null, state.diet === 'alles' ? 'Ernährung' : cur.label), el('span', 'diet-caret', '▾'));
+  diet.append(el('span', 'diet-icon', cur.icon), el('span', null, state.diet === 'alles' ? 'Ernährung' : cur.label));
   diet.addEventListener('click', () => (dietMenu.hidden ? openDietMenu(diet) : closeDietMenu()));
   els.catStrip.append(all, el('span', 'cat-sep'), diet, el('span', 'cat-sep'));
-  for (const c of CATEGORIES) {
-    const active = state.filter.includes(c);
-    const n = counts[c] || 0;
-    if (!n && !active) continue; // Kategorien ohne Gerichte an diesem Tag ausblenden
-    const b = el('button', 'cat-btn');
-    b.type = 'button';
-    b.setAttribute('aria-pressed', String(active));
-    b.append(el('span', null, CATEGORY_PLURAL[c]), el('span', 'cat-count', String(n)));
-    b.setAttribute('aria-label', `${CATEGORY_PLURAL[c]} (${n}) ${active ? 'ausblenden' : 'einblenden'}`);
-    b.addEventListener('click', () => toggleCategory(c));
-    els.catStrip.append(b);
-  }
+  const cat = el('button', 'cat-btn diet-btn');
+  cat.type = 'button';
+  cat.id = 'cat-btn';
+  cat.setAttribute('aria-haspopup', 'menu');
+  cat.setAttribute('aria-expanded', String(!catMenu.hidden));
+  cat.setAttribute('aria-pressed', String(state.filter.length !== 1 || state.filter[0] !== DEFAULT_FILTER[0]));
+  const catLabel = state.filter.length === 1 ? CATEGORY_PLURAL[state.filter[0]] : `${state.filter.length} Kategorien`;
+  cat.setAttribute('aria-label', `Kategorien: ${state.filter.map((c) => CATEGORY_PLURAL[c]).join(', ')}. Ändern`);
+  cat.append(el('span', null, catLabel));
+  cat.addEventListener('click', () => (catMenu.hidden ? openCatMenu(cat) : closeCatMenu()));
+  els.catStrip.append(cat);
+  catCounts = counts;
   updateStripFade();
 }
 
@@ -379,6 +380,7 @@ function toggleCategory(c) {
   saveFilter();
   applyFilter();
   if (state.menu) render();
+  if (!catMenu.hidden) fillCatMenu();
 }
 
 // ---------- Views ----------
@@ -835,6 +837,7 @@ function setDiet(key) {
 }
 function openDietMenu(btn) {
   closeLocMenu();
+  closeCatMenu();
   dietMenu.textContent = '';
   // Anzahl in den aktiven Kategorien, also genau so viele Karten, wie man dann im Stapel hätte
   const inCats = state.allDishes.filter((x) => state.filter.includes(categoryOf(x)));
@@ -891,13 +894,76 @@ document.addEventListener(
   true
 );
 
+// ---------- Kategorie-Menü (Mehrfachauswahl, bleibt beim Antippen offen) ----------
+const catMenu = $('cat-menu');
+function fillCatMenu() {
+  const focused = catMenu.querySelectorAll('.diet-item');
+  const idx = [...focused].indexOf(document.activeElement);
+  catMenu.textContent = '';
+  for (const c of CATEGORIES) {
+    const active = state.filter.includes(c);
+    const n = catCounts[c] || 0;
+    if (!n && !active) continue; // Kategorien ohne Gerichte an diesem Tag ausblenden
+    const item = el('button', 'diet-item');
+    item.type = 'button';
+    item.setAttribute('role', 'menuitemcheckbox');
+    item.setAttribute('aria-checked', String(active));
+    const txt = el('span', 'diet-item-text');
+    txt.append(el('span', 'diet-item-label', CATEGORY_PLURAL[c]));
+    item.append(txt, el('span', 'cat-count', String(n)), el('span', 'diet-check', active ? '✓' : ''));
+    item.addEventListener('click', () => toggleCategory(c));
+    catMenu.append(item);
+  }
+  catMenu.append(el('p', 'diet-note', 'Mehrfachauswahl möglich, mindestens eine Kategorie bleibt aktiv.'));
+  if (idx >= 0) catMenu.querySelectorAll('.diet-item')[idx]?.focus();
+}
+function openCatMenu(btn) {
+  closeDietMenu();
+  closeLocMenu();
+  catMenu.hidden = false;
+  fillCatMenu();
+  const r = btn.getBoundingClientRect();
+  const w = catMenu.offsetWidth;
+  catMenu.style.top = `${Math.round(r.bottom + 6)}px`;
+  catMenu.style.left = `${Math.round(Math.max(8, Math.min(r.left, innerWidth - w - 8)))}px`;
+  btn.setAttribute('aria-expanded', 'true');
+  (catMenu.querySelector('[aria-checked="true"]') || catMenu.querySelector('.diet-item')).focus();
+}
+function closeCatMenu() {
+  if (catMenu.hidden) return;
+  catMenu.hidden = true;
+  $('cat-btn')?.setAttribute('aria-expanded', 'false');
+}
+document.addEventListener('pointerdown', (e) => {
+  if (!catMenu.hidden && !catMenu.contains(e.target) && !e.target.closest('#cat-btn')) closeCatMenu();
+});
+window.addEventListener('resize', closeCatMenu);
+els.catStrip.addEventListener('scroll', closeCatMenu, { passive: true });
+document.addEventListener(
+  'keydown',
+  (e) => {
+    if (catMenu.hidden) return;
+    const items = [...catMenu.querySelectorAll('.diet-item')];
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') {
+      closeCatMenu();
+      $('cat-btn')?.focus();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
+    }
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape', 'z', 'Backspace'].includes(e.key)) e.stopPropagation();
+  },
+  true
+);
+
 // ---------- Standort-Menü ----------
 const locMenu = $('loc-menu');
 const locBtn = $('loc-btn');
 // Knopf links neben den Tagen: Kürzel (FFM/DUS) statt voller Name, damit er so schmal wie eine Tages-Kachel bleibt
 function renderLocBtn() {
   const l = locationOf(state.location);
-  $('loc-name').textContent = `${l.short} ▾`;
+  $('loc-name').textContent = l.short;
   locBtn.setAttribute('aria-label', `Standort: ${l.name}. Ändern`);
   locBtn.title = l.name;
 }
@@ -917,6 +983,7 @@ function setLocation(id) {
 }
 function openLocMenu(btn) {
   closeDietMenu();
+  closeCatMenu();
   locMenu.textContent = '';
   for (const l of LOCATIONS) {
     const item = el('button', 'diet-item');
