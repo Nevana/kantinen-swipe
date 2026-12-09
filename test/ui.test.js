@@ -1,0 +1,139 @@
+// Browser-Tests mit Playwright (nicht Teil der Dependencies, auf dem Entwickler-Rechner/Agent vorinstalliert).
+// Die Menü-API wird gemockt, es ist kein Netz zu ventopay nötig. Ohne Playwright werden die Tests übersprungen.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { startServer } from './helpers.js';
+
+let chromium = null;
+try {
+  ({ chromium } = createRequire(import.meta.url)('playwright'));
+} catch {}
+const skip = chromium ? false : 'Playwright nicht installiert';
+
+const R = [
+  ['DE3B1998-C11A-47BF-9FFB-5BA5329DB44C', 'Frankfurt Betriebsrestaurant'],
+  ['97F044E4-1472-4868-BB7A-8C7E832998BF', 'Frankfurt Pavillon'],
+  ['3BD2154E-4F22-4909-954D-11DDE5277541', 'Frankfurt Campus Bistro'],
+];
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="orange"/></svg>';
+const LONG = 'Dazu servieren wir frischen Koriander, Frühlingszwiebeln und ein mariniertes Ei. '.repeat(3);
+
+function menu() {
+  // bewusst in falscher Reihenfolge (Bistro zuerst) und mit fallenden kcal, um die Sortierung zu prüfen
+  const dishes = [];
+  let n = 0;
+  for (const [id, name] of [...R].reverse()) {
+    for (let i = 0; i < 3; i++, n++) {
+      dishes.push({
+        key: 'k' + n, restaurantId: id, restaurantName: name,
+        name: `Shio-Ramen | Teriyaki-Rindfleisch | Asia-Gemüse | Glasnudeln ${name.split(' ').pop()} ${i}`,
+        description: LONG, category: 'Hauptgericht', image: '/img.svg',
+        allergens: [{ code: 'Glu', name: 'Gluten' }, { code: 'Aa', name: 'x' }, { code: 'F', name: 'F' }],
+        labels: [], kcal: 900 - n * 50, priceIntern: 3.5, priceExtern: 6,
+      });
+    }
+  }
+  return { date: '2026-12-09', restaurants: R.map(([id, name]) => ({ id, name, short: name })), errors: [], dishes };
+}
+
+let srv, browser;
+before(async () => {
+  if (!chromium) return;
+  srv = await startServer();
+  browser = await chromium.launch();
+});
+after(async () => {
+  await browser?.close();
+  srv?.stop();
+});
+
+async function open(width, height = 800) {
+  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: false });
+  const page = await ctx.newPage();
+  await page.route('**/api/menu*', (r) => r.fulfill({ json: menu() }));
+  await page.route('**/img.svg', (r) => r.fulfill({ contentType: 'image/svg+xml', body: SVG }));
+  await page.goto(srv.base + '/');
+  await page.waitForSelector('.card.top');
+  return { page, close: () => ctx.close() };
+}
+
+test('kein seitliches Scrollen von 320 bis 1440 px, Buttons rechts', { skip }, async () => {
+  for (const w of [320, 360, 390, 430, 768, 1024, 1440]) {
+    const { page, close } = await open(w);
+    const { sw, cw } = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+    assert.equal(sw, cw, `Überlauf bei ${w}px`);
+    const row = await page.evaluate(() => {
+      const r = document.querySelector('.reset-btn').getBoundingClientRect();
+      const row = document.querySelector('.topbar-row').getBoundingClientRect();
+      return { resetRight: r.right, width: row.right };
+    });
+    assert.ok(row.width - row.resetRight < 30, `Reset nicht rechts bei ${w}px`);
+    await close();
+  }
+});
+
+test('Tap-Ziele der Kopfzeile sind mindestens 30 px groß', { skip }, async () => {
+  const { page, close } = await open(390);
+  for (const sel of ['.theme-btn', '.reset-btn']) {
+    const b = await page.locator(sel).boundingBox();
+    assert.ok(b.width >= 30 && b.height >= 30, sel);
+  }
+  await close();
+});
+
+test('Reihenfolge: Betriebsrestaurant, Pavillon, Campus Bistro (dann nach kcal)', { skip }, async () => {
+  const { page, close } = await open(390);
+  const order = [];
+  for (let i = 0; i < 9; i++) {
+    order.push(await page.evaluate(() => document.querySelector('.card.top .badge').textContent));
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(350);
+  }
+  const rank = (b) => (b.includes('Betrieb') ? 0 : b.includes('Pavillon') ? 1 : 2);
+  assert.deepEqual(order.map(rank), [0, 0, 0, 1, 1, 1, 2, 2, 2]);
+  // Übersicht: Gruppen in gleicher Reihenfolge
+  await page.waitForSelector('#view-summary:not([hidden])');
+  const heads = await page.locator('.group-head span:first-child').allTextContents();
+  assert.deepEqual(heads, ['Frankfurt Betriebsrestaurant', 'Frankfurt Pavillon', 'Frankfurt Campus Bistro']);
+  await close();
+});
+
+test('Tipp aufs Bild öffnet es groß, Esc schließt', { skip }, async () => {
+  const { page, close } = await open(390);
+  const b = await page.locator('.card.top .card-img').boundingBox();
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  assert.ok(await page.locator('.lightbox:not(.detail)').isVisible());
+  await page.keyboard.press('Escape');
+  assert.ok(!(await page.locator('.lightbox:not(.detail)').isVisible()));
+  await close();
+});
+
+test('Tipp auf Beschreibung öffnet Detailansicht mit vollem Text', { skip }, async () => {
+  const { page, close } = await open(390);
+  await page.locator('.card.top .card-desc').click();
+  assert.ok(await page.locator('.detail').isVisible());
+  assert.equal((await page.locator('.detail-desc').textContent()).trim(), LONG.trim());
+  await page.locator('.detail').click({ position: { x: 5, y: 5 } });
+  assert.ok(!(await page.locator('.detail').isVisible()));
+  await close();
+});
+
+test('Wischen über Bild oder Text öffnet keine Overlays', { skip }, async () => {
+  const { page, close } = await open(390);
+  const b = await page.locator('.card.top .card-desc').boundingBox();
+  await page.mouse.move(b.x + 20, b.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(b.x + 250, b.y + 5, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  assert.ok(!(await page.locator('.detail').isVisible()));
+  await close();
+});
+
+test('Kopfzeile zeigt das gewählte Datum, keine Datumseingabe', { skip }, async () => {
+  const { page, close } = await open(390);
+  assert.equal(await page.locator('input[type=date]').count(), 0);
+  assert.match(await page.locator('#day-title').textContent(), /\d{1,2}\. \p{L}+/u);
+  await close();
+});

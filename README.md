@@ -112,6 +112,7 @@ Das Feld im Menü-JSON heißt `kcal: number | null`.
 server.js          Server + Proxy + Cache (node:http, fetch)
 kcal.js            Kalorien-Faustregeln
 diet.js            Einordnung vegan / vegetarisch / Fisch / Fleisch
+test/              Tests (`npm test`, node:test; UI-Tests mit Playwright, API gemockt)
 build-static.js    Erzeugt die statische Snapshot-Version in dist/
 .github/workflows/update.yml  Zeitgesteuerter Build + Veröffentlichung auf Cloudflare Pages
 public/index.html  Markup

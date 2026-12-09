@@ -5,5 +5,5 @@
   "description": "Tagesgerichte der Frankfurter DZ-Bank-Bistros per Swipe bewerten",
   "type": "module",
   "engines": { "node": ">=18" },
-  "scripts": { "start": "node server.js" }
+  "scripts": { "start": "node server.js", "test": "node --test test/*.test.js" }
 }
