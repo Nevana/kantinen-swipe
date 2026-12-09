@@ -11,7 +11,7 @@ Bitte **nicht** als öffentliches Issue. Nutze stattdessen im Repository **Secur
 - Der Server (`server.js`) und die statische Seite auf Cloudflare Pages.
 - Der Deploy-Workflow `.github/workflows/update.yml`.
 
-Nicht im Geltungsbereich: die dahinterliegende Upstream/Upstream-API (gehört Dritten) und Probleme, die nur lokal mit manipuliertem Browser auftreten.
+Nicht im Geltungsbereich: die dahinterliegende Upstream-API (gehört Dritten) und Probleme, die nur lokal mit manipuliertem Browser auftreten.
 
 ## Maßnahmen im Repository
 

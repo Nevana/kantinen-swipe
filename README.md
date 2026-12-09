@@ -2,7 +2,7 @@
 
 Die Tagesgerichte der Kantinen-Bistros als Kartenstapel, wählbar nach Standort (Frankfurt: Betriebsrestaurant, Campus Bistro, Pavillon; Düsseldorf: Betriebsrestaurant; Hannover: Betriebsrestaurant): rechts wischen ist Like, links wischen ist Nope. Am Ende siehst du alle gelikten Gerichte, gruppiert nach Bistro.
 
-> Die App nutzt inoffiziell eine öffentliche, nicht dokumentierte API (Upstream/Upstream). Öffentlich gehostet wird nur die statische Version: Sie fragt die API nach festem Zeitplan ab (siehe unten), nie pro Besucher. Die Seite ist für Suchmaschinen gesperrt und als inoffiziell gekennzeichnet.
+> Die App nutzt inoffiziell eine öffentliche, nicht dokumentierte API. Öffentlich gehostet wird nur die statische Version: Sie fragt die API nach festem Zeitplan ab (siehe unten), nie pro Besucher. Die Seite ist für Suchmaschinen gesperrt und als inoffiziell gekennzeichnet.
 
 ## Start
 
@@ -22,7 +22,7 @@ Den Port änderst du über `PORT=8080 npm start`.
 NODE_USE_ENV_PROXY=1 npm start
 ```
 
-Der Server muss `gw-dzbank.ventopay.cloud` erreichen können. `UPSTREAM_URL=…` ersetzt diesen Host (nur für Tests mit einer Fake-API, `test/location.test.js`).
+Der Server muss die Upstream-API erreichen können. `UPSTREAM_URL=…` setzt eine andere Adresse (nur für Tests mit einer Fake-API, `test/location.test.js`).
 
 ## Statische Snapshot-Version (Hosting ohne Server)
 
@@ -37,7 +37,7 @@ Weitere Optionen: `IMG_CACHE=.cache/img` hebt die verkleinerten Bilder auf, spä
 
 ## Öffentliches Hosting: Cloudflare Pages mit automatischer Aktualisierung
 
-Live unter **Cloudflare-Pages-Seite** (Cloudflare-Pages-Projekt `kantinen-swipe`, kostenloser Tarif).
+Veröffentlicht wird auf Cloudflare Pages (kostenloser Tarif).
 
 `.github/workflows/update.yml` baut die statische Version und lädt sie per `wrangler pages deploy` zu Cloudflare Pages hoch:
 
@@ -83,7 +83,7 @@ Alle Antworten tragen Sicherheits-Header (`nosniff`, `Referrer-Policy`, `Content
 
 ### Neuen Standort ergänzen
 
-1. Restaurant-ID: `GET https://gw-dzbank.ventopay.cloud/Restaurant/v1/restaurants` listet alle Restaurants (`restaurant_ID`, Name).
+1. Restaurant-ID: `GET <API-Basis>/Restaurant/v1/restaurants` (Basis-Adresse wie in `server.js`) listet alle Restaurants (`restaurant_ID`, Name).
 2. Screen-ID: `GET /DigitalSignage/v1/screen/<n>/article?restaurantId=<id>&date=YYYY-MM-DD` für `n` durchprobieren. Der Screen mit allen Tagesgerichten ist der richtige. Es gibt keine Listen-Route dafür. Der Screen hängt nicht an `restaurantId`: dieselbe Screen-ID liefert für jede ID dieselben Artikel, das Restaurant steht im `restaurant_ID` jedes Artikels.
 3. Eintrag in `locations.js`, Name in `LOCATIONS` in `public/app.js` und Ort in `NEARBY_ORTE` in `public/nearby.js`. Steht in `name` nur ein Slot-Name statt des Gerichts, `dishFromDescription: true` setzen und fehlende Slot-Stichwörter in `CATEGORY_RULES` ergänzen.
 

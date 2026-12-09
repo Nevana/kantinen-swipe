@@ -15,13 +15,13 @@ Kantinen-Swipe: Vanilla JS, Node ≥ 18, **keine Dependencies**. Sprache von UI,
 - **Vor jedem Push `npm test` ausführen. Nur pushen, wenn alles grün ist.** Schlägt ein Test fehl, den Fehler beheben (nicht den Test löschen oder abschwächen) und erneut laufen lassen.
 - Neue oder geänderte Funktionen bekommen Tests in `test/` (`*.test.js`): Logik (`kcal.js`, `diet.js`, Server-Validierung) als Unit-/HTTP-Test, UI-Verhalten in `test/ui.test.js` (Playwright mit gemockter API, ohne Netz). Ohne Playwright werden die UI-Tests übersprungen: das in der Abschlussnachricht sagen.
 - Start: `npm start` (Port per `PORT=…`, Standard 3000). Prüfe Änderungen im laufenden Server und im Browser (Playwright ist vorinstalliert), nicht nur per Lesen.
-- Hinter einem Proxy: `NODE_USE_ENV_PROXY=1 npm start`. Der Server muss `gw-dzbank.ventopay.cloud` erreichen.
+- Hinter einem Proxy: `NODE_USE_ENV_PROXY=1 npm start`. Der Server muss die Upstream-API erreichen (Adresse siehe `UPSTREAM_URL` bzw. Standard in `server.js`).
 - Statische Version prüfen: Server starten, dann `node build-static.js` → `dist/` (nicht committen). Ohne Netz zur API lässt sich das nicht prüfen: sag das, behaupte nie, es hätte geklappt.
 - Port 3000 kann belegt sein, wenn andere Agents laufen: freien Port wählen (`lsof -iTCP:<port> -sTCP:LISTEN`) und am Ende nur den eigenen Server beenden.
 
 ## Regeln, auf die der Code baut
 
-- Die API ist inoffiziell und undokumentiert (Upstream/Upstream). Nie pro Besucher abfragen: öffentlich läuft nur die statische Version nach Zeitplan. Cache-Zeiten in `server.js` nicht verkürzen.
+- Die API ist inoffiziell und undokumentiert . Nie pro Besucher abfragen: öffentlich läuft nur die statische Version nach Zeitplan. Cache-Zeiten in `server.js` nicht verkürzen.
 - `/api/image/:restaurantId/:detailId` lässt nur die drei Bistros aus `RESTAURANTS` zu (Whitelist). Datum und IDs an Vertrauensgrenzen immer validieren.
 - Ein ausgefallenes Bistro landet in `errors[]`, die anderen kommen trotzdem. Fehler nicht cachen.
 - Die statische Version liest `data/menu-YYYY-MM-DD.json` statt `/api/menu` (`data-mode="static"`). Jede Änderung am Menü-JSON oder an Bildpfaden muss in `server.js` **und** `build-static.js` passen.
