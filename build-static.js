@@ -7,7 +7,8 @@
 // Holt die Menüs für Mo–Fr dieser und der nächsten Woche, lädt alle Bilder herunter und schreibt:
 //   dist/_headers (Sicherheits-Header für Cloudflare Pages), dist/index.html, app.js, styles.css, theme-init.js, favicon.svg, manifest.webmanifest, icons/
 //   (index.html mit data-mode="static")
-//   dist/data/index.json                  { generatedAt, dates: [...], locations: { ffm: [...], dus: [...] } }
+//   dist/data/index.json                  { generatedAt, dates: [...], locations: { ffm: [...], dus: [...] }, unavailable: { ffm: [...] } }
+//                                         (unavailable: Tage, an denen die API nicht geantwortet hat)
 //   dist/data/menu-<standort>-YYYY-MM-DD.json   wie /api/menu?location=<standort>, image -> relativer Pfad img/…
 //   dist/img/<restaurant>-<detailId>.jpg|png
 //
@@ -68,26 +69,26 @@ const images = new Map(); // server-URL -> relativer Pfad
 let fromCache = 0;
 let downloaded = 0;
 const byLocation = {}; // Standort -> Tage mit Speiseplan
-const failed = {}; // Standort -> Zahl fehlgeschlagener Tage
-for (const loc of LOCATIONS) { byLocation[loc.id] = []; failed[loc.id] = 0; }
+const failed = {}; // Standort -> Tage, an denen die API nicht geantwortet hat (die App sagt das dann statt „keine Gerichte“)
+for (const loc of LOCATIONS) { byLocation[loc.id] = []; failed[loc.id] = []; }
 for (const loc of LOCATIONS) for (const date of weekdays()) {
   const res = await fetch(`${BASE}/api/menu?date=${date}&location=${loc.id}`, { signal: AbortSignal.timeout(FETCH_TIMEOUT) }).catch((err) => ({ ok: false, status: err.cause?.code || err.message }));
   if (!res.ok) {
     console.warn(`${loc.id} ${date}: ${typeof res.status === 'number' ? 'HTTP ' : ''}${res.status}, übersprungen`);
-    failed[loc.id]++;
+    failed[loc.id].push(date);
     continue;
   }
   const menu = await res.json().catch(() => null);
   if (!menu || !Array.isArray(menu.dishes)) {
     console.warn(`${loc.id} ${date}: ungültige Antwort, übersprungen`);
-    failed[loc.id]++;
+    failed[loc.id].push(date);
     continue;
   }
   if (menu.errors?.length) console.warn(`${loc.id} ${date}: Fehler bei ${menu.errors.map((e) => e.restaurantName).join(', ')}`);
   // Alle Bistros ausgefallen: kein leerer Tag, sondern fehlgeschlagen (die API war nicht erreichbar)
   if (menu.errors?.length && menu.dishes.length === 0) {
     console.warn(`${loc.id} ${date}: keine Gerichte wegen Fehlern, übersprungen`);
-    failed[loc.id]++;
+    failed[loc.id].push(date);
     continue;
   }
   for (const dish of menu.dishes) {
@@ -136,11 +137,11 @@ const dates = [...new Set(Object.values(byLocation).flat())].sort();
 // Frankfurt ist der Standard-Standort: ohne dessen Daten wäre die Seite für die meisten leer, also kein Deploy.
 // Auch bei mehr Fehlern als geladenen Tagen nicht: dann ist die API gestört und die alte Seite vollständiger.
 const main = LOCATIONS[0].id;
-if (byLocation[main].length === 0 || failed[main] > byLocation[main].length) {
-  console.error(`${main}: ${byLocation[main].length} Tage geladen, ${failed[main]} fehlgeschlagen – Abbruch, damit die bestehende Seite nicht durch eine leere ersetzt wird.`);
+if (byLocation[main].length === 0 || failed[main].length > byLocation[main].length) {
+  console.error(`${main}: ${byLocation[main].length} Tage geladen, ${failed[main].length} fehlgeschlagen – Abbruch, damit die bestehende Seite nicht durch eine leere ersetzt wird.`);
   process.exit(1);
 }
-await writeFile(path.join(DIST, 'data', 'index.json'), JSON.stringify({ generatedAt: new Date().toISOString(), dates, locations: byLocation }));
+await writeFile(path.join(DIST, 'data', 'index.json'), JSON.stringify({ generatedAt: new Date().toISOString(), dates, locations: byLocation, unavailable: failed }));
 
 let html = (await readFile(path.join(ROOT, 'public', 'index.html'), 'utf8')).replace('<html lang="de">', '<html lang="de" data-mode="static">');
 if (PUBLIC) {

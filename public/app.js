@@ -275,11 +275,13 @@ async function load() {
       const dates = snapshot.locations ? snapshot.locations[location] || [] : snapshot.dates;
       menu = dates.includes(date)
         ? await (await fetch(`data/menu-${location}-${date}.json`)).json()
-        : { date, restaurants: [], dishes: [], errors: [], notInSnapshot: true };
+        : { date, restaurants: [], dishes: [], errors: [], notInSnapshot: true, unavailable: !!snapshot.unavailable?.[location]?.includes(date) };
     } else {
       const res = await fetch(`/api/menu?date=${encodeURIComponent(date)}&location=${encodeURIComponent(location)}`);
-      if (!res.ok) throw new Error(`Server antwortet mit ${res.status}`);
-      menu = await res.json();
+      // 502/504: unser Server läuft, aber die Kantinen-API antwortet nicht
+      if (res.status === 502 || res.status === 504) menu = { date, restaurants: [], dishes: [], errors: [], unavailable: true };
+      else if (!res.ok) throw new Error(`Server antwortet mit ${res.status}`);
+      else menu = await res.json();
     }
     if (token !== state.loadToken) return; // inzwischen anderes Datum oder anderer Standort gewählt
     if (STATIC) showSnapshotNote(menu);
@@ -300,7 +302,9 @@ function showSnapshotNote(menu) {
   const stamp = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' })
     .format(new Date(snapshot.generatedAt));
   els.snapshotNote.hidden = false;
-  els.snapshotNote.textContent = menu.notInSnapshot
+  els.snapshotNote.textContent = menu.unavailable
+    ? `Kantine nicht erreichbar · Stand ${stamp} Uhr`
+    : menu.notInSnapshot
     ? `Für diesen Tag ist kein Speiseplan im Snapshot (Stand ${stamp}).`
     : `Stand ${stamp} Uhr · inoffiziell, ohne Gewähr`;
 }
@@ -421,6 +425,12 @@ function decidedKeys() {
 
 function render() {
   if (!state.menu) return;
+  // Kantinen-API ausgefallen (alle Bistros mit Fehler): das sagen statt „Wochenende, Feiertag …“
+  if (state.allDishes.length === 0 && (state.menu.unavailable || state.menu.errors?.length)) {
+    els.emptyTitle.textContent = 'Der Server der Kantine antwortet nicht.';
+    els.emptyText.textContent = 'Der Speiseplan ist gerade nicht abrufbar. Später noch einmal probieren.';
+    return show('empty');
+  }
   if (state.dishes.length === 0 && state.fat) {
     els.emptyTitle.textContent = 'Heute gibt es nichts Fettiges.';
     els.emptyText.textContent = 'Selbst der Fettsack muss mal verzichten. Anderen Tag probieren?';

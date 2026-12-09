@@ -865,3 +865,28 @@ test('Kurzanleitung: kommt beim ersten Besuch genau einmal und blockiert das Swi
   assert.ok(!(await page.locator('#intro').isVisible()), 'Kurzanleitung kam ein zweites Mal');
   await ctx.close();
 });
+
+test('Kantinen-API antwortet nicht: Meldung statt „keine Gerichte“', { skip }, async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  const cases = [
+    [(r) => r.fulfill({ status: 502, json: { error: 'Upstream nicht erreichbar' } }), /antwortet nicht/],
+    [(r) => r.fulfill({ json: { ...menu(), dishes: [], errors: R.map(([restaurantId, restaurantName]) => ({ restaurantId, restaurantName })) } }), /antwortet nicht/],
+    [(r) => r.fulfill({ json: { ...menu(), dishes: [] } }), /keine Gerichte/], // normaler leerer Tag bleibt, wie er war
+  ];
+  for (const [handler, title] of cases) {
+    await page.unrouteAll();
+    await page.route('**/api/menu*', handler);
+    await page.goto(srv.base + '/');
+    await page.waitForSelector('#view-empty:not([hidden])');
+    assert.match(await page.textContent('#empty-title'), title);
+  }
+  // auch im Fettsack-Modus kein „nichts Fettiges“, wenn die API ausfällt
+  await page.unrouteAll();
+  await page.route('**/api/menu*', (r) => r.fulfill({ status: 502, json: {} }));
+  await page.goto(srv.base + '/');
+  await page.waitForSelector('#view-empty:not([hidden])');
+  await page.keyboard.type('fettsack');
+  assert.match(await page.textContent('#empty-title'), /antwortet nicht/);
+  await ctx.close();
+});

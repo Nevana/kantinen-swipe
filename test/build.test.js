@@ -56,4 +56,6 @@ test('Build: einzelne gestörte Tage verhindern den Deploy nicht', async () => {
   const { code, index } = await build((loc, i) => (loc !== 'ffm' ? empty : i < 2 ? allFailed : ok));
   assert.equal(code, 0);
   assert.equal(index.locations.ffm.length, 8); // Tage mit Fehlern bei allen Bistros fehlen statt leer zu sein
+  assert.equal(index.unavailable.ffm.length, 2); // die App sagt an diesen Tagen „Der Server der Kantine antwortet nicht“
+  assert.deepEqual(index.unavailable.dus, []);
 });
