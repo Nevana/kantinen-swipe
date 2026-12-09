@@ -641,7 +641,6 @@ function attachDrag(card, dish) {
 function nearbySection() {
   const sec = el('section', 'nearby');
   sec.append(el('h3', 'nearby-title', 'Stattdessen in der Nähe'));
-  sec.append(el('p', 'muted nearby-sub', 'Rund um den Platz der Republik. Antippen zeigt Läden.'));
   const items = el('div', 'nearby-list');
   const link = (cls, eintrag) => {
     const a = el('a', cls);
@@ -696,7 +695,7 @@ function renderSummary() {
     const box = el('div', 'summary-empty');
     box.append(el('div', 'message-icon', '🤷'));
     const msg = el('div');
-    msg.append(el('p', null, 'Heute war nichts für dich dabei.'), el('p', 'muted', 'Vielleicht morgen? Oder nochmal swipen.'));
+    msg.append(el('p', null, 'Heute nichts dabei.'), el('p', 'muted', 'Vielleicht morgen?'));
     box.append(msg);
     list.append(box);
     list.append(nearbySection());

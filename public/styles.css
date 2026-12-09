@@ -298,8 +298,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 .summary-empty .muted { font-size: .88rem; margin-top: 2px; }
 .is-empty .summary-title { text-align: left; }
 .nearby { margin-top: 0; }
-.nearby-title { margin: 0 0 2px; font-size: 1.05rem; }
-.nearby-sub { margin: 0 0 10px; font-size: .85rem; }
+.nearby-title { margin: 0 0 8px; font-size: 1.05rem; }
 .nearby-list { display: grid; gap: 6px; }
 .nearby-item { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
 .nearby-main {
