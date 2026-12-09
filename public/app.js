@@ -1048,12 +1048,14 @@ function fatToast(text) {
 // Regen aus Fast Food beim Aktivieren. Reine Dekoration: kein Eingriff in Bedienung, bei „weniger Bewegung“ entfällt er.
 const FAT_FOOD = ['🌭', '🍔', '🍕', '🍟', '🍩', '🥓', '🍗', '🍰'];
 function fatRain() {
-  if (matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-  const rain = el('div', 'fat-rain');
+  // Bei „Bewegung reduzieren“ (auf iPhones oft aktiv) kein Fallen, sondern kurzes Ein- und Ausblenden an Ort und Stelle.
+  const still = !!matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const rain = el('div', 'fat-rain' + (still ? ' still' : ''));
   rain.setAttribute('aria-hidden', 'true');
   for (let i = 0; i < 44; i++) {
     const f = el('span', 'fat-drop', FAT_FOOD[Math.floor(Math.random() * FAT_FOOD.length)]);
-    f.style.left = `${Math.random() * 100}%`;
+    f.style.left = `${Math.random() * 92}%`;
+    if (still) f.style.top = `${10 + Math.random() * 75}%`;
     f.style.fontSize = `${24 + Math.random() * 28}px`;
     f.style.setProperty('--dur', `${1.8 + Math.random() * 1.6}s`);
     f.style.setProperty('--delay', `${Math.random() * 1.4}s`);
@@ -1086,7 +1088,7 @@ document.addEventListener('keydown', (e) => {
 let fatTaps = 0, fatLastTap = 0;
 $('day-title').addEventListener('click', () => {
   const now = Date.now();
-  fatTaps = now - fatLastTap < 700 ? fatTaps + 1 : 1;
+  fatTaps = now - fatLastTap < 900 ? fatTaps + 1 : 1;
   fatLastTap = now;
   if (fatTaps >= 7) { fatTaps = 0; setFat(!state.fat); }
 });

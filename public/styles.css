@@ -48,7 +48,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   border-bottom: 1px solid var(--border);
   padding: calc(env(safe-area-inset-top) + 8px) 12px 6px;
 }
-.title { margin: 0; flex: 1; min-width: 0; font-size: 1.05rem; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.title { touch-action: manipulation; -webkit-touch-callout: none; margin: 0; flex: 1; min-width: 0; font-size: 1.05rem; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar-row {
   display: flex; align-items: center; gap: 8px;
   max-width: 720px; margin: 0 auto;
@@ -497,4 +497,5 @@ body.fat .round-btn.nope { opacity: .45; }
 @keyframes fat-fall {
   to { transform: translateY(calc(100vh + 120px)) rotate(var(--spin)); }
 }
-@media (prefers-reduced-motion: reduce) { .fat-rain { display: none; } }
+.fat-rain.still .fat-drop { animation: fat-fade 2s ease-in-out var(--delay) both; }
+@keyframes fat-fade { 0%, 100% { opacity: 0; } 30%, 70% { opacity: 1; } }

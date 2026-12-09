@@ -180,3 +180,20 @@ test('Fettsack-Modus: Hotdog-Regen läuft, blockiert nichts und verschwindet wie
   await page.waitForSelector('.fat-rain', { state: 'detached', timeout: 7000 });
   await close();
 });
+
+test('Fettsack-Modus auf dem Handy: 7× Tippen, auch mit „Bewegung reduzieren“', { skip }, async () => {
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion });
+    const page = await ctx.newPage();
+    await page.route('**/api/menu*', (r) => r.fulfill({ json: menu() }));
+    await page.route('**/img.svg', (r) => r.fulfill({ contentType: 'image/svg+xml', body: SVG }));
+    await page.goto(srv.base + '/');
+    await page.waitForSelector('.card.top');
+    for (let i = 0; i < 7; i++) { await page.tap('#day-title'); await page.waitForTimeout(150); }
+    await page.waitForSelector('#fat-banner:not([hidden])');
+    assert.ok((await page.locator('.fat-drop').count()) > 20, `kein Regen (${reducedMotion})`);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('day-title')).touchAction), 'manipulation');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
+    await ctx.close();
+  }
+});
