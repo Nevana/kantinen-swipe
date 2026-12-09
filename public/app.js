@@ -307,10 +307,12 @@ function showSnapshotNote(menu) {
 
 // ---------- Filter ----------
 const FAT_COUNT = 5;
+const FAT_MIN_KCAL = 650; // darunter ist nichts Fettiges: kleine Standorte füllen sonst mit Salat, Bowls und Dessert auf
+const FAT_CATEGORIES = new Set(['Hauptgericht', 'Snack']); // kein Beilagenteller, keine Suppe, kein Smoothie
 // Fettsack-Modus: unabhängig von Kategorie- und Ernährungsfilter die kalorienreichsten Gerichte, die schwersten zuerst.
 function fatDishes() {
   return state.allDishes
-    .filter((d) => typeof d.kcal === 'number')
+    .filter((d) => typeof d.kcal === 'number' && d.kcal >= FAT_MIN_KCAL && FAT_CATEGORIES.has(categoryOf(d)))
     .sort((a, b) => b.kcal - a.kcal || a.name.localeCompare(b.name, 'de') || (a.key < b.key ? -1 : 1))
     .slice(0, FAT_COUNT);
 }

@@ -48,10 +48,10 @@ after(async () => {
   srv?.stop();
 });
 
-async function open(width, height = 800) {
+async function open(width, height = 800, data = menu) {
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: false });
   const page = await ctx.newPage();
-  await page.route('**/api/menu*', (r) => r.fulfill({ json: menu() }));
+  await page.route('**/api/menu*', (r) => r.fulfill({ json: data() }));
   await page.route('**/img.svg', (r) => r.fulfill({ contentType: 'image/svg+xml', body: SVG }));
   await page.goto(srv.base + '/');
   await page.waitForSelector('.card.top');
@@ -176,6 +176,22 @@ test('Fettsack-Modus: nur schwerste Gerichte, Nope zählt als Like, nichts im lo
   await page.locator('#fat-banner').click();
   await page.waitForSelector('.card.top');
   assert.match(await page.locator('#progress').textContent(), /1 \/ 9/);
+  await close();
+});
+
+test('Fettsack-Modus: kleiner Standort füllt nicht mit Salat, Bowl, Suppe oder Dessert auf', { skip }, async () => {
+  const few = () => {
+    const m = menu();
+    const pick = [['Currywurst | Pommes frites', 'Hauptgericht', 850], ['Gemüse-Bowl', 'Hauptgericht', 600], ['Frische Salate pro kg', 'Salat', 150],
+      ['Rinderbrühe', 'Suppe', 650], ['Großer Beilagenteller', 'Beilage', 650], ['Smoothie', 'Getränk', 200], ['Rote Grütze', 'Dessert', 250]];
+    m.dishes = pick.map(([name, category, kcal], i) => ({ ...m.dishes[i], name, category, kcal }));
+    return m;
+  };
+  const { page, close } = await open(390, 800, few);
+  await page.keyboard.type('fettsack');
+  await page.waitForSelector('#fat-banner:not([hidden])');
+  assert.match(await page.locator('#progress').textContent(), /1 \/ 1/);
+  assert.match(await page.locator('.card.top').textContent(), /Currywurst/);
   await close();
 });
 
