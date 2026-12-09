@@ -232,10 +232,15 @@ test('Nichts geliked: Vorschläge aus der Umgebung mit Kartenlinks', { skip }, a
   const { page, close } = await open(390);
   for (let i = 0; i < 9; i++) { await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(350); }
   await page.waitForSelector('#view-summary:not([hidden])');
-  const links = page.locator('.nearby-item');
+  const links = page.locator('.nearby-main');
   assert.ok((await links.count()) >= 5);
   const names = await page.locator('.nearby-name').allTextContents();
-  assert.ok(names.includes('Mia Nudelhaus') && names.includes('Ortison') && names.includes('Döner Kebab'));
+  assert.ok(names.includes('Asiatisch') && names.includes('Döner Kebab'));
+  // Mia Nudelhaus und Ortison hängen in der Kategorie Asiatisch
+  const lokale = await page.locator('.nearby-item:has(.nearby-name:text-is("Asiatisch")) .nearby-lokal').allTextContents();
+  assert.deepEqual(lokale.map((t) => t.replace(' ↗', '')), ['Mia Nudelhaus', 'Ortison']);
+  assert.match(await page.locator('.nearby-lokal').first().getAttribute('href'), /Mia%20Nudelhaus/);
+  assert.ok((await page.locator('.nearby-lokal').first().boundingBox()).height >= 40);
   const href = await links.first().getAttribute('href');
   assert.match(href, /^https:\/\/www\.google\.com\/maps\/search\/.*Platz%20der%20Republik/);
   assert.equal(await links.first().getAttribute('rel'), 'noopener noreferrer');

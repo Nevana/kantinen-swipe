@@ -636,17 +636,33 @@ function nearbySection() {
   sec.append(el('h3', 'nearby-title', 'Stattdessen in der Nähe'));
   sec.append(el('p', 'muted nearby-sub', 'Rund um den Platz der Republik. Tippen öffnet die Karte.'));
   const items = el('div', 'nearby-list');
-  for (const n of NEARBY) {
-    const a = el('a', 'nearby-item');
-    a.href = nearbyUrl(n);
+  const link = (cls, eintrag) => {
+    const a = el('a', cls);
+    a.href = nearbyUrl(eintrag);
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
+    return a;
+  };
+  for (const n of NEARBY) {
+    const box = el('div', 'nearby-item');
+    const a = link('nearby-main', n);
     a.append(el('span', 'nearby-icon', n.icon));
     const txt = el('span', 'nearby-text');
     txt.append(el('span', 'nearby-name', n.name), el('span', 'nearby-art muted', n.art));
     a.append(txt, el('span', 'nearby-go', '↗'));
     a.setAttribute('aria-label', `${n.name} (${n.art}) in der Karte öffnen`);
-    items.append(a);
+    box.append(a);
+    if (n.lokale) {
+      const row = el('div', 'nearby-lokale');
+      for (const l of n.lokale) {
+        const c = link('nearby-lokal', l);
+        c.textContent = `${l.name} ↗`;
+        c.setAttribute('aria-label', `${l.name} in der Karte öffnen`);
+        row.append(c);
+      }
+      box.append(row);
+    }
+    items.append(box);
   }
   sec.append(items);
   return sec;
