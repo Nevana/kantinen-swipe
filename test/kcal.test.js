@@ -51,18 +51,19 @@ test('kcal: ohne Treffer und ohne Preis keine Schätzung, Salat nach Gewicht nie
   assert.equal(k('xyz'), null);
 });
 
-test('kcal: ohne Treffer Schätzung nach Preis', () => {
-  assert.equal(k('xyz', '', undefined, 1), 150);
-  assert.equal(k('xyz', '', undefined, 2.5), 350);
-  assert.equal(k('xyz', '', undefined, 4), 650);
-  assert.equal(k('Beilage klein', '', 'Beilage', 1.25), 150);
+test('kcal: ohne Treffer keine Zahl, auch nicht nach Preis', () => {
+  assert.equal(k('xyz', '', undefined, 1), null);
+  assert.equal(k('xyz', '', 'Hauptgericht', 5.5), null);
+  assert.equal(k('Beilage klein', '', 'Beilage', 1.25), null); // Slot-Name, kein Gericht
+  assert.equal(k('Leipziger Allerlei', '', 'Beilage', 0.85), 100);
+  assert.equal(k('Mango-Lassi', '', 'Dessert'), 200); // Getränk im Dessert-Slot
 });
 
 test('kcal: Ergebnis ist immer ein Vielfaches von 50', () => {
   for (const name of ['Pizza', 'Suppe', 'Currywurst', 'Pasta', 'xyz', 'Joghurt | Banane', 'Lachs | Bohnen | Drillinge']) {
     for (const category of [undefined, 'Hauptgericht', 'Dessert', 'Beilage', 'Snack']) {
       const v = k(name, '', category, 4);
-      assert.equal(v % 50, 0, `${name} ${category}`);
+      assert.ok(v === null || v % 50 === 0, `${name} ${category}`);
     }
   }
 });

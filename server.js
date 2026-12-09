@@ -4,7 +4,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { estimateKcal, estimateProtein } from './kcal.js';
+import { estimateKcal, estimateProtein, estimateFat } from './kcal.js';
 import { classifyDiet } from './diet.js';
 import { LOCATIONS, DEFAULT_LOCATION } from './locations.js';
 import { SECURITY_HEADERS } from './headers.js';
@@ -201,6 +201,7 @@ async function loadRestaurant(r, date, allergens) {
       image: d.hasImage ? `/api/image/${r.id}/${d.id}` : null,
       kcal: estimateKcal({ name, description, priceIntern, category, slot: e.article.name }), // Baukasten-Schätzung, keine Herstellerangabe
       protein: estimateProtein({ name, description, priceIntern, category, slot: e.article.name }), // Gramm, ebenfalls Schätzung
+      fat: estimateFat({ name, description, priceIntern, category, slot: e.article.name }), // Gramm Fett, ebenfalls Schätzung
       ...classifyDiet({ name, description, labels, allergens: allergenList }), // diet + dietGuess
     });
   }

@@ -475,17 +475,24 @@ function el(tag, cls, text) {
 
 function chips(dish, { withLabels = true } = {}) {
   const wrap = el('div', 'chips');
-  if (typeof dish.kcal === 'number') {
-    const k = el('span', 'chip kcal', `≈ ${dish.kcal.toLocaleString('de-DE')} kcal`);
-    k.title = 'Grobe Schätzung anhand des Gerichtnamens (±30 %), keine Herstellerangabe';
-    k.setAttribute('aria-label', `etwa ${dish.kcal} Kilokalorien, geschätzt`);
-    wrap.append(k);
+  const ESTIMATE = 'Grobe Schätzung anhand des Gerichtnamens (±30 %), keine Herstellerangabe';
+  const nutrients = [
+    ['kcal', 'kcal', dish.kcal, ' kcal', 'Kilokalorien'],
+    ['protein', 'protein', dish.protein, ' g Protein', 'Gramm Protein'],
+    ['fat', 'fett', dish.fat, ' g Fett', 'Gramm Fett'],
+  ];
+  for (const [, cls, v, unit, spoken] of nutrients) {
+    if (typeof v !== 'number') continue;
+    const c = el('span', `chip ${cls}`, `≈ ${v.toLocaleString('de-DE')}${unit}`);
+    c.title = ESTIMATE;
+    c.setAttribute('aria-label', `etwa ${v} ${spoken}, geschätzt`);
+    wrap.append(c);
   }
-  if (typeof dish.protein === 'number') {
-    const p = el('span', 'chip protein', `≈ ${dish.protein.toLocaleString('de-DE')} g Protein`);
-    p.title = 'Grobe Schätzung anhand des Gerichtnamens (±30 %), keine Herstellerangabe';
-    p.setAttribute('aria-label', `etwa ${dish.protein} Gramm Protein, geschätzt`);
-    wrap.append(p);
+  // Kein Begriff erkannt (oder Salat nach Gewicht): sagen, dass es keine Schätzung gibt, statt still nichts zu zeigen.
+  if (nutrients.every(([key]) => dish[key] == null)) {
+    const u = el('span', 'chip unknown', 'Nährwerte unbekannt');
+    u.title = 'Für dieses Gericht lässt sich nichts schätzen: kein bekannter Bestandteil im Namen, oder es wird nach Gewicht verkauft';
+    wrap.append(u);
   }
   if (withLabels) {
     for (const l of dish.labels) wrap.append(el('span', `chip label ${labelClass(l)}`.trim(), l));
@@ -550,7 +557,7 @@ function buildCard(dish) {
   head.append(prices);
   body.append(head);
   if (dish.description) body.append(el('p', 'card-desc', dish.description));
-  if (dish.labels.length || dish.allergens.length || typeof dish.kcal === 'number' || typeof dish.protein === 'number') body.append(chips(dish));
+  body.append(chips(dish)); // mindestens Nährwerte oder „Nährwerte unbekannt“
   card.append(body);
   return card;
 }
@@ -1442,7 +1449,7 @@ function openDetail(dish) {
   detailBox.append(head);
   detailBox.append(el('p', 'detail-rest muted', shortName(dish.restaurantName)));
   if (dish.description) detailBox.append(el('p', 'detail-desc', dish.description));
-  if (dish.labels.length || dish.allergens.length || typeof dish.kcal === 'number' || typeof dish.protein === 'number') detailBox.append(chips(dish));
+  detailBox.append(chips(dish));
   if (dish.allergens.length) {
     // Kürzel ausgeschrieben, damit man weiß, was was ist
     detailBox.append(el('h3', 'detail-allergens-title', 'Allergene & Zusatzstoffe'));

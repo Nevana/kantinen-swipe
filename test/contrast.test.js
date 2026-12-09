@@ -56,3 +56,14 @@ test('Kontrast: Veg-Chip (hell) und Fokusrahmen', () => {
   assert.ok(ratio(veg[2], veg[1]) >= 4.5, `Veg-Chip ${ratio(veg[2], veg[1]).toFixed(2)}:1`);
   for (const v of sets.map((x) => x[1])) for (const bg of [v.bg, v.surface]) assert.ok(ratio(v['accent-text'], bg) >= 3, 'Fokusrahmen zu schwach');
 });
+
+test('Kontrast: Nährwert-Chips (kcal, Protein, Fett) in Hell und Dunkel', () => {
+  for (const cls of ['kcal', 'protein', 'fett']) {
+    const l = css.match(new RegExp(`\\n\\.chip\\.${cls} \\{ background: (#[0-9a-f]{6}); color: (#[0-9a-f]{6});`, 'i'));
+    const d = css.match(new RegExp(`:root\\[data-theme="dark"\\] \\.chip\\.${cls} \\{ background: (#[0-9a-f]{6}); color: (#[0-9a-f]{6});`, 'i'));
+    assert.ok(l && d, `Chip ${cls} nicht gefunden`);
+    for (const [mode, m] of [['hell', l], ['dunkel', d]]) {
+      assert.ok(ratio(m[2], m[1]) >= 4.5, `Chip ${cls} (${mode}): ${ratio(m[2], m[1]).toFixed(2)}:1`);
+    }
+  }
+});

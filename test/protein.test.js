@@ -35,10 +35,9 @@ test('protein: Salat nach Gewicht nicht schätzbar, ohne Treffer und Preis null'
   assert.equal(p('xyz'), null);
 });
 
-test('protein: ohne Treffer Schätzung nach Preis', () => {
-  assert.equal(p('xyz', '', undefined, 1), 4);
-  assert.equal(p('xyz', '', undefined, 2.5), 10);
-  assert.equal(p('xyz', '', undefined, 4), 30);
+test('protein: ohne Treffer keine Zahl, auch nicht nach Preis', () => {
+  assert.equal(p('xyz', '', undefined, 1), null);
+  assert.equal(p('xyz', '', 'Hauptgericht', 5.5), null);
 });
 
 test('protein: Treffer über die Beschreibung', () => {
@@ -52,7 +51,7 @@ test('protein: jeder Begriff hat einen Proteinwert, Rundung wie angezeigt', () =
   for (const name of ['Pizza', 'Joghurt | Banane', 'Lachs | Bohnen | Drillinge', 'Currywurst | Pommes', 'Gemüsesuppe']) {
     for (const category of [undefined, 'Hauptgericht', 'Dessert', 'Beilage', 'Snack', 'Suppe']) {
       const v = estimateProtein({ name, category, priceIntern: 4 });
-      assert.ok(v < 10 ? Number.isInteger(v) : v % 5 === 0, `${name} ${category}: ${v}`);
+      assert.ok(v === null || (v < 10 ? Number.isInteger(v) : v % 5 === 0), `${name} ${category}: ${v}`);
       assert.equal(estimateKcal({ name, category, priceIntern: 4 }) === null, v === null, `${name} ${category}`);
     }
   }

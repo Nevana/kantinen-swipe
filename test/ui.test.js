@@ -30,7 +30,7 @@ function menu() {
         name: `Shio-Ramen | Teriyaki-Rindfleisch | Asia-Gemüse | Glasnudeln ${name.split(' ').pop()} ${i}`,
         description: LONG, category: 'Hauptgericht', image: '/img.svg',
         allergens: [{ code: 'Glu', name: 'Gluten' }, { code: 'Aa', name: 'x' }, { code: 'F', name: 'F' }],
-        labels: [], kcal: 900 - n * 50, protein: 40, priceIntern: 3.5, priceExtern: 6,
+        labels: [], kcal: 900 - n * 50, protein: 40, fat: 30, priceIntern: 3.5, priceExtern: 6,
       });
     }
   }
@@ -163,6 +163,7 @@ test('Fettsack-Modus: nur schwerste Gerichte, Nope zählt als Like, nichts im lo
   assert.match(await page.locator('#progress').textContent(), /1 \/ 5/);
   assert.match(await page.locator('.card.top .chip.kcal').textContent(), /900/);
   assert.match(await page.locator('.card.top .chip.protein').textContent(), /40 g Protein/);
+  assert.match(await page.locator('.card.top .chip.fett').textContent(), /30 g Fett/);
   await page.keyboard.press('ArrowLeft'); // Nope -> Like
   await page.waitForTimeout(400);
   assert.match(await page.locator('#progress').textContent(), /2 \/ 5/);
@@ -192,6 +193,25 @@ test('Fettsack-Modus: kleiner Standort füllt nicht mit Salat, Bowl, Suppe oder 
   await page.waitForSelector('#fat-banner:not([hidden])');
   assert.match(await page.locator('#progress').textContent(), /1 \/ 1/);
   assert.match(await page.locator('.card.top').textContent(), /Currywurst/);
+  await close();
+});
+
+test('Nährwerte: unbekanntes Gericht zeigt „Nährwerte unbekannt“ statt keiner Angabe', { skip }, async () => {
+  const unknown = () => {
+    const m = menu();
+    m.dishes = m.dishes.slice(0, 2);
+    Object.assign(m.dishes[0], { name: 'Tagesüberraschung', kcal: null, protein: null, fat: null });
+    return m;
+  };
+  const { page, close } = await open(390, 800, unknown);
+  // unbekannte kcal sortieren ans Ende: erst das bekannte Gericht
+  assert.equal(await page.locator('.card.top .chip.unknown').count(), 0);
+  assert.equal(await page.locator('.card.top .chip.fett').count(), 1);
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(400);
+  assert.match(await page.locator('.card.top h2').textContent(), /Tagesüberraschung/);
+  assert.equal(await page.locator('.card.top .chip.unknown').textContent(), 'Nährwerte unbekannt');
+  assert.equal(await page.locator('.card.top .chip.kcal, .card.top .chip.protein, .card.top .chip.fett').count(), 0);
   await close();
 });
 
