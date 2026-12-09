@@ -94,8 +94,8 @@ const normPipes = (s) => s.split('|').map((x) => x.trim()).filter(Boolean).join(
 export const CATEGORIES = ['Hauptgericht', 'Suppe', 'Salat', 'Beilage', 'Dessert', 'Snack', 'Getränk'];
 const CATEGORY_RULES = [
   [/suppe/i, 'Suppe'],
-  [/salatteller|salatbar/i, 'Salat'],
-  [/beilage|gemüse|topping/i, 'Beilage'],
+  [/salatteller|salatbar|salat waage/i, 'Salat'],
+  [/beilage|gemüse|topping|kohlenhydrate/i, 'Beilage'],
   [/dessert/i, 'Dessert'],
   [/lemonade|limonade|smoothie|getränk|drink|kaffee/i, 'Getränk'],
   [/snack|joghurt|frühstück|brötchen/i, 'Snack'],

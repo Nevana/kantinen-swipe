@@ -2,8 +2,8 @@
 // Bewusst keine festen Adressen oder Entfernungen: jeder Eintrag öffnet eine Kartensuche rund um den Platz der Republik,
 // so bleiben Öffnungszeiten und Lage immer aktuell. Neue Vorschläge einfach hier ergänzen.
 // Ort der Kartensuche je Standort. Die konkreten Läden unten (`lokale`) gelten nur für Frankfurt.
-// Für Düsseldorf ist bewusst nur die Stadt eingetragen, solange keine genaue Adresse gepflegt ist.
-export const NEARBY_ORTE = { ffm: 'Platz der Republik, Frankfurt am Main', dus: 'Düsseldorf' };
+// Für Düsseldorf und Hannover ist bewusst nur die Stadt eingetragen, solange keine genaue Adresse gepflegt ist.
+export const NEARBY_ORTE = { ffm: 'Platz der Republik, Frankfurt am Main', dus: 'Düsseldorf', han: 'Hannover' };
 export const NEARBY_ORT = NEARBY_ORTE.ffm;
 
 // `lokale` sind konkrete Läden innerhalb der Kategorie, sichtbar nach dem Aufklappen. Jeder Laden ist ein direkter Link auf Google Maps

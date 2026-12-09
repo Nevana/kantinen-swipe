@@ -357,7 +357,7 @@ test('Standort: Standard Frankfurt, Wechsel auf Düsseldorf lädt neu und merkt 
   assert.doesNotMatch(await page.locator('#diet-btn').textContent(), /▾/);
   await chip.click();
   const items = page.locator('#loc-menu .diet-item');
-  assert.deepEqual(await items.locator('.diet-item-label').allTextContents(), ['Frankfurt', 'Düsseldorf']);
+  assert.deepEqual(await items.locator('.diet-item-label').allTextContents(), ['Frankfurt', 'Düsseldorf', 'Hannover']);
   assert.equal(await page.locator('#loc-menu [aria-checked="true"] .diet-item-label').textContent(), 'Frankfurt');
   const box = await page.locator('#loc-menu').boundingBox();
   assert.ok(box.x >= 0 && box.x + box.width <= 390, 'Menü ragt aus dem Bild');

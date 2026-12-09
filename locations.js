@@ -21,5 +21,12 @@ export const LOCATIONS = [
       { id: 'E280A2C4-8E36-4E5F-9273-52662C22DD7A', screenId: 8, name: 'Düsseldorf Betriebsrestaurant', short: 'Betriebsrestaurant', dishFromDescription: true, priceExternLevel: '46483977-5647-4cdc-bd23-d6b134f1972e' },
     ],
   },
+  {
+    id: 'han',
+    name: 'Hannover',
+    restaurants: [
+      { id: 'DAF84CBA-1FE9-4EF1-9C89-F4B47B3BBC71', screenId: 58, name: 'Hannover Betriebsrestaurant', short: 'Betriebsrestaurant', dishFromDescription: true },
+    ],
+  },
 ];
 export const DEFAULT_LOCATION = 'ffm';

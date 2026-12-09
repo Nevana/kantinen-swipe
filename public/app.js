@@ -71,6 +71,7 @@ const dietOk = (d) => !DIETS[state.diet].allow || DIETS[state.diet].allow.includ
 const LOCATIONS = [
   { id: 'ffm', name: 'Frankfurt', short: 'FFM', lat: 50.1109, lon: 8.6821 },
   { id: 'dus', name: 'Düsseldorf', short: 'DUS', lat: 51.2277, lon: 6.7735 },
+  { id: 'han', name: 'Hannover', short: 'HAN', lat: 52.3759, lon: 9.7320 },
 ];
 const LOCATION_KEY = 'swipe-location';
 // Gespeichert wird nur die manuelle Wahl. Ohne sie gilt Frankfurt, bis die Standorterkennung (unten) etwas anderes findet.
@@ -114,7 +115,7 @@ function detectLocation() {
 const locationOf = (id) => LOCATIONS.find((x) => x.id === id) || LOCATIONS[0];
 const locationName = (id) => locationOf(id).name;
 // „Frankfurt Pavillon“ -> „Pavillon“: der Standort steht ohnehin im Standort-Chip
-const shortName = (n) => n.replace(/^(Frankfurt|Düsseldorf) /, '');
+const shortName = (n) => n.replace(/^(Frankfurt|Düsseldorf|Hannover) /, '');
 
 const DEFAULT_FILTER = ['Hauptgericht'];
 const FILTER_KEY = 'swipe-filter';
@@ -987,7 +988,7 @@ document.addEventListener(
 // ---------- Standort-Menü ----------
 const locMenu = $('loc-menu');
 const locBtn = $('loc-btn');
-// Knopf links neben den Tagen: Kürzel (FFM/DUS) statt voller Name, damit er so schmal wie eine Tages-Kachel bleibt
+// Knopf links neben den Tagen: Kürzel (FFM/DUS/HAN) statt voller Name, damit er so schmal wie eine Tages-Kachel bleibt
 function renderLocBtn() {
   const l = locationOf(state.location);
   $('loc-name').textContent = l.short;
