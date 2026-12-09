@@ -197,3 +197,15 @@ test('Fettsack-Modus auf dem Handy: 5× Tippen, auch mit „Bewegung reduzieren�
     await ctx.close();
   }
 });
+
+test('Übersicht am Ende hat nur „Nochmal swipen“, keinen Rückgängig-Knopf', { skip }, async () => {
+  const { page, close } = await open(390);
+  for (let i = 0; i < 9; i++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(350); }
+  await page.waitForSelector('#view-summary:not([hidden])');
+  assert.equal(await page.locator('#undo-summary-btn').count(), 0);
+  assert.ok(await page.locator('#again-btn').isVisible());
+  await page.keyboard.press('z'); // Tastenkürzel wirkt in der Übersicht nicht mehr
+  await page.waitForTimeout(300);
+  assert.ok(await page.locator('#view-summary').isVisible());
+  await close();
+});

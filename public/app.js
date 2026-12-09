@@ -31,7 +31,6 @@ const els = {
   summaryList: $('summary-list'),
   summaryCount: $('summary-count'),
   again: $('again-btn'),
-  undoSummary: $('undo-summary-btn'),
   confirm: $('confirm'),
   confirmText: $('confirm-text'),
   confirmYes: $('confirm-yes'),
@@ -678,8 +677,6 @@ function renderSummary() {
         rm.title = 'Aus Favoriten entfernen';
         rm.setAttribute('aria-label', `${d.name} aus Favoriten entfernen`);
         rm.addEventListener('click', () => {
-          // erst löschen, damit die Entfernung ans Ende des Verlaufs rückt und Undo sie zuerst zurücknimmt
-          delete state.decisions[d.key];
           state.decisions[d.key] = 'dislike';
           saveDecisions();
           renderSummary();
@@ -692,13 +689,11 @@ function renderSummary() {
   }
   if (state.fat) {
     els.summaryCount.textContent = `${liked.length} von ${total} Kalorienbomben geliked. Du konntest ja nicht anders.`;
-    els.undoSummary.hidden = decidedKeys().length === 0;
     return;
   }
   const what = state.filter.length === 1 ? CATEGORY_DATIVE[state.filter[0]] : 'Gerichten';
   const adj = DIETS[state.diet].adj;
   els.summaryCount.textContent = `${liked.length} von ${total} ${adj ? adj + ' ' : ''}${what} geliked`;
-  els.undoSummary.hidden = decidedKeys().length === 0;
 }
 
 // ---------- Ernährungs-Menü ----------
@@ -900,7 +895,6 @@ async function reset() {
 els.like.addEventListener('click', () => swipeButton('like'));
 els.nope.addEventListener('click', () => swipeButton('dislike'));
 els.undo.addEventListener('click', undo);
-els.undoSummary.addEventListener('click', undo);
 els.reset.addEventListener('click', reset);
 els.again.addEventListener('click', reset);
 els.retry.addEventListener('click', load);
@@ -915,7 +909,7 @@ document.addEventListener('keydown', (e) => {
   } else if (e.key === 'ArrowLeft') {
     e.preventDefault();
     swipeButton('dislike');
-  } else if ((e.key === 'z' || e.key === 'Backspace') && (state.view === 'swipe' || state.view === 'summary')) {
+  } else if ((e.key === 'z' || e.key === 'Backspace') && state.view === 'swipe') {
     undo();
   }
 });
