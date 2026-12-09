@@ -1,0 +1,44 @@
+// Farbkontraste direkt aus styles.css (WCAG 2.x): Text mindestens 4,5:1, Icons und Rahmen mindestens 3:1, in Hell und Dunkel.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { ROOT } from './helpers.js';
+
+const css = await readFile(path.join(ROOT, 'public', 'styles.css'), 'utf8');
+const vars = (block) => Object.fromEntries([...block.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1], m[2]]));
+const light = vars(css.match(/:root \{([^}]*)\}/)[1]);
+const dark = { ...light, ...vars(css.match(/:root\[data-theme="dark"\] \{([^}]*)\}/)[1]) };
+
+const lum = (h) => {
+  const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+};
+const ratio = (a, b) => {
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+const WHITE = '#ffffff';
+
+for (const [name, v] of [['hell', light], ['dunkel', dark]]) {
+  test(`Kontrast (${name}): Text und Beschriftungen`, () => {
+    const pairs = [
+      ['text auf bg', v.text, v.bg], ['text auf surface', v.text, v.surface],
+      ['muted auf bg', v.muted, v.bg], ['muted auf surface', v.muted, v.surface], ['muted auf chip', v.muted, v.chip],
+      ['accent-text auf bg', v['accent-text'], v.bg], ['accent-text auf surface', v['accent-text'], v.surface],
+      ['like-text auf surface', v['like-text'] || v.like, v.surface],
+      ['weiß auf accent', WHITE, v.accent], ['weiß auf like', WHITE, v.like], ['weiß auf nope-fill', WHITE, v['nope-fill']],
+    ];
+    for (const [n, f, b] of pairs) assert.ok(ratio(f, b) >= 4.5, `${n}: ${ratio(f, b).toFixed(2)}:1 (${f} auf ${b})`);
+  });
+  test(`Kontrast (${name}): Icons (✗) mindestens 3:1`, () => {
+    for (const bg of [v.bg, v.surface]) assert.ok(ratio(v.nope, bg) >= 3, `nope auf ${bg}: ${ratio(v.nope, bg).toFixed(2)}:1`);
+  });
+}
+
+test('Kontrast: Veg-Chip (hell) und Fokusrahmen', () => {
+  const veg = css.match(/\.chip\.label\.veg \{ background: (#[0-9a-f]{6}); color: (#[0-9a-f]{6});/i);
+  assert.ok(veg, 'Veg-Chip nicht gefunden');
+  assert.ok(ratio(veg[2], veg[1]) >= 4.5, `Veg-Chip ${ratio(veg[2], veg[1]).toFixed(2)}:1`);
+  for (const v of [light, dark]) for (const bg of [v.bg, v.surface]) assert.ok(ratio(v['accent-text'], bg) >= 3, 'Fokusrahmen zu schwach');
+});

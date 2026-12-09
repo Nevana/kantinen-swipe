@@ -36,6 +36,8 @@ Kantinen-Swipe: Vanilla JS, Node ≥ 18, **keine Dependencies**. Sprache von UI,
 - Mobile first: jede Änderung an `public/` muss auf dem Handy funktionieren; Desktop darf sich nur auf Wunsch ändern.
 - Prüfe geänderte Ansichten bei 390×844 und 360×740 mit Touch-Emulation sowie Querformat: kein seitliches Scrollen, Tap-Ziele ≥ 40×40 px, Eingabefelder ≥ 16 px Schrift, keine Überlappung.
 - Hell und Dunkel prüfen. `theme-init.js` muss vor dem ersten Zeichnen laufen, nichts darin nachladen.
+- Kontrast: Text mindestens 4,5:1, Icons mindestens 3:1, in Hell und Dunkel. Füllung mit weißem Text (`--accent`, `--like`, `--nope-fill`) und Text auf Fläche (`--accent-text`, `--like-text`) sind getrennte Variablen. `test/contrast.test.js` prüft das direkt in `styles.css`. Neue Farben dort eintragen, nicht ungeprüft einsetzen.
+- Keine Angaben, die veralten oder sich nicht belegen lassen (Öffnungszeiten, Gehzeiten, Entfernungen). Menüs und Auswahllisten brauchen einen sichtbaren Tastaturfokus (kein `outline: none` ohne Ersatz).
 - Bedienung per Touch, Maus und Tastatur (←/→, `z`/Backspace, Esc) muss erhalten bleiben.
 - Neue Screenshots nach `screenshots/` nur, wenn sich die Ansicht sichtbar ändert.
 

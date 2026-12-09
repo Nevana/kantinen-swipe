@@ -485,7 +485,8 @@ function chips(dish, { withLabels = true } = {}) {
   return wrap;
 }
 
-function imageInto(container, src, alt) {
+// lazy: für Bilder, die beim Öffnen nicht im Bild sind (Übersichts-Kacheln, Favoritenliste)
+function imageInto(container, src, alt, lazy = false) {
   const ph = () => {
     container.textContent = '';
     container.append(el('div', 'placeholder', '🍽️'));
@@ -496,6 +497,7 @@ function imageInto(container, src, alt) {
   img.alt = alt;
   img.draggable = false;
   img.decoding = 'async';
+  if (lazy) img.loading = 'lazy';
   img.addEventListener('error', ph, { once: true });
   container.append(img);
 }
@@ -781,7 +783,7 @@ function renderSummary() {
       for (const d of dishes) {
         const row = el('div', 'fav');
         const thumb = el('div', 'fav-thumb');
-        imageInto(thumb, d.image, '');
+        imageInto(thumb, d.image, '', true);
         row.append(thumb);
         const main = el('div', 'fav-main');
         main.append(el('div', 'fav-name', d.name));
@@ -978,7 +980,7 @@ function buildTile(d) {
   const decision = state.decisions[d.key];
   const tile = el('article', 'tile' + (decision === 'dislike' ? ' is-nope' : decision === 'like' ? ' is-like' : ''));
   const img = el('div', 'tile-img');
-  imageInto(img, d.image, d.name);
+  imageInto(img, d.image, d.name, true);
   img.append(el('span', 'tile-badge', shortName(d.restaurantName)));
   if (decision) {
     const mark = el('span', 'tile-mark', decision === 'like' ? '♥' : '✕');

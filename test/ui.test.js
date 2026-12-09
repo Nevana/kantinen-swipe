@@ -448,3 +448,30 @@ test('Standort-Erkennung: nächste Kantine beim ersten Besuch, sonst Frankfurt, 
   assert.match(await d.page.locator('#loc-btn').textContent(), /FFM/);
   await d.close();
 });
+
+// ---------- Qualitäts-Checks (Tap-Größe, Fokus, Lazy-Loading) ----------
+test('Filter-Chips sind mindestens 40 px hoch, Fokus in den Menüs ist sichtbar, Übersicht lädt Bilder lazy', { skip }, async () => {
+  const { page, close } = await open(390);
+  for (const sel of ['#all-btn', '#diet-btn', '#cat-strip .cat-btn:not(.all-btn):not(.diet-btn)']) {
+    const b = await page.locator(sel).first().boundingBox();
+    assert.ok(b.height >= 40, `${sel} nur ${b.height}px hoch`);
+  }
+  for (const btn of ['#diet-btn', '#loc-btn']) {
+    await page.locator(btn).focus();
+    await page.keyboard.press('Enter'); // per Tastatur geöffnet: nur dann gilt :focus-visible
+    const f = await page.evaluate(() => {
+      const cs = getComputedStyle(document.activeElement);
+      return { cls: document.activeElement.className, style: cs.outlineStyle, width: parseFloat(cs.outlineWidth) };
+    });
+    assert.match(f.cls, /diet-item/, `${btn}: Fokus nicht im Menü`);
+    assert.ok(f.style !== 'none' && f.width >= 2, `${btn}: Fokusrahmen fehlt (${f.style} ${f.width}px)`);
+    await page.keyboard.press('Escape');
+  }
+  await page.locator('#all-btn').click();
+  await page.waitForSelector('.tile-img img');
+  const modes = await page.locator('.tile-img img').evaluateAll((l) => l.map((i) => i.loading));
+  assert.ok(modes.length > 0 && modes.every((m) => m === 'lazy'), 'Kachelbilder nicht lazy');
+  const topImg = await page.locator('.card.top .card-img img').evaluate((i) => i.loading);
+  assert.notEqual(topImg, 'lazy', 'oberste Karte darf nicht lazy laden');
+  await close();
+});
