@@ -475,7 +475,7 @@ body.sheet-open { overflow: hidden; }
 .detail-allergens { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; margin: 0; }
 .detail-allergens dt { cursor: default; justify-self: start; min-width: 2.2em; text-align: center; }
 .detail-allergens dd { margin: 0; font-size: .95rem; }
-.card-head, .card-desc, .card .chips { cursor: pointer; }
+.card { cursor: pointer; }
 .tile-body.tappable { cursor: pointer; }
 
 /* ---------- Easter Egg: Fettsack-Modus ---------- */

@@ -579,7 +579,7 @@ function attachDrag(card, dish) {
     startY = e.clientY;
     dx = dy = 0;
     samples = [{ t: e.timeStamp, x: e.clientX }];
-    tapText = e.target instanceof Element && !!e.target.closest('.card-head, .card-desc, .chips');
+    tapText = e.target instanceof Element && !e.target.closest('.card-img');
     tapImg = e.target instanceof Element ? e.target.closest('.card-img')?.querySelector('img') ?? null : null;
     card.setPointerCapture(e.pointerId);
     card.classList.remove('animate');
