@@ -6,7 +6,7 @@ Die Tagesgerichte der Kantinen-Bistros als Kartenstapel, wählbar nach Standort 
 
 ## Start
 
-Voraussetzung ist **Node.js ≥ 18**. Es gibt keine Dependencies, `npm install` ist nicht nötig.
+Voraussetzung ist **Node.js ≥ 20**. Es gibt keine Dependencies, `npm install` ist nicht nötig.
 
 ```bash
 npm start          # oder: node server.js
