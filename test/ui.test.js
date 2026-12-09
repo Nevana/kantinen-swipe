@@ -748,22 +748,41 @@ test('Touch-Tipp aufs Bild und auf den Text öffnet die Ansicht, und sie schlie�
   await ctx.close();
 });
 
-test('Querformat auf dem Handy (844×390): Karte und Knöpfe passen ohne Scrollen auf den Schirm', { skip }, async () => {
-  const { page, close } = await open(844, 390);
-  const r = await page.evaluate(() => {
-    const b = (sel) => document.querySelector(sel).getBoundingClientRect();
-    const n = b('#nope-btn');
-    const hit = document.elementFromPoint(n.x + n.width / 2, n.y + n.height / 2);
-    return {
-      bottom: Math.max(b('#like-btn').bottom, b('#nope-btn').bottom, b('#undo-btn').bottom),
-      vh: innerHeight,
-      hitIsNope: hit === document.getElementById('nope-btn'),
-      sw: document.documentElement.scrollWidth,
-      cw: document.documentElement.clientWidth,
-    };
+test('Querformat auf dem Handy: Karte und Knöpfe passen ohne Scrollen auf den Schirm', { skip }, async () => {
+  for (const [w, h] of [[844, 390], [740, 360], [568, 320]]) {
+    const { page, close } = await open(w, h);
+    const r = await page.evaluate(() => {
+      const b = (sel) => document.querySelector(sel).getBoundingClientRect();
+      const n = b('#nope-btn');
+      const hit = document.elementFromPoint(n.x + n.width / 2, n.y + n.height / 2);
+      return {
+        bottom: Math.max(b('#like-btn').bottom, b('#nope-btn').bottom, b('#undo-btn').bottom),
+        vh: innerHeight,
+        hitIsNope: hit === document.getElementById('nope-btn'),
+        sw: document.documentElement.scrollWidth,
+        cw: document.documentElement.clientWidth,
+        sh: document.documentElement.scrollHeight,
+      };
+    });
+    assert.ok(r.bottom <= r.vh, `${w}×${h}: Knöpfe unter dem Schirm: ${r.bottom} > ${r.vh}`);
+    assert.ok(r.hitIsNope, `${w}×${h}: Nope-Knopf wird von anderem Element überdeckt`);
+    assert.equal(r.sw, r.cw, `${w}×${h}: seitlicher Überlauf`);
+    assert.ok(r.sh <= r.vh, `${w}×${h}: Seite scrollt senkrecht (${r.sh} > ${r.vh})`);
+    await close();
+  }
+});
+
+test('Abgebrochener Tipp: ein späterer click ohne neuen Tipp öffnet nichts', { skip }, async () => {
+  const { page, close } = await open(390, 844);
+  await page.evaluate(() => {
+    const card = document.querySelector('.card.top'), img = card.querySelector('.card-img');
+    const ev = (t) => new PointerEvent(t, { bubbles: true, pointerId: 7, button: 0, clientX: 100, clientY: 100 });
+    img.dispatchEvent(ev('pointerdown'));
+    card.dispatchEvent(ev('pointerup')); // Tipp, aber der click bleibt aus
   });
-  assert.ok(r.bottom <= r.vh, `Knöpfe unter dem Schirm: ${r.bottom} > ${r.vh}`);
-  assert.ok(r.hitIsNope, 'Nope-Knopf wird von anderem Element überdeckt');
-  assert.equal(r.sw, r.cw, 'seitlicher Überlauf im Querformat');
+  await page.waitForTimeout(500);
+  await page.evaluate(() => document.querySelector('.card.top').click());
+  await page.waitForTimeout(150);
+  assert.equal(await page.locator('.lightbox:not([hidden])').count(), 0, 'alter Tipp hat noch ein Overlay geöffnet');
   await close();
 });

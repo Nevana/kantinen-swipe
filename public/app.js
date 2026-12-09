@@ -730,6 +730,8 @@ function attachDrag(card, dish) {
       if (e.type === 'pointerup' && Math.abs(dx) < 8 && Math.abs(dy) < 8) {
         if (tapImg) tapAction = () => openLightbox(tapImg);
         else if (tapText) tapAction = () => openDetail(dish);
+        // Kommt kein click (abgebrochener Tipp), darf die Aktion nicht auf einen späteren fremden click warten
+        setTimeout(() => { tapAction = null; }, 400);
       }
     }
   };

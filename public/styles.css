@@ -396,7 +396,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent-text
 }
 /* Querformat auf dem Handy: die Kopfzeile nimmt viel Höhe, damit Karte und Knöpfe ohne Scrollen auf den Schirm passen */
 @media (max-height: 520px) and (orientation: landscape) {
-  .stack { height: calc(100dvh - 250px); min-height: 120px; }
+  main { padding-bottom: calc(env(safe-area-inset-bottom) + 8px); }
+  .hint { display: none; } /* spart Höhe; Wischen und Knöpfe sind selbsterklärend */
+  .stack { height: calc(100dvh - 250px); min-height: 60px; }
   .card-img { min-height: 60px; }
   .controls { margin-top: 6px; }
   .round-btn { width: 48px; height: 48px; font-size: 1.4rem; }
