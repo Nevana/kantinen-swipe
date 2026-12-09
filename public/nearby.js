@@ -14,7 +14,6 @@ export const NEARBY = [
     lokale: [
       { name: "Aunty Zhong's", hinweis: 'Handgemachte chinesische Nudeln, ca. 3 Min. zu Fuß' },
       { name: 'Mia Nudelhaus' },
-      { name: 'Ortison' },
     ],
   },
   { icon: '🥙', name: 'Döner Kebab', art: 'Orientalisch', suche: 'Döner Kebab', lokale: [{ name: 'The Different Kebab', adresse: 'Mainzer Landstr. 127', hinweis: 'Mainzer Landstr. 127, Döner mit vielen frischen Kräutern' }] },

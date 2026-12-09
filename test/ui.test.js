@@ -244,7 +244,7 @@ test('Nichts geliked: Vorschläge aus der Umgebung mit Kartenlinks', { skip }, a
   await asia.locator('.nearby-main').click();
   assert.ok(await asia.locator('.nearby-body').isVisible());
   const lokale = await asia.locator('.nearby-lokal strong').allTextContents();
-  assert.deepEqual(lokale.map((t) => t.replace(' ↗', '')), ["Aunty Zhong's", 'Mia Nudelhaus', 'Ortison']);
+  assert.deepEqual(lokale.map((t) => t.replace(' ↗', '')), ["Aunty Zhong's", 'Mia Nudelhaus']);
   const mia = asia.locator('.nearby-lokal', { hasText: 'Mia Nudelhaus' });
   assert.match(await mia.getAttribute('href'), /^https:\/\/www\.google\.com\/maps\/search\/Mia%20Nudelhaus.*Platz%20der%20Republik/);
   assert.equal(await mia.getAttribute('rel'), 'noopener noreferrer');
