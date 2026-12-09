@@ -133,7 +133,7 @@ Das Feld im Menü-JSON heißt `kcal: number | null`.
 
 ### Protein (Schätzung)
 
-`protein.js` schätzt analog die Gramm Protein pro Portion per Stichwort im Namen (Schnitzel ≈ 45 g, Bowl ≈ 30 g, Pasta ≈ 25 g, Pommes ≈ 5 g), sonst nach Preis; die Salatbar bekommt keinen Wert. Werte ab 10 g sind auf 5 gerundet. **Grobe Richtwerte (±30 %), keine Herstellerangaben.** Falsche Einordnungen behebst du mit einem Stichwort in `RULES` (Reihenfolge zählt). Die Karte zeigt einen blauen Chip „≈ 45 g Protein“.
+Die Proteinschätzung nutzt dieselbe Begriffsliste und dieselbe Rechnung wie die Kalorien (`estimateProtein` in `kcal.js`): Jeder Begriff in `TERMS` hat neben den kcal auch Gramm Protein für dieselbe Portion, z. B. Hähnchen ≈ 35 g, Schnitzel ≈ 40 g, Fisch ≈ 32 g, Tofu ≈ 18 g, Falafel ≈ 20 g, Pasta ≈ 10 g, Pommes ≈ 5 g, Käse als Extra ≈ 10 g, Quark ≈ 14 g. Beispiel: „Fleischkäse | Bratkartoffeln | Spiegelei“ = 22 + 4 + 7 → ≈ 35 g. Ein Hauptgericht liegt zwischen 10 und 80 g. Werte ab 10 g sind auf 5 gerundet, darunter auf 1. Passt kein Begriff, entscheidet der Preis; die Salatbar bekommt keinen Wert. **Grobe Richtwerte (±30 %), keine Herstellerangaben.** Falsche Werte behebst du in `TERMS`, wie bei den Kalorien. Die Karte zeigt einen blauen Chip „≈ 45 g Protein“.
 
 Das Feld im Menü-JSON heißt `protein: number | null`.
 
@@ -143,8 +143,7 @@ Das Feld im Menü-JSON heißt `protein: number | null`.
 server.js          Server + Proxy + Cache (node:http, fetch)
 headers.js         Sicherheits-Header (Server und `dist/_headers`)
 locations.js       Standorte und ihre Restaurants (IDs, Screens), von Server und Build genutzt
-kcal.js            Kalorien-Schätzung (Baukasten aus Begriffsliste)
-protein.js         Protein-Faustregeln
+kcal.js            Kalorien- und Protein-Schätzung (Baukasten aus Begriffsliste)
 diet.js            Einordnung vegan / vegetarisch / Fisch / Fleisch
 test/              Tests (`npm test`, node:test; UI-Tests mit Playwright, API gemockt)
 build-static.js    Erzeugt die statische Snapshot-Version in dist/
