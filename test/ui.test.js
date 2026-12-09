@@ -137,3 +137,32 @@ test('Kopfzeile zeigt das gewählte Datum, keine Datumseingabe', { skip }, async
   assert.match(await page.locator('#day-title').textContent(), /\d{1,2}\. \p{L}+/u);
   await close();
 });
+
+test('Fettsack-Modus: nur schwerste Gerichte, Nope zählt als Like, nichts im localStorage', { skip }, async () => {
+  const { page, close } = await open(390);
+  await page.keyboard.type('fettsack');
+  await page.waitForSelector('#fat-banner:not([hidden])');
+  assert.match(await page.locator('#progress').textContent(), /1 \/ 5/);
+  assert.match(await page.locator('.card.top .chip.kcal').textContent(), /900/);
+  await page.keyboard.press('ArrowLeft'); // Nope -> Like
+  await page.waitForTimeout(400);
+  assert.match(await page.locator('#progress').textContent(), /2 \/ 5/);
+  assert.ok(await page.locator('.fat-toast').isVisible());
+  for (let i = 0; i < 4; i++) { await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(350); }
+  await page.waitForSelector('#view-summary:not([hidden])');
+  assert.match(await page.locator('#summary-count').textContent(), /5 von 5/);
+  assert.equal(await page.locator('.fav-remove:visible').count(), 0);
+  assert.equal(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('swipe:')).length), 0);
+  // beenden: Banner antippen -> normaler Stapel mit allen 9 Gerichten
+  await page.locator('#fat-banner').click();
+  await page.waitForSelector('.card.top');
+  assert.match(await page.locator('#progress').textContent(), /1 \/ 9/);
+  await close();
+});
+
+test('Fettsack-Modus per 7× Tippen auf das Datum', { skip }, async () => {
+  const { page, close } = await open(390);
+  for (let i = 0; i < 7; i++) await page.locator('#day-title').click();
+  await page.waitForSelector('#fat-banner:not([hidden])');
+  await close();
+});

@@ -473,3 +473,18 @@ body.sheet-open { overflow: hidden; }
 .detail-desc { font-size: 1rem; line-height: 1.5; margin: 0 0 14px; white-space: pre-line; }
 .card-head, .card-desc { cursor: pointer; }
 .tile-body.tappable { cursor: pointer; }
+
+/* ---------- Easter Egg: Fettsack-Modus ---------- */
+.fat-banner {
+  display: block; width: 100%; max-width: 720px; margin: 0 auto 10px; min-height: 40px; padding: 8px 12px;
+  border: 1px solid #e0a43a; border-radius: 10px; background: #fff1d6; color: #6b4300;
+  font-size: .8rem; font-weight: 600; text-align: center; line-height: 1.3;
+}
+:root[data-theme="dark"] .fat-banner { background: #3b2d10; border-color: #8a6420; color: #f5d88a; }
+body.fat .cat-strip { display: none; }
+body.fat .round-btn.nope { opacity: .45; }
+.fat-toast {
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); transform: translateX(-50%);
+  z-index: 60; max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 999px;
+  background: #1b1d22; color: #fff; font-size: .9rem; text-align: center; box-shadow: var(--shadow);
+}

@@ -90,6 +90,7 @@ const state = {
   dishes: [], // davon die, die zu Kategorie- und Ernährungsfilter passen (Stapel, Fortschritt und Übersicht beziehen sich darauf)
   filter: loadFilter(),
   diet: loadDiet(),
+  fat: false, // Easter Egg „Fettsack-Modus“: nur im Speicher, nie in localStorage
   decisions: {}, // key -> 'like' | 'dislike' (Einfügereihenfolge = Verlauf für Undo)
   view: null,
   loadToken: 0,
@@ -170,6 +171,7 @@ function loadDecisions(date) {
   }
 }
 function saveDecisions() {
+  if (state.fat) return; // Fettsack-Bewertungen sind Spaß und überschreiben keine echten
   try {
     if (Object.keys(state.decisions).length === 0) localStorage.removeItem(STORAGE_PREFIX + state.date);
     else localStorage.setItem(STORAGE_PREFIX + state.date, JSON.stringify({ decisions: state.decisions }));
@@ -226,7 +228,7 @@ async function load() {
     state.menu = menu;
     state.allDishes = [...menu.dishes].sort(byRestaurant);
     applyFilter();
-    state.decisions = loadDecisions(date);
+    state.decisions = state.fat ? {} : loadDecisions(date);
     render();
   } catch (err) {
     if (token !== state.loadToken) return;
@@ -246,7 +248,20 @@ function showSnapshotNote(menu) {
 }
 
 // ---------- Filter ----------
+const FAT_COUNT = 5;
+// Fettsack-Modus: unabhängig von Kategorie- und Ernährungsfilter die kalorienreichsten Gerichte, die schwersten zuerst.
+function fatDishes() {
+  return state.allDishes
+    .filter((d) => typeof d.kcal === 'number')
+    .sort((a, b) => b.kcal - a.kcal || a.name.localeCompare(b.name, 'de') || (a.key < b.key ? -1 : 1))
+    .slice(0, FAT_COUNT);
+}
+
 function applyFilter() {
+  if (state.fat) {
+    state.dishes = fatDishes();
+    return renderCatStrip();
+  }
   const on = new Set(state.filter);
   state.dishes = state.allDishes.filter((d) => on.has(categoryOf(d)) && dietOk(d));
   renderCatStrip();
@@ -319,6 +334,11 @@ function decidedKeys() {
 
 function render() {
   if (!state.menu) return;
+  if (state.dishes.length === 0 && state.fat) {
+    els.emptyTitle.textContent = 'Heute gibt es nichts Fettiges.';
+    els.emptyText.textContent = 'Selbst der Fettsack muss mal verzichten. Anderen Tag probieren?';
+    return show('empty');
+  }
   if (state.dishes.length === 0) {
     const others = state.allDishes.length > 0;
     const adj = DIETS[state.diet].adj;
@@ -482,11 +502,15 @@ function topCard() {
 
 function setStamps(card, dx) {
   const o = Math.min(Math.abs(dx) / SWIPE_THRESHOLD, 1);
-  card.querySelector('.stamp.like').style.opacity = dx > 0 ? o : 0;
-  card.querySelector('.stamp.nope').style.opacity = dx < 0 ? o : 0;
+  card.querySelector('.stamp.like').style.opacity = dx > 0 || (state.fat && dx < 0) ? o : 0; // Fettsack: auch links ein Like
+  card.querySelector('.stamp.nope').style.opacity = dx < 0 && !state.fat ? o : 0;
 }
 
 function flyOut(card, dish, verdict, dy = 0) {
+  if (state.fat) {
+    if (verdict !== 'like') fatToast(FAT_NOPE[Math.floor(Math.random() * FAT_NOPE.length)]);
+    verdict = 'like'; // Ablehnen gibt es nicht
+  }
   card.classList.add('flying', 'fly');
   card.classList.remove('top', 'dragging', 'animate');
   card.style.pointerEvents = 'none';
@@ -649,6 +673,7 @@ function renderSummary() {
         main.append(meta);
         row.append(main);
         const rm = el('button', 'fav-remove', '✕');
+        rm.hidden = state.fat; // Fettsack gibt nichts mehr her
         rm.type = 'button';
         rm.title = 'Aus Favoriten entfernen';
         rm.setAttribute('aria-label', `${d.name} aus Favoriten entfernen`);
@@ -664,6 +689,11 @@ function renderSummary() {
       }
       list.append(group);
     }
+  }
+  if (state.fat) {
+    els.summaryCount.textContent = `${liked.length} von ${total} Kalorienbomben geliked. Du konntest ja nicht anders.`;
+    els.undoSummary.hidden = decidedKeys().length === 0;
+    return;
   }
   const what = state.filter.length === 1 ? CATEGORY_DATIVE[state.filter[0]] : 'Gerichten';
   const adj = DIETS[state.diet].adj;
@@ -992,6 +1022,55 @@ detail.addEventListener('click', closeDetail);
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !detail.hidden) { e.stopImmediatePropagation(); closeDetail(); }
 }, true);
+
+// ---------- Easter Egg: Fettsack-Modus ----------
+// Aktivieren/beenden: „fettsack“ tippen (Tastatur), 7× schnell auf das Datum tippen (Handy) oder auf den Banner tippen (beenden).
+// Zeigt nur die kalorienreichsten Gerichte, jedes Nope zählt als Like. Bewertungen bleiben im Speicher (kein localStorage).
+const FAT_NOPE = [
+  'Ablehnen? Nicht mit dir. 🐷',
+  'Nope gibt es nicht. Nur Nachschlag.',
+  'Dein Daumen wollte eigentlich ♥.',
+  'Diät ist morgen. Wirklich.',
+  'Das war ein Like. Der Kühlschrank hat entschieden.',
+];
+const fatBanner = $('fat-banner');
+const fatToastEl = el('div', 'fat-toast');
+fatToastEl.setAttribute('role', 'status');
+fatToastEl.hidden = true;
+document.body.append(fatToastEl);
+let fatToastTimer = 0;
+function fatToast(text) {
+  fatToastEl.textContent = text;
+  fatToastEl.hidden = false;
+  clearTimeout(fatToastTimer);
+  fatToastTimer = setTimeout(() => { fatToastEl.hidden = true; }, 2200);
+}
+function setFat(on) {
+  if (state.fat === on) return;
+  state.fat = on;
+  document.body.classList.toggle('fat', on);
+  fatBanner.hidden = !on;
+  state.decisions = on ? {} : loadDecisions(state.date);
+  applyFilter();
+  if (state.menu) render();
+  fatToast(on ? '🐷 Fettsack-Modus aktiviert' : 'Fettsack-Modus beendet. Salat?');
+}
+fatBanner.addEventListener('click', () => setFat(false));
+let fatKeys = '';
+document.addEventListener('keydown', (e) => {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.key.length !== 1) return;
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  fatKeys = (fatKeys + e.key.toLowerCase()).slice(-8);
+  if (fatKeys === 'fettsack') { fatKeys = ''; setFat(!state.fat); }
+});
+let fatTaps = 0, fatLastTap = 0;
+$('day-title').addEventListener('click', () => {
+  const now = Date.now();
+  fatTaps = now - fatLastTap < 700 ? fatTaps + 1 : 1;
+  fatLastTap = now;
+  if (fatTaps >= 7) { fatTaps = 0; setFat(!state.fat); }
+});
 
 // ---------- Start ----------
 buildDayStrip();
