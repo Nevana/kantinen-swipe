@@ -94,7 +94,7 @@ Die Kantine markiert nur „Vegan“ und „Vegetarisch“, und auch das lücken
 
 1. Label der Kantine (Vegan / Vegetarisch) hat Vorrang.
 2. „vegan“, „veggie“, „vegetarisch“ im Namen (damit z. B. eine vegane Currywurst nicht als Fleisch gilt).
-3. Fleisch-Stichwort in Name oder Beschreibung (Rind, Schwein, Hähnchen, Pute, Salami, Schinken, Hack, Bolognese …) → Fleisch.
+3. Fleisch-Stichwort in Name oder Beschreibung (Rind, Schwein, Hähnchen, Pute, Salami, Schinken, Hack, Bolognese, Schnitzel, Gulasch, Rouladen …) → Fleisch.
 4. Fisch-Stichwort (Lachs, Zander, Garnelen …) oder Allergen Fisch, Krebstiere, Weichtiere → Fisch.
 5. Sonst „vermutlich vegetarisch“ (`dietGuess: true`). Auf der Karte steht dann ein grauer Hinweis, weil z. B. Gelatine im Dessert nicht erkennbar ist.
 
