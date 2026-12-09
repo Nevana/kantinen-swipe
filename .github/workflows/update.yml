@@ -1,4 +1,5 @@
-# Baut die statische Seite neu und veröffentlicht sie auf GitHub Pages.
+# Baut die statische Seite neu und veröffentlicht sie auf Cloudflare Pages
+# (Projekt „kantinen-swipe“ → Cloudflare-Pages-Seite).
 # Zeitplan: Mo–Fr 9:00–12:00 Uhr (Europe/Berlin) alle 15 Minuten. Sonst läuft nichts.
 # GitHub-Zeitpläne laufen in UTC und kennen keine Sommerzeit. Deshalb startet der Plan
 # großzügig (7–11 Uhr UTC), und der erste Schritt prüft die deutsche Uhrzeit selbst.
@@ -11,21 +12,22 @@ on:
   push:
     branches: [main]
 
+# Benötigtes Repository-Secret: CLOUDFLARE_API_TOKEN (Berechtigung: Konto → Cloudflare Pages → Bearbeiten)
+env:
+  CLOUDFLARE_ACCOUNT_ID: 79fab7ba8281e9175f88dbd237449df9
+  PAGES_PROJECT: kantinen-swipe
+
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: deploy
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    outputs:
-      run: ${{ steps.window.outputs.run }}
     steps:
       - name: Zeitfenster prüfen (Mo–Fr 9:00–12:00 Berlin)
         id: window
@@ -81,18 +83,13 @@ jobs:
           key: img-${{ hashFiles('.cache/img/**') }}
         continue-on-error: true # Cache mit gleichem Inhalt existiert schon
 
-      - if: steps.window.outputs.run == 'true'
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-
-  deploy:
-    needs: build
-    if: needs.build.outputs.run == 'true'
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Zu Cloudflare Pages hochladen
+        if: steps.window.outputs.run == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Secret CLOUDFLARE_API_TOKEN fehlt (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+          npx --yes wrangler@4 pages deploy dist --project-name "$PAGES_PROJECT" --branch main --commit-dirty=true
