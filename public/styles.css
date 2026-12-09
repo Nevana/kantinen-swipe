@@ -488,3 +488,13 @@ body.fat .round-btn.nope { opacity: .45; }
   z-index: 60; max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 999px;
   background: #1b1d22; color: #fff; font-size: .9rem; text-align: center; box-shadow: var(--shadow);
 }
+
+.fat-rain { position: fixed; inset: 0; z-index: 70; overflow: hidden; pointer-events: none; }
+.fat-drop {
+  position: absolute; top: -60px; line-height: 1; will-change: transform;
+  animation: fat-fall var(--dur) cubic-bezier(.4, 0, .9, .6) var(--delay) both;
+}
+@keyframes fat-fall {
+  to { transform: translateY(calc(100vh + 120px)) rotate(var(--spin)); }
+}
+@media (prefers-reduced-motion: reduce) { .fat-rain { display: none; } }

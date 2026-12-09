@@ -1045,6 +1045,24 @@ function fatToast(text) {
   clearTimeout(fatToastTimer);
   fatToastTimer = setTimeout(() => { fatToastEl.hidden = true; }, 2200);
 }
+// Regen aus Fast Food beim Aktivieren. Reine Dekoration: kein Eingriff in Bedienung, bei „weniger Bewegung“ entfällt er.
+const FAT_FOOD = ['🌭', '🍔', '🍕', '🍟', '🍩', '🥓', '🍗', '🍰'];
+function fatRain() {
+  if (matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const rain = el('div', 'fat-rain');
+  rain.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < 44; i++) {
+    const f = el('span', 'fat-drop', FAT_FOOD[Math.floor(Math.random() * FAT_FOOD.length)]);
+    f.style.left = `${Math.random() * 100}%`;
+    f.style.fontSize = `${24 + Math.random() * 28}px`;
+    f.style.setProperty('--dur', `${1.8 + Math.random() * 1.6}s`);
+    f.style.setProperty('--delay', `${Math.random() * 1.4}s`);
+    f.style.setProperty('--spin', `${(Math.random() < 0.5 ? -1 : 1) * (180 + Math.random() * 540)}deg`);
+    rain.append(f);
+  }
+  document.body.append(rain);
+  setTimeout(() => rain.remove(), 4800);
+}
 function setFat(on) {
   if (state.fat === on) return;
   state.fat = on;
@@ -1054,6 +1072,7 @@ function setFat(on) {
   applyFilter();
   if (state.menu) render();
   fatToast(on ? '🐷 Fettsack-Modus aktiviert' : 'Fettsack-Modus beendet. Salat?');
+  if (on) fatRain();
 }
 fatBanner.addEventListener('click', () => setFat(false));
 let fatKeys = '';
