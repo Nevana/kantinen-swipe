@@ -1,0 +1,53 @@
+# Agent-Anweisungen
+
+Kantinen-Swipe: Vanilla JS, Node ≥ 18, **keine Dependencies**. Sprache von UI, Kommentaren, README und Commit-Texten ist Deutsch.
+
+## Git
+
+- Commits kurz und deutsch, ein logischer Schritt pro Commit (siehe `git log`).
+- Gepushte, gemeinsam genutzte Commits nicht umschreiben, außer auf Anfrage.
+- **Ein Push auf `main` startet den Deploy-Workflow** und veröffentlicht die Seite auf Cloudflare Pages. Nur pushen, wenn gewünscht.
+- Pull Requests werden nicht übernommen (öffentliches Repo, nur der Besitzer ändert). Wünsche und Fehler als Issue.
+
+## Bauen und testen
+
+- Es gibt keine Tests, keinen Linter und keine Build-Abhängigkeiten, `npm install` entfällt.
+- Start: `npm start` (Port per `PORT=…`, Standard 3000). Prüfe Änderungen im laufenden Server und im Browser (Playwright ist vorinstalliert), nicht nur per Lesen.
+- Hinter einem Proxy: `NODE_USE_ENV_PROXY=1 npm start`. Der Server muss `gw-dzbank.ventopay.cloud` erreichen.
+- Statische Version prüfen: Server starten, dann `node build-static.js` → `dist/` (nicht committen). Ohne Netz zur API lässt sich das nicht prüfen: sag das, behaupte nie, es hätte geklappt.
+- Port 3000 kann belegt sein, wenn andere Agents laufen: freien Port wählen (`lsof -iTCP:<port> -sTCP:LISTEN`) und am Ende nur den eigenen Server beenden.
+
+## Regeln, auf die der Code baut
+
+- Die API ist inoffiziell und undokumentiert (ventopay/mocca). Nie pro Besucher abfragen: öffentlich läuft nur die statische Version nach Zeitplan. Cache-Zeiten in `server.js` nicht verkürzen.
+- `/api/image/:restaurantId/:detailId` lässt nur die drei Bistros aus `RESTAURANTS` zu (Whitelist). Datum und IDs an Vertrauensgrenzen immer validieren.
+- Ein ausgefallenes Bistro landet in `errors[]`, die anderen kommen trotzdem. Fehler nicht cachen.
+- Die statische Version liest `data/menu-YYYY-MM-DD.json` statt `/api/menu` (`data-mode="static"`). Jede Änderung am Menü-JSON oder an Bildpfaden muss in `server.js` **und** `build-static.js` passen.
+- Kategorien (`CATEGORY_RULES` in `server.js`), Ernährung (`MEAT`/`FISH` in `diet.js`) und Kalorien (`RULES` in `kcal.js`, Reihenfolge zählt) sind Faustregeln. Fehlerhafte Einordnung durch ein Stichwort beheben, nicht durch Sonderfälle im Code. Kalorienwerte bleiben als Schätzung (±30 %) gekennzeichnet.
+- Nach Änderungen an Kategorien, Diät oder Kalorien die README-Abschnitte dazu mitziehen.
+- Bewertungen liegen nur im `localStorage` (`swipe:YYYY-MM-DD`, `swipe-filter`, `swipe-diet`, `swipe-theme`). Schlüssel nicht umbenennen, sonst gehen Nutzerdaten verloren.
+- Keine `confirm()`/`alert()`: eingebettete Seiten blockieren sie, es gibt einen eigenen Dialog.
+- Die Seite ist inoffiziell gekennzeichnet und für Suchmaschinen gesperrt (`PUBLIC=1`: `noindex`, `robots.txt`). Das nicht aufweichen.
+
+## Frontend
+
+- Mobile first: jede Änderung an `public/` muss auf dem Handy funktionieren; Desktop darf sich nur auf Wunsch ändern.
+- Prüfe geänderte Ansichten bei 390×844 und 360×740 mit Touch-Emulation sowie Querformat: kein seitliches Scrollen, Tap-Ziele ≥ 40×40 px, Eingabefelder ≥ 16 px Schrift, keine Überlappung.
+- Hell und Dunkel prüfen. `theme-init.js` muss vor dem ersten Zeichnen laufen, nichts darin nachladen.
+- Bedienung per Touch, Maus und Tastatur (←/→, `z`/Backspace, Esc) muss erhalten bleiben.
+- Neue Screenshots nach `screenshots/` nur, wenn sich die Ansicht sichtbar ändert.
+
+## Workflow `.github/workflows/update.yml`
+
+- Fremde Actions bleiben auf Commit-SHAs festgenagelt, `wrangler` auf fester Version. Der Token darf nur im Upload-Schritt stehen.
+- Nie auf Pull Requests oder Issues von Fremden reagieren lassen.
+- Zeitfenster (Mo–Fr 9–12 Uhr Berlin): `cron:` (UTC) und die Prüfung `>= 900 && <= 1214` immer zusammen ändern. Aktionskontingente beachten (500 Cloudflare-Deployments/Monat).
+
+## Dokumentation
+
+- Neue Endpunkte, Dateien oder Umgebungsvariablen stehen in der README (Abschnitte „Endpunkte“, „Dateien“).
+- Keine Secrets oder Konto-Tokens committen.
+
+## Abschluss
+
+- Beende die letzte Nachricht mit ein bis zwei Zeilen dazu, was du übersprungen oder nicht geprüft hast.
