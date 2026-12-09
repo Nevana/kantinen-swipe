@@ -324,8 +324,8 @@ function menuDus() {
   }));
   return { date: '2026-12-09', location: 'dus', restaurants: [{ id: DUS_ID, name: 'Düsseldorf Betriebsrestaurant', short: 'Betriebsrestaurant' }], errors: [], dishes };
 }
-async function openLoc(width, { stored, height = 800 } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: false });
+async function openLoc(width, { stored, height = 800, geo } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: false, ...(geo ? { geolocation: geo, permissions: ['geolocation'] } : {}) });
   const page = await ctx.newPage();
   const requests = [];
   if (stored) await page.addInitScript((v) => localStorage.setItem('swipe-location', v), stored);
@@ -337,6 +337,7 @@ async function openLoc(width, { stored, height = 800 } = {}) {
   await page.route('**/img.svg', (r) => r.fulfill({ contentType: 'image/svg+xml', body: SVG }));
   await page.goto(srv.base + '/');
   await page.waitForSelector('.card.top');
+  if (geo) await page.waitForTimeout(400); // Standorterkennung läuft nach dem ersten Laden
   return { page, requests, close: () => ctx.close() };
 }
 
@@ -412,4 +413,30 @@ test('Standort-Chip: kein Überlauf und Menü sichtbar von 320 bis 1024 px', { s
     assert.ok(box.x >= 0 && box.x + box.width <= w && box.y + box.height <= 800, `Menü außerhalb bei ${w}px`);
     await close();
   }
+});
+
+test('Standort-Erkennung: nächste Kantine beim ersten Besuch, sonst Frankfurt, manuelle Wahl gewinnt', { skip }, async () => {
+  // in Düsseldorf: erst Frankfurt, dann automatisch Düsseldorf, nichts gespeichert
+  const a = await openLoc(390, { geo: { latitude: 51.23, longitude: 6.78 } });
+  await a.page.waitForFunction(() => document.querySelector('#loc-btn').textContent.includes('Düsseldorf'));
+  assert.equal(a.requests.at(-1), 'dus');
+  assert.equal(await a.page.evaluate(() => localStorage.getItem('swipe-location')), null);
+  await a.close();
+  // Hamburg ist weiter als 100 km von beiden entfernt: Standard Frankfurt
+  const b = await openLoc(390, { geo: { latitude: 53.55, longitude: 10.0 } });
+  assert.deepEqual(b.requests, ['ffm']);
+  await b.close();
+  // Standort verweigert (keine Berechtigung): Frankfurt, manuell umstellbar
+  const c = await openLoc(390);
+  assert.deepEqual(c.requests, ['ffm']);
+  await c.page.locator('#loc-btn').click();
+  await c.page.locator('#loc-menu .diet-item').nth(1).click();
+  await c.page.waitForFunction(() => document.querySelector('#loc-btn').textContent.includes('Düsseldorf'));
+  assert.equal(c.requests.at(-1), 'dus');
+  await c.close();
+  // gespeicherte manuelle Wahl (Frankfurt) schlägt die Erkennung in Düsseldorf
+  const d = await openLoc(390, { stored: 'ffm', geo: { latitude: 51.23, longitude: 6.78 } });
+  assert.deepEqual(d.requests, ['ffm']);
+  assert.match(await d.page.locator('#loc-btn').textContent(), /Frankfurt/);
+  await d.close();
 });

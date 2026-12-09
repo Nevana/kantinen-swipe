@@ -69,17 +69,46 @@ const dietOk = (d) => !DIETS[state.diet].allow || DIETS[state.diet].allow.includ
 // ---------- Standort ----------
 // Muss zu locations.js passen. Standort wählbar statt per GPS: wer zu Hause ist oder woanders arbeitet, will trotzdem „seine“ Kantine sehen.
 const LOCATIONS = [
-  { id: 'ffm', name: 'Frankfurt' },
-  { id: 'dus', name: 'Düsseldorf' },
+  { id: 'ffm', name: 'Frankfurt', lat: 50.1109, lon: 8.6821 },
+  { id: 'dus', name: 'Düsseldorf', lat: 51.2277, lon: 6.7735 },
 ];
 const LOCATION_KEY = 'swipe-location';
-function loadLocation() {
+// Gespeichert wird nur die manuelle Wahl. Ohne sie gilt Frankfurt, bis die Standorterkennung (unten) etwas anderes findet.
+function storedLocation() {
   try {
     const l = localStorage.getItem(LOCATION_KEY);
-    return LOCATIONS.some((x) => x.id === l) ? l : LOCATIONS[0].id;
+    return LOCATIONS.some((x) => x.id === l) ? l : null;
   } catch {
-    return LOCATIONS[0].id;
+    return null;
   }
+}
+function loadLocation() {
+  return storedLocation() || LOCATIONS[0].id;
+}
+const MAX_DISTANCE_KM = 100; // weiter weg von jeder Kantine: Standard Frankfurt
+function nearestLocation(lat, lon) {
+  const rad = Math.PI / 180;
+  const km = (l) => {
+    const a = Math.sin(((l.lat - lat) * rad) / 2) ** 2 + Math.cos(lat * rad) * Math.cos(l.lat * rad) * Math.sin(((l.lon - lon) * rad) / 2) ** 2;
+    return 12742 * Math.asin(Math.sqrt(a));
+  };
+  const best = LOCATIONS.reduce((b, l) => (km(l) < km(b) ? l : b));
+  return km(best) <= MAX_DISTANCE_KM ? best.id : LOCATIONS[0].id;
+}
+// Erster Besuch ohne manuelle Wahl: Browser nach dem Standort fragen. Die Koordinaten bleiben im Gerät, es wird nichts gesendet.
+// Abgelehnt, nicht verfügbar oder zu langsam: es bleibt bei Frankfurt. Eine manuelle Wahl hat immer Vorrang.
+function detectLocation() {
+  if (storedLocation() || !navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(
+    ({ coords }) => {
+      const id = nearestLocation(coords.latitude, coords.longitude);
+      if (storedLocation() || id === state.location) return; // inzwischen manuell gewählt oder schon richtig
+      state.location = id;
+      load();
+    },
+    () => {},
+    { timeout: 8000, maximumAge: 60 * 60 * 1000, enableHighAccuracy: false }
+  );
 }
 const locationName = (id) => (LOCATIONS.find((x) => x.id === id) || LOCATIONS[0]).name;
 // „Frankfurt Pavillon“ -> „Pavillon“: der Standort steht ohnehin im Standort-Chip
@@ -1251,6 +1280,7 @@ $('day-title').addEventListener('click', () => {
 });
 
 // ---------- Start ----------
+detectLocation();
 buildDayStrip();
 const fromHash = location.hash.slice(1);
 selectDate(isValidISO(fromHash) ? fromHash : todayBerlin());
