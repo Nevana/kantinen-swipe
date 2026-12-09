@@ -1,0 +1,100 @@
+# Kantinen-Swipe
+
+Die Tagesgerichte der drei Frankfurter Kantinen-Bistros (Betriebsrestaurant, Campus Bistro, Pavillon) als Kartenstapel: rechts wischen ist Like, links wischen ist Nope. Am Ende siehst du alle gelikten Gerichte, gruppiert nach Bistro.
+
+> Die App nutzt inoffiziell eine öffentliche, nicht dokumentierte API (Upstream/Upstream). Öffentlich gehostet wird nur die statische Version: Sie fragt die API nach festem Zeitplan ab (siehe unten), nie pro Besucher. Die Seite ist für Suchmaschinen gesperrt und als inoffiziell gekennzeichnet.
+
+## Start
+
+Voraussetzung ist **Node.js ≥ 18**. Es gibt keine Dependencies, `npm install` ist nicht nötig.
+
+```bash
+npm start          # oder: node server.js
+# → http://localhost:3000
+```
+
+Den Port änderst du über `PORT=8080 npm start`.
+
+**Hinter einem HTTP-Proxy** (Firmennetz, Sandbox): Das eingebaute `fetch` von Node beachtet `HTTPS_PROXY` nur mit
+`NODE_USE_ENV_PROXY=1` (ab Node 22.21 / 24.5):
+
+```bash
+NODE_USE_ENV_PROXY=1 npm start
+```
+
+Der Server muss `gw-dzbank.ventopay.cloud` erreichen können.
+
+## Statische Snapshot-Version (Hosting ohne Server)
+
+```bash
+npm start &              # Server muss laufen
+node build-static.js     # -> dist/
+```
+
+Das Skript holt die Menüs für Mo–Fr dieser und der nächsten Woche und lädt alle Bilder. Mit ImageMagick (`convert`) werden die Bilder auf 800 px JPEG verkleinert (ca. 4 MB statt 45 MB). Ergebnis ist eine reine Dateisammlung, die überall als statische Seite läuft. Die Seite merkt das am `data-mode="static"` und liest `data/menu-YYYY-MM-DD.json` statt `/api/menu`. Oben steht der Stand des Snapshots. Neue Speisepläne erscheinen erst nach einem erneuten Build.
+
+Weitere Optionen: `IMG_CACHE=.cache/img` hebt die verkleinerten Bilder auf, spätere Läufe laden nur neue Bilder. `PUBLIC=1` sperrt die Seite für Suchmaschinen (`noindex` und `robots.txt`). Kommt für keinen einzigen Tag ein Speiseplan zurück, bricht das Skript mit Fehler ab, damit keine leere Seite veröffentlicht wird.
+
+## Öffentliches Hosting: GitHub Pages mit automatischer Aktualisierung
+
+`.github/workflows/update.yml` baut die statische Version und veröffentlicht sie auf GitHub Pages:
+
+- **Zeitplan:** Mo–Fr von 9:00 bis 12:00 Uhr (deutsche Zeit) alle 15 Minuten. Sonst läuft nichts, auch nicht am Wochenende. GitHub rechnet in UTC ohne Sommerzeit, deshalb startet der Plan von 7 bis 11 Uhr UTC und der erste Schritt prüft die deutsche Uhrzeit selbst. Geplante Läufe startet GitHub oft ein paar Minuten verspätet.
+- **Außerdem:** bei jedem Push auf `main` und manuell unter *Actions → Speiseplan aktualisieren → Run workflow*.
+- **Bilder** werden zwischen den Läufen im Actions-Cache aufgehoben, pro Lauf werden nur neue Bilder geladen.
+- **Fällt die API aus,** schlägt der Lauf fehl und die zuletzt veröffentlichte Seite bleibt online.
+
+Einrichtung (einmalig): Repository auf GitHub anlegen und den Code pushen, dann *Settings → Pages → Build and deployment → Source: GitHub Actions* wählen und den Workflow einmal manuell starten. Die Seite liegt danach unter `https://<benutzername>.github.io/<repo>/`. GitHub Pages ist im kostenlosen Plan nur für öffentliche Repositories verfügbar.
+
+Intervall oder Zeitfenster ändern: In `update.yml` die Zeile `cron:` (in UTC) und die Prüfung `>= 900 && <= 1214` anpassen.
+
+## Bedienung
+
+- Das Datum wählst du oben über die Wochenleiste (Mo–Fr dieser und nächster Woche) oder über die Datumsauswahl. Standard ist heute (Europe/Berlin). Das Datum steht zusätzlich in der URL (`#2026-12-08`).
+- Bewerten: Karte ziehen (Finger/Maus), die Buttons ✗ / ♥ oder die Tasten ← / →. Mit ↶ (bzw. `z`/Backspace) machst du die letzte Bewertung rückgängig.
+- Die Bewertungen liegen pro Tag in `localStorage` (`swipe:YYYY-MM-DD`). **Reset** löscht nach einer Rückfrage die Bewertungen des gewählten Tages. Die Rückfrage ist ein eigener Dialog statt `confirm()`, weil eingebettete Seiten `confirm()` blockieren.
+- **Sortierung nach Kalorien:** Der Stapel beginnt mit dem kalorienärmsten Gericht und wird nach oben hin gehaltvoller. Gerichte ohne Schätzung (Salatbar) kommen ans Ende. In der Übersicht ist jede Bistro-Gruppe ebenfalls aufsteigend sortiert, und die Gruppe mit dem kalorienärmsten Favoriten steht oben.
+- **Design:** Der Knopf neben dem Datum schaltet reihum zwischen 🖥️ System (folgt der Einstellung des Handys), ☀️ Hell und 🌙 Dunkel. Die Wahl wird in `localStorage` (`swipe-theme`) gespeichert. `theme-init.js` setzt das Design schon vor dem ersten Zeichnen, damit nichts aufblitzt.
+- Jede Karte zeigt eine **Kalorienschätzung** (orange, „≈ 650 kcal“), siehe unten.
+- In der Übersicht entfernt ✕ ein Gericht nachträglich aus den Favoriten (es zählt dann als Nope).
+
+## Endpunkte
+
+| Endpunkt | Beschreibung |
+|---|---|
+| `GET /api/menu?date=YYYY-MM-DD` | Alle Gerichte des Tages aus allen drei Bistros, mit internem/externem Preis, Labels und Allergenen. Ein ausgefallenes Bistro landet in `errors[]`, die anderen kommen trotzdem. Ungültiges Datum: 400. Alle drei ausgefallen: 502. Cache: 10 min. |
+| `GET /api/image/:restaurantId/:detailId` | Gerichtsbild (PNG/JPEG, aus Base64 dekodiert) mit `Cache-Control: public, max-age=86400`. restaurantId ist auf die drei Bistros beschränkt (Whitelist), sonst 400. Kein Bild: 404. Server-Cache: 24 h. |
+| alles andere | statische Dateien aus `public/` |
+
+### Aufbereitung der Upstream-Daten
+
+- Verworfen werden: Einträge ohne `articleDetail` (leere Slots), Einträge mit `isPageBreak` und Einträge mit `isRefund` (Recup-Pfand).
+- Angezeigt wird `articleDetail.name` (getrimmt). Wiederholt die Beschreibung den Namen, wird dieser Teil abgeschnitten.
+- Preise kommen pro Bistro und Tag aus `POST /Articles/v1/price` (Preisstufe intern/extern) und werden auf Cent gerundet.
+- **Ruhetage:** Dauerartikel wie Salatbar und Obstsalat (Gültigkeit > 90 Tage) liefert die API an *jedem* Tag, auch an Wochenenden und Feiertagen. Hat ein Bistro an einem Tag ausschließlich solche Dauerartikel, gilt es als geschlossen und liefert keine Gerichte.
+
+### Kategorien & Filter
+
+Jedes Gericht bekommt ein Feld `category`: Hauptgericht, Suppe, Salat, Beilage, Dessert, Snack oder Getränk. Die API hat dafür kein eigenes Feld. Die Kategorie wird deshalb aus dem Kassen-Slot abgeleitet, an dem das Gericht hängt (`article.name`, z. B. „Pasta 1 BR / F“ → Hauptgericht, „Beilage 2 0,85 €“ → Beilage, „Tagessuppe“ → Suppe), siehe `CATEGORY_RULES` in `server.js`. Passt keine Regel, entscheidet die Artikelliste der Kasse (64 = warme Speise → Hauptgericht, 68 → Beilage).
+
+In der App wählt eine Filterleiste die Kategorien. **Standard ist „nur Hauptgerichte“.** Die Auswahl wird gespeichert (`localStorage["swipe-filter"]`). Stapel, Fortschritt und Übersicht beziehen sich auf die gewählten Kategorien. Bewertungen ausgeblendeter Kategorien bleiben erhalten.
+
+### Kalorien (Schätzung)
+
+Die API liefert keine Nährwerte (`nutrientValues` ist immer leer). `kcal.js` schätzt die Kalorien deshalb per Faustregel anhand von Stichworten im Namen, z. B. Pizza ≈ 900, Pasta ≈ 700, Curry ≈ 650, Bowl ≈ 600, Pommes ≈ 350, Dessert ≈ 250, Gemüsebeilage ≈ 100. Die Werte werden auf 50 gerundet. Passt kein Stichwort, entscheidet der Preis. Die Salatbar (Preis pro kg) bekommt keinen Wert. **Das sind grobe Richtwerte (±30 %), keine Herstellerangaben.** Neue Gerichte, die falsch eingeordnet werden, behebst du mit einer zusätzlichen Zeile in `RULES`, die Reihenfolge ist dabei wichtig.
+
+Das Feld im Menü-JSON heißt `kcal: number | null`.
+
+## Dateien
+
+```
+server.js          Server + Proxy + Cache (node:http, fetch)
+kcal.js            Kalorien-Faustregeln
+build-static.js    Erzeugt die statische Snapshot-Version in dist/
+.github/workflows/update.yml  Zeitgesteuerter Build + Veröffentlichung auf GitHub Pages
+public/index.html  Markup
+public/app.js      Swipe-Logik, State, Rendering (Vanilla JS)
+public/styles.css  Styles (mobile first, Hell/Dunkel)
+public/theme-init.js  setzt das gewählte Design vor dem ersten Zeichnen
+screenshots/       Screenshots aus der Abnahme (390×844)
+```
