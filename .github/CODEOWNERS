@@ -1,0 +1,4 @@
+# Änderungen an Workflow, Abhängigkeits- und Sicherheitsdateien gehören dem Besitzer.
+* @nevana
+/.github/ @nevana
+/SECURITY.md @nevana

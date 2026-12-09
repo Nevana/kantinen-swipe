@@ -48,7 +48,7 @@ Live unter **https://kantinen-swipe.pages.dev** (Cloudflare-Pages-Projekt `kanti
 
 Einrichtung (einmalig): Im Repository unter *Settings → Secrets and variables → Actions → New repository secret* das Secret `CLOUDFLARE_API_TOKEN` anlegen (`CLOUDFLAIR_TOKEN` wird ebenfalls akzeptiert). Der Token braucht nur die Berechtigung *Konto → Cloudflare Pages → Bearbeiten*. Die Konto-ID steht im Workflow.
 
-Sicherheit: Das Repository ist öffentlich. Ändern kann es nur der Besitzer. Der Workflow startet nur per Zeitplan, von Hand oder bei Push auf `main`, nie durch Pull Requests oder Issues von Fremden. Alle fremden Actions sind auf Commit-SHAs festgelegt, `wrangler` auf eine feste Version. Fehler und Wünsche bitte als Issue, Pull Requests werden nicht übernommen.
+Sicherheit: Das Repository ist öffentlich. Ändern kann es nur der Besitzer. Der Workflow startet nur per Zeitplan, von Hand oder bei Push auf `main`, nie durch Pull Requests oder Issues von Fremden. Alle fremden Actions sind auf Commit-SHAs festgelegt, `wrangler` auf eine feste Version. Dependabot hält die Actions aktuell. Sicherheitslücken bitte privat melden, siehe `SECURITY.md`. Fehler und Wünsche bitte als Issue, Pull Requests werden nicht übernommen.
 
 Kosten: Cloudflare Pages Free hat 500 Deployments pro Monat, der Zeitplan braucht etwa 290. Für private Repositories gibt es 2.000 freie Actions-Minuten im Monat, der Zeitplan braucht etwa 300 bis 600. Ohne hinterlegte Zahlungsart wird bei beiden nichts abgerechnet.
 
@@ -121,5 +121,8 @@ public/app.js      Swipe-Logik, State, Rendering (Vanilla JS)
 public/styles.css  Styles (mobile first, Hell/Dunkel)
 public/theme-init.js  setzt das gewählte Design vor dem ersten Zeichnen
 public/favicon.svg, public/icons/, public/manifest.webmanifest  App-Icon und Web-App-Manifest
+SECURITY.md        Meldeweg für Sicherheitslücken und Schutzmaßnahmen
+.github/dependabot.yml  Wöchentliche Updates der GitHub Actions
+.github/CODEOWNERS     Besitzer für Workflow- und Sicherheitsdateien
 screenshots/       Screenshots aus der Abnahme
 ```

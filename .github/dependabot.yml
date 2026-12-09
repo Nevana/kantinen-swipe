@@ -1,0 +1,20 @@
+# Hält die festgenagelten GitHub Actions aktuell (Commit-SHAs bleiben, Dependabot aktualisiert sie).
+# Das Projekt hat keine npm-Abhängigkeiten, deshalb gibt es keinen npm-Eintrag.
+# wrangler steht fest im Workflow (npx wrangler@x.y.z) und wird von Hand angehoben.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7 # neue Versionen erst nach einer Woche vorschlagen (Lieferkettenschutz)
+    commit-message:
+      prefix: 'Actions:'
+    groups:
+      actions:
+        patterns: ['*']

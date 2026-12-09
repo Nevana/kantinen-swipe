@@ -2,3 +2,10 @@ node_modules/
 dist/
 .cache/
 *.log
+.env
+.env.*
+*.pem
+*.key
+.dev.vars
+.wrangler/
+.DS_Store
