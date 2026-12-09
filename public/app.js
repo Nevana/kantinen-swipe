@@ -147,6 +147,11 @@ function buildDayStrip() {
 }
 
 function syncDateUI() {
+  const t = $('day-title');
+  if (t && isValidISO(state.date)) {
+    const d = longDate.format(parseISO(state.date));
+    t.textContent = state.date === todayBerlin() ? `Heute · ${d}` : d;
+  }
   for (const b of els.dayStrip.querySelectorAll('.day-btn')) {
     b.setAttribute('aria-pressed', String(b.dataset.date === state.date));
   }
