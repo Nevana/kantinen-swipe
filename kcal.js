@@ -65,7 +65,7 @@ export const TERMS = [
   [/nasi goreng|bami goreng|fried rice|eierreis|gebratener reis|bratreis/, G, 650, 22, 25],
   [/risotto|paella|jambalaya/, G, 600, 15, 18],
   [/bowl/, G, 600, 22, 22],
-  [/curry|korma|masala|tikka|dal\b|dhal|gaeng/, G, 600, 18, 25],
+  [/curry(?!wurst)|korma|masala|tikka|dal\b|dhal|gaeng/, G, 600, 18, 25],
   [/ramen|\bpho\b|phở|bún|udon|laksa/, G, 550, 28, 18],
   [/\btang\b/, G, 450, 22, 15],
   [/chop suey|wok\b|stir.?fry/, G, 600, 22, 22],
@@ -123,7 +123,7 @@ export const TERMS = [
   [/gemüse|brokkoli|broccoli|blumenkohl|romanesco|spinat|karotte|möhre|bohne|erbse|kohl|zucchini|mangold|aubergine|paprika|tomate|pilz|champignon|lauch|kürbis|sellerie|rote bete|spargel|pak choi|sprossen|salat|slaw|rucola|ratatouille|sauerkraut|rübe|edamame|allerlei/, V, 90, 3, 3],
 
   // Extras: Zubereitung, Soßen, Fett (je Gruppe zählt der höchste Treffer)
-  [/käse|cheddar|mozzarella|parmesan|grana padano|gruyere|feta|feto|ricotta|obazda|brie|camembert|gouda|emmentaler|überbacken|gratiniert/, X, 150, 10, 12, 'käse'],
+  [/(?<!fleisch|leber)käse(?!kuchen)|cheddar|mozzarella|parmesan|grana padano|gruyere|feta|feto|ricotta|obazda|brie|camembert|gouda|emmentaler|überbacken|gratiniert/, X, 150, 10, 12, 'käse'],
   [/rahm|sahne|schmand|crème fraîche|creme fraiche|carbonara|béchamel|bechamel|mascarpone/, X, 120, 2, 12, 'rahm'],
   [/butter|hollandaise|bernaise|béarnaise|choron/, X, 120, 0, 13, 'butter'],
   [/paniert|frittiert|tempura|knusprig|crispy|backteig/, X, 150, 2, 12, 'frittiert'],

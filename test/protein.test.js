@@ -5,8 +5,8 @@ import { estimateProtein, estimateKcal, TERMS } from '../kcal.js';
 const p = (name, description = '', category, priceIntern = null) => estimateProtein({ name, description, category, priceIntern });
 
 test('protein: Baukasten zählt Hauptkomponente, Beilage und Käse zusammen', () => {
-  // früher 4 g, weil nur „Kartoffel“ bzw. „Reis“ zählte
-  assert.equal(p('Fleischkäse', 'Bratkartoffeln | Spiegelei', 'Hauptgericht'), 35);
+  // früher 4 bzw. 5 g, weil nur „Kartoffel“ bzw. „Reis“ zählte
+  assert.equal(p('Fleischkäse', 'Bratkartoffeln | Spiegelei', 'Hauptgericht'), 25);
   assert.equal(p('Königsberger Klopse | Kapernsauce | Reis | Rote Bete-Salat', '', 'Hauptgericht'), 35);
   assert.equal(p('Entenkeule', 'Orangenjus | Petersilienwurzelpüree | glacierte Karotten', 'Hauptgericht'), 40);
   assert.equal(p('Schweineschnitzel "Wiener Art" |', 'Pommes frites | Zitrone', 'Hauptgericht'), 45);

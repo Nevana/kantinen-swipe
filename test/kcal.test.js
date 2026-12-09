@@ -7,7 +7,8 @@ const k = (name, description = '', category, priceIntern = null) => estimateKcal
 test('kcal: Baukasten zählt Hauptkomponente, Beilage und Soße zusammen', () => {
   // Komponenten statt eines einzelnen Stichworts: früher 150 bzw. 200, weil nur „Kartoffel“ bzw. „Reis“ zählte
   assert.equal(k('Entenkeule', 'Orangenjus | Petersilienwurzelpüree | glacierte Karotten', 'Hauptgericht'), 850);
-  assert.equal(k('Fleischkäse', 'Bratkartoffeln | Spiegelei', 'Hauptgericht'), 850);
+  assert.equal(k('Fleischkäse', 'Bratkartoffeln | Spiegelei', 'Hauptgericht'), 700); // „Käse“ in Fleischkäse ist kein Käse
+  assert.equal(k('Currywurst | Sauce | Pommes frites', '', 'Hauptgericht'), 900); // Currywurst ist kein Curry-Gericht
   assert.equal(k('Königsberger Klopse | Kapernsauce | Reis | Rote Bete-Salat', '', 'Hauptgericht'), 750);
   // Beilage steht in der Beschreibung
   assert.equal(k('Schweineschnitzel "Wiener Art" |', 'Pommes frites | Zitrone', 'Hauptgericht'), 900);

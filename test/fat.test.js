@@ -8,6 +8,9 @@ test('fett: Baukasten zählt Hauptkomponente, Beilage und Extras zusammen', () =
   assert.equal(f('Fish & Chips', 'Kräuter-Senf-Remoulade | Zitrone', 'Hauptgericht'), 50);
   assert.equal(f('Schweineschnitzel "Wiener Art" |', 'Pommes frites | Zitrone', 'Hauptgericht'), 45);
   assert.equal(f('Hähnchenbrust | Wokgemüse | Bratnudeln', '', 'Hauptgericht'), 20);
+  assert.equal(f('Currywurst [Bock oder Brat] | hausgemachte Sauce | Pommes frites', '', 'Hauptgericht'), 60); // nicht als Curry mit Reis
+  assert.equal(f('Fleischkäse', 'Bratkartoffeln | Spiegelei', 'Hauptgericht'), 45); // kein Käse-Extra
+  assert.equal(f('Käsekuchen', '', 'Dessert'), f('Cheesecake', '', 'Dessert'));
   assert.ok(f('Ofenkartoffel | überbacken | Schmand | Cheddar', '', 'Hauptgericht') > f('Ofenkartoffel', '', 'Hauptgericht'));
   assert.ok(f('Hähnchenbrust |', 'Pommes frites', 'Hauptgericht') > f('Hähnchenbrust |', 'Reis', 'Hauptgericht'));
 });
