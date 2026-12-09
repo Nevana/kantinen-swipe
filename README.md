@@ -63,6 +63,7 @@ Intervall oder Zeitfenster ändern: In `update.yml` die Zeile `cron:` (in UTC) u
 - **Alle Gerichte auf einen Blick:** Der Knopf „▦ Alle“ vorne in der Filterleiste öffnet eine Vollbild-Übersicht mit allen Gerichten des Tages als Kacheln, unabhängig vom Filter. Sie ist nach Kategorien gruppiert und nach Kalorien sortiert. Bereits bewertete Gerichte tragen ♥ oder ✕, abgelehnte sind ausgegraut. Schließen mit ✕ oder Esc.
 - **Sortierung nach Kalorien:** Der Stapel beginnt mit dem kalorienärmsten Gericht und wird nach oben hin gehaltvoller. Gerichte ohne Schätzung (Salatbar) kommen ans Ende. In der Übersicht ist jede Bistro-Gruppe ebenfalls aufsteigend sortiert, und die Gruppe mit dem kalorienärmsten Favoriten steht oben.
 - **Design:** Der Knopf neben dem Datum schaltet reihum zwischen 🖥️ System (folgt der Einstellung des Handys), ☀️ Hell und 🌙 Dunkel. Die Wahl wird in `localStorage` (`swipe-theme`) gespeichert. `theme-init.js` setzt das Design schon vor dem ersten Zeichnen, damit nichts aufblitzt.
+- **Auf den Homescreen:** In Safari *Teilen → Zum Home-Bildschirm*. Die App bekommt ein eigenes Icon (`public/icons/`, Quelle `icons/icon.svg`) und öffnet sich ohne Browser-Leisten. Achtung: Die Homescreen-App hat auf dem iPhone einen eigenen Speicher, Bewertungen aus Safari sind dort nicht zu sehen.
 - Jede Karte zeigt eine **Kalorienschätzung** (orange, „≈ 650 kcal“), siehe unten.
 - In der Übersicht entfernt ✕ ein Gericht nachträglich aus den Favoriten (es zählt dann als Nope).
 
@@ -117,5 +118,6 @@ public/index.html  Markup
 public/app.js      Swipe-Logik, State, Rendering (Vanilla JS)
 public/styles.css  Styles (mobile first, Hell/Dunkel)
 public/theme-init.js  setzt das gewählte Design vor dem ersten Zeichnen
+public/favicon.svg, public/icons/, public/manifest.webmanifest  App-Icon und Web-App-Manifest
 screenshots/       Screenshots aus der Abnahme
 ```

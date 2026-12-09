@@ -5,7 +5,8 @@
 //   node build-static.js   # -> dist/
 //
 // Holt die Menüs für Mo–Fr dieser und der nächsten Woche, lädt alle Bilder herunter und schreibt:
-//   dist/index.html, app.js, styles.css, theme-init.js   (index.html mit data-mode="static")
+//   dist/index.html, app.js, styles.css, theme-init.js, favicon.svg, manifest.webmanifest, icons/
+//   (index.html mit data-mode="static")
 //   dist/data/index.json                  { generatedAt, dates: [...] }
 //   dist/data/menu-YYYY-MM-DD.json        wie /api/menu, image -> relativer Pfad img/…
 //   dist/img/<restaurant>-<detailId>.jpg|png
@@ -14,7 +15,7 @@
 //   IMG_CACHE=.cache/img   fertig verkleinerte Bilder hier zwischenspeichern; spätere Läufe laden nur neue Bilder
 //   PUBLIC=1               öffentliche Variante: noindex für Suchmaschinen + robots.txt
 // Beendet sich mit Fehler, wenn kein einziger Tag geladen werden konnte (dann bleibt die alte Seite online).
-import { mkdir, readFile, writeFile, rm, copyFile, access } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, rm, copyFile, access, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -124,5 +125,8 @@ if (PUBLIC) {
   await writeFile(path.join(DIST, 'robots.txt'), 'User-agent: *\nDisallow: /\n');
 }
 await writeFile(path.join(DIST, 'index.html'), html);
-for (const f of ['app.js', 'styles.css', 'theme-init.js']) await writeFile(path.join(DIST, f), await readFile(path.join(ROOT, 'public', f)));
+for (const f of ['app.js', 'styles.css', 'theme-init.js', 'favicon.svg', 'manifest.webmanifest']) await writeFile(path.join(DIST, f), await readFile(path.join(ROOT, 'public', f)));
+// App-Icons (Homescreen, Browser-Tab)
+await mkdir(path.join(DIST, 'icons'), { recursive: true });
+for (const f of await readdir(path.join(ROOT, 'public', 'icons'))) await copyFile(path.join(ROOT, 'public', 'icons', f), path.join(DIST, 'icons', f));
 console.log(`Fertig: ${dates.length} Tage, ${[...images.values()].filter(Boolean).length} Bilder (${downloaded} geladen, ${fromCache} aus Cache) -> dist/`);
