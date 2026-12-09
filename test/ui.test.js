@@ -535,3 +535,24 @@ test('Kategorien: Menü bleibt offen, wenn die Filterleiste überläuft (360 px,
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'seitliches Scrollen');
   await close();
 });
+
+test('Kategorien: abgewählte Zeile ist nicht grau (nur der Haken zeigt den Zustand)', { skip }, async () => {
+  const { page, close } = await open(390);
+  const m = menu();
+  m.dishes[0].category = 'Suppe';
+  await page.route('**/api/menu*', (r) => r.fulfill({ json: m }));
+  await page.reload();
+  await page.waitForSelector('.card.top');
+  await page.locator('#cat-btn').click();
+  const bg = (i) => page.locator('#cat-menu .diet-item').nth(i).evaluate((e) => getComputedStyle(e).backgroundColor);
+  const clear = 'rgba(0, 0, 0, 0)';
+  await page.locator('#cat-menu .diet-item').nth(1).click(); // Suppe an
+  await page.mouse.move(5, 5);
+  assert.equal(await bg(1), clear, 'angehakte Zeile grau');
+  await page.locator('#cat-menu .diet-item').nth(1).click(); // Suppe wieder ab
+  await page.mouse.move(5, 5);
+  assert.equal(await page.locator('#cat-menu .diet-item').nth(1).getAttribute('aria-checked'), 'false');
+  assert.equal(await bg(1), clear, 'abgewählte Zeile bleibt grau');
+  assert.equal(await bg(0), clear);
+  await close();
+});
