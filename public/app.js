@@ -11,7 +11,6 @@ const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR'
 const $ = (id) => document.getElementById(id);
 
 const els = {
-  dateInput: $('date-input'),
   dayStrip: $('day-strip'),
   reset: $('reset-btn'),
   views: {
@@ -148,7 +147,6 @@ function buildDayStrip() {
 }
 
 function syncDateUI() {
-  els.dateInput.value = state.date;
   for (const b of els.dayStrip.querySelectorAll('.day-btn')) {
     b.setAttribute('aria-pressed', String(b.dataset.date === state.date));
   }
@@ -860,9 +858,6 @@ els.undoSummary.addEventListener('click', undo);
 els.reset.addEventListener('click', reset);
 els.again.addEventListener('click', reset);
 els.retry.addEventListener('click', load);
-els.dateInput.addEventListener('change', () => {
-  if (isValidISO(els.dateInput.value)) selectDate(els.dateInput.value);
-});
 
 document.addEventListener('keydown', (e) => {
   if (e.altKey || e.ctrlKey || e.metaKey) return;
