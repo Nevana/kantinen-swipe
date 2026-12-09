@@ -1,0 +1,128 @@
+// Erzeugt eine statische Snapshot-Version der App in dist/ (zum Hosten ohne eigenen Server,
+// z. B. als privates Claude-Artifact). Braucht einen laufenden server.js.
+//
+//   npm start &            # Server starten
+//   node build-static.js   # -> dist/
+//
+// Holt die Menüs für Mo–Fr dieser und der nächsten Woche, lädt alle Bilder herunter und schreibt:
+//   dist/index.html, app.js, styles.css, theme-init.js   (index.html mit data-mode="static")
+//   dist/data/index.json                  { generatedAt, dates: [...] }
+//   dist/data/menu-YYYY-MM-DD.json        wie /api/menu, image -> relativer Pfad img/…
+//   dist/img/<restaurant>-<detailId>.jpg|png
+//
+// Umgebungsvariablen:
+//   IMG_CACHE=.cache/img   fertig verkleinerte Bilder hier zwischenspeichern; spätere Läufe laden nur neue Bilder
+//   PUBLIC=1               öffentliche Variante: noindex für Suchmaschinen + robots.txt
+// Beendet sich mit Fehler, wenn kein einziger Tag geladen werden konnte (dann bleibt die alte Seite online).
+import { mkdir, readFile, writeFile, rm, copyFile, access } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const DIST = path.join(ROOT, 'dist');
+const BASE = process.env.BASE_URL || `http://localhost:${process.env.PORT || 3000}`;
+const IMG_CACHE = process.env.IMG_CACHE ? path.resolve(process.env.IMG_CACHE) : null;
+const PUBLIC = process.env.PUBLIC === '1';
+const exists = (f) => access(f).then(() => true, () => false);
+
+function todayBerlin() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+function addDays(iso, n) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + n));
+  return dt.toISOString().slice(0, 10);
+}
+function weekdays() {
+  const today = todayBerlin();
+  const [y, m, d] = today.split('-').map(Number);
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  const monday = addDays(today, -((dow + 6) % 7));
+  const out = [];
+  for (let w = 0; w < 2; w++) for (let i = 0; i < 5; i++) out.push(addDays(monday, w * 7 + i));
+  return out;
+}
+
+await rm(DIST, { recursive: true, force: true });
+await mkdir(path.join(DIST, 'data'), { recursive: true });
+await mkdir(path.join(DIST, 'img'), { recursive: true });
+if (IMG_CACHE) await mkdir(IMG_CACHE, { recursive: true });
+
+// Optional: Bilder mit ImageMagick auf 800 px Breite / JPEG verkleinern (Originale sind oft ~1 MB PNG).
+let hasConvert = false;
+try {
+  execFileSync('convert', ['-version'], { stdio: 'ignore' });
+  hasConvert = true;
+} catch {
+  console.warn('ImageMagick (convert) nicht gefunden – Bilder bleiben in Originalgröße.');
+}
+
+const images = new Map(); // server-URL -> relativer Pfad
+let fromCache = 0;
+let downloaded = 0;
+const dates = [];
+for (const date of weekdays()) {
+  const res = await fetch(`${BASE}/api/menu?date=${date}`).catch((err) => ({ ok: false, status: err.cause?.code || err.message }));
+  if (!res.ok) {
+    console.warn(`${date}: ${typeof res.status === 'number' ? 'HTTP ' : ''}${res.status}, übersprungen`);
+    continue;
+  }
+  const menu = await res.json();
+  if (menu.errors?.length) console.warn(`${date}: Fehler bei ${menu.errors.map((e) => e.restaurantName).join(', ')}`);
+  for (const dish of menu.dishes) {
+    if (!dish.image) continue;
+    if (!images.has(dish.image) && IMG_CACHE) {
+      const [, , , rid, id] = dish.image.split('/');
+      const name = `${rid.slice(0, 8).toLowerCase()}-${id}.small.jpg`;
+      if (await exists(path.join(IMG_CACHE, name))) {
+        await copyFile(path.join(IMG_CACHE, name), path.join(DIST, 'img', name));
+        images.set(dish.image, `img/${name}`);
+        fromCache++;
+      }
+    }
+    if (!images.has(dish.image)) {
+      downloaded++;
+      const r = await fetch(BASE + dish.image).catch(() => ({ ok: false }));
+      if (!r.ok) {
+        images.set(dish.image, null);
+      } else {
+        const ext = (r.headers.get('content-type') || '').includes('png') ? 'png' : 'jpg';
+        const [, , , rid, id] = dish.image.split('/'); // /api/image/<rid>/<id>
+        const name = `img/${rid.slice(0, 8).toLowerCase()}-${id}`;
+        const orig = path.join(DIST, `${name}.${ext}`);
+        await writeFile(orig, Buffer.from(await r.arrayBuffer()));
+        let rel = `${name}.${ext}`;
+        if (hasConvert) {
+          try {
+            execFileSync('convert', [orig, '-background', 'white', '-flatten', '-resize', '800x800>', '-strip', '-quality', '78', path.join(DIST, `${name}.small.jpg`)]);
+            await rm(orig);
+            rel = `${name}.small.jpg`;
+            if (IMG_CACHE) await copyFile(path.join(DIST, rel), path.join(IMG_CACHE, path.basename(rel)));
+          } catch (err) {
+            console.warn(`Verkleinern fehlgeschlagen (${rel}): ${err.message}`);
+          }
+        }
+        images.set(dish.image, rel);
+      }
+    }
+    dish.image = images.get(dish.image);
+  }
+  await writeFile(path.join(DIST, 'data', `menu-${date}.json`), JSON.stringify(menu));
+  dates.push(date);
+  console.log(`${date}: ${menu.dishes.length} Gerichte`);
+}
+if (dates.length === 0) {
+  console.error('Kein einziger Tag geladen – Abbruch, damit die bestehende Seite nicht durch eine leere ersetzt wird.');
+  process.exit(1);
+}
+await writeFile(path.join(DIST, 'data', 'index.json'), JSON.stringify({ generatedAt: new Date().toISOString(), dates }));
+
+let html = (await readFile(path.join(ROOT, 'public', 'index.html'), 'utf8')).replace('<html lang="de">', '<html lang="de" data-mode="static">');
+if (PUBLIC) {
+  html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n  <meta name="robots" content="noindex, nofollow">');
+  await writeFile(path.join(DIST, 'robots.txt'), 'User-agent: *\nDisallow: /\n');
+}
+await writeFile(path.join(DIST, 'index.html'), html);
+for (const f of ['app.js', 'styles.css', 'theme-init.js']) await writeFile(path.join(DIST, f), await readFile(path.join(ROOT, 'public', f)));
+console.log(`Fertig: ${dates.length} Tage, ${[...images.values()].filter(Boolean).length} Bilder (${downloaded} geladen, ${fromCache} aus Cache) -> dist/`);

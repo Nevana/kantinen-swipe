@@ -1,0 +1,711 @@
+// Kantinen-Swipe – Vanilla JS, kein Framework.
+
+const SWIPE_THRESHOLD = 100; // px
+const VELOCITY_THRESHOLD = 0.5; // px/ms
+const VISIBLE_CARDS = 3;
+const STORAGE_PREFIX = 'swipe:';
+// Statischer Modus: Menü-Snapshots liegen als data/menu-YYYY-MM-DD.json neben der Seite (siehe build-static.js).
+const STATIC = document.documentElement.dataset.mode === 'static';
+
+const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+const $ = (id) => document.getElementById(id);
+
+const els = {
+  dateInput: $('date-input'),
+  dayStrip: $('day-strip'),
+  reset: $('reset-btn'),
+  views: {
+    loading: $('view-loading'),
+    error: $('view-error'),
+    empty: $('view-empty'),
+    swipe: $('view-swipe'),
+    summary: $('view-summary'),
+  },
+  errorText: $('error-text'),
+  retry: $('retry-btn'),
+  warn: $('warn'),
+  stack: $('stack'),
+  like: $('like-btn'),
+  nope: $('nope-btn'),
+  undo: $('undo-btn'),
+  progress: $('progress'),
+  summaryList: $('summary-list'),
+  summaryCount: $('summary-count'),
+  again: $('again-btn'),
+  undoSummary: $('undo-summary-btn'),
+  confirm: $('confirm'),
+  confirmText: $('confirm-text'),
+  confirmYes: $('confirm-yes'),
+  confirmNo: $('confirm-no'),
+  snapshotNote: $('snapshot-note'),
+  catStrip: $('cat-strip'),
+  emptyTitle: $('empty-title'),
+  emptyText: $('empty-text'),
+};
+// Kategorien (vom Server je Gericht geliefert). Standardfilter: nur Hauptgerichte.
+const CATEGORIES = ['Hauptgericht', 'Suppe', 'Salat', 'Beilage', 'Dessert', 'Snack', 'Getränk'];
+const CATEGORY_PLURAL = { Hauptgericht: 'Hauptgerichte', Suppe: 'Suppen', Salat: 'Salate', Beilage: 'Beilagen', Dessert: 'Desserts', Snack: 'Snacks', Getränk: 'Getränke' };
+const DEFAULT_FILTER = ['Hauptgericht'];
+const FILTER_KEY = 'swipe-filter';
+const categoryOf = (d) => d.category || 'Hauptgericht';
+function loadFilter() {
+  try {
+    const f = JSON.parse(localStorage.getItem(FILTER_KEY));
+    if (Array.isArray(f)) {
+      const valid = f.filter((c) => CATEGORIES.includes(c));
+      if (valid.length) return valid;
+    }
+  } catch { /* ohne Speicher: Standard */ }
+  return [...DEFAULT_FILTER];
+}
+function saveFilter() {
+  try { localStorage.setItem(FILTER_KEY, JSON.stringify(state.filter)); } catch { /* egal */ }
+}
+let snapshot = null; // { generatedAt, dates: [] } im statischen Modus
+
+const state = {
+  date: null,
+  menu: null,
+  allDishes: [], // alle Gerichte des Tages, deterministisch gemischt
+  dishes: [], // davon die, die zum Filter passen (Stapel, Fortschritt und Übersicht beziehen sich darauf)
+  filter: loadFilter(),
+  decisions: {}, // key -> 'like' | 'dislike' (Einfügereihenfolge = Verlauf für Undo)
+  view: null,
+  loadToken: 0,
+};
+
+// ---------- Datum ----------
+function todayBerlin() {
+  // en-CA formatiert als YYYY-MM-DD
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+function parseISO(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d));
+}
+function toISO(dt) {
+  return dt.toISOString().slice(0, 10);
+}
+function addDays(iso, n) {
+  const dt = parseISO(iso);
+  dt.setUTCDate(dt.getUTCDate() + n);
+  return toISO(dt);
+}
+function isValidISO(s) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(parseISO(s)) && toISO(parseISO(s)) === s;
+}
+
+const DOW = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const longDate = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+
+function buildDayStrip() {
+  const today = todayBerlin();
+  const dow = parseISO(today).getUTCDay(); // 0 = So
+  const monday = addDays(today, -((dow + 6) % 7));
+  els.dayStrip.textContent = '';
+  for (let w = 0; w < 2; w++) {
+    if (w === 1) {
+      const sep = document.createElement('span');
+      sep.className = 'day-sep';
+      sep.setAttribute('aria-hidden', 'true');
+      els.dayStrip.append(sep);
+    }
+    for (let i = 0; i < 5; i++) {
+      const iso = addDays(monday, w * 7 + i);
+      const dt = parseISO(iso);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'day-btn' + (iso === today ? ' today' : '');
+      btn.dataset.date = iso;
+      btn.setAttribute('aria-label', longDate.format(dt) + (iso === today ? ' (heute)' : ''));
+      btn.innerHTML = `<span class="dow">${DOW[dt.getUTCDay()]}</span><span class="dom">${dt.getUTCDate()}.</span>`;
+      btn.addEventListener('click', () => selectDate(iso));
+      els.dayStrip.append(btn);
+    }
+  }
+}
+
+function syncDateUI() {
+  els.dateInput.value = state.date;
+  for (const b of els.dayStrip.querySelectorAll('.day-btn')) {
+    b.setAttribute('aria-pressed', String(b.dataset.date === state.date));
+  }
+  const active = els.dayStrip.querySelector('[aria-pressed="true"]');
+  if (active) active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+// ---------- Persistenz ----------
+function loadDecisions(date) {
+  try {
+    const raw = localStorage.getItem(STORAGE_PREFIX + date);
+    const obj = raw ? JSON.parse(raw) : null;
+    return obj && typeof obj.decisions === 'object' && obj.decisions ? obj.decisions : {};
+  } catch {
+    return {};
+  }
+}
+function saveDecisions() {
+  try {
+    if (Object.keys(state.decisions).length === 0) localStorage.removeItem(STORAGE_PREFIX + state.date);
+    else localStorage.setItem(STORAGE_PREFIX + state.date, JSON.stringify({ decisions: state.decisions }));
+  } catch {
+    /* z. B. privater Modus – dann eben ohne Persistenz */
+  }
+}
+
+// ---------- Sortierung: wenig Kalorien zuerst ----------
+// Gerichte ohne Schätzung (z. B. Salatbar) ans Ende; Gleichstand nach Name, dann Key (stabil).
+function kcalOf(d) {
+  return typeof d.kcal === 'number' ? d.kcal : Infinity;
+}
+function byKcal(a, b) {
+  return kcalOf(a) - kcalOf(b) || a.name.localeCompare(b.name, 'de') || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+}
+
+// ---------- Laden ----------
+async function selectDate(iso) {
+  if (!isValidISO(iso)) return;
+  state.date = iso;
+  if (location.hash.slice(1) !== iso) history.replaceState(null, '', '#' + iso);
+  syncDateUI();
+  await load();
+}
+
+async function load() {
+  const token = ++state.loadToken;
+  const date = state.date;
+  show('loading');
+  try {
+    let menu;
+    if (STATIC) {
+      if (!snapshot) snapshot = await (await fetch('data/index.json')).json();
+      menu = snapshot.dates.includes(date)
+        ? await (await fetch(`data/menu-${date}.json`)).json()
+        : { date, restaurants: [], dishes: [], errors: [], notInSnapshot: true };
+      showSnapshotNote(menu);
+    } else {
+      const res = await fetch(`/api/menu?date=${encodeURIComponent(date)}`);
+      if (!res.ok) throw new Error(`Server antwortet mit ${res.status}`);
+      menu = await res.json();
+    }
+    if (token !== state.loadToken) return; // inzwischen anderes Datum gewählt
+    state.menu = menu;
+    state.allDishes = [...menu.dishes].sort(byKcal);
+    applyFilter();
+    state.decisions = loadDecisions(date);
+    render();
+  } catch (err) {
+    if (token !== state.loadToken) return;
+    console.warn('Menü konnte nicht geladen werden:', err);
+    els.errorText.textContent = 'Die Gerichte konnten nicht geladen werden. Bitte prüfe die Verbindung.';
+    show('error');
+  }
+}
+
+function showSnapshotNote(menu) {
+  const stamp = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' })
+    .format(new Date(snapshot.generatedAt));
+  els.snapshotNote.hidden = false;
+  els.snapshotNote.textContent = menu.notInSnapshot
+    ? `Für diesen Tag ist kein Speiseplan im Snapshot (Stand ${stamp}).`
+    : `Stand ${stamp} Uhr · inoffiziell, ohne Gewähr`;
+}
+
+// ---------- Filter ----------
+function applyFilter() {
+  const on = new Set(state.filter);
+  state.dishes = state.allDishes.filter((d) => on.has(categoryOf(d)));
+  renderCatStrip();
+}
+
+function renderCatStrip() {
+  const counts = {};
+  for (const d of state.allDishes) counts[categoryOf(d)] = (counts[categoryOf(d)] || 0) + 1;
+  els.catStrip.textContent = '';
+  for (const c of CATEGORIES) {
+    const active = state.filter.includes(c);
+    const n = counts[c] || 0;
+    if (!n && !active) continue; // Kategorien ohne Gerichte an diesem Tag ausblenden
+    const b = el('button', 'cat-btn');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(active));
+    b.append(el('span', null, CATEGORY_PLURAL[c]), el('span', 'cat-count', String(n)));
+    b.setAttribute('aria-label', `${CATEGORY_PLURAL[c]} (${n}) ${active ? 'ausblenden' : 'einblenden'}`);
+    b.addEventListener('click', () => toggleCategory(c));
+    els.catStrip.append(b);
+  }
+}
+
+function toggleCategory(c) {
+  if (state.filter.includes(c)) {
+    if (state.filter.length === 1) return; // mindestens eine Kategorie bleibt an
+    state.filter = state.filter.filter((x) => x !== c);
+  } else {
+    state.filter = CATEGORIES.filter((x) => x === c || state.filter.includes(x));
+  }
+  saveFilter();
+  applyFilter();
+  if (state.menu) render();
+}
+
+// ---------- Views ----------
+function show(name) {
+  state.view = name;
+  for (const [k, el] of Object.entries(els.views)) el.hidden = k !== name;
+}
+
+function remaining() {
+  return state.dishes.filter((d) => !state.decisions[d.key]);
+}
+function decidedKeys() {
+  const known = new Set(state.dishes.map((d) => d.key));
+  return Object.keys(state.decisions).filter((k) => known.has(k));
+}
+
+function render() {
+  if (!state.menu) return;
+  if (state.dishes.length === 0) {
+    const others = state.allDishes.length > 0;
+    els.emptyTitle.textContent = others
+      ? `Keine ${state.filter.map((c) => CATEGORY_PLURAL[c]).join(' / ')} an diesem Tag.`
+      : 'Für diesen Tag gibt es keine Gerichte.';
+    els.emptyText.textContent = others
+      ? 'Oben weitere Kategorien einblenden, um den Rest zu sehen.'
+      : 'Wochenende, Feiertag oder der Plan ist noch nicht veröffentlicht.';
+    return show('empty');
+  }
+
+  const errs = state.menu.errors || [];
+  els.warn.hidden = errs.length === 0;
+  if (errs.length) {
+    els.warn.textContent = `Nicht erreichbar: ${errs.map((e) => e.restaurantName.replace(/^Frankfurt /, '')).join(', ')}. Die übrigen Bistros werden angezeigt.`;
+  }
+
+  if (remaining().length === 0) {
+    renderSummary();
+    show('summary');
+  } else {
+    show('swipe');
+    renderStack();
+  }
+}
+
+// ---------- Karten ----------
+function priceText(p) {
+  return typeof p === 'number' ? euro.format(p) : '';
+}
+
+function labelClass(name) {
+  const n = name.toLowerCase();
+  if (n.startsWith('vegan')) return 'vegan';
+  if (n.startsWith('vegetar')) return 'veg';
+  if (n.startsWith('scharf')) return 'hot';
+  return '';
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function chips(dish, { withLabels = true } = {}) {
+  const wrap = el('div', 'chips');
+  if (typeof dish.kcal === 'number') {
+    const k = el('span', 'chip kcal', `≈ ${dish.kcal.toLocaleString('de-DE')} kcal`);
+    k.title = 'Grobe Schätzung anhand des Gerichtnamens (±30 %), keine Herstellerangabe';
+    k.setAttribute('aria-label', `etwa ${dish.kcal} Kilokalorien, geschätzt`);
+    wrap.append(k);
+  }
+  if (withLabels) {
+    for (const l of dish.labels) wrap.append(el('span', `chip label ${labelClass(l)}`.trim(), l));
+  }
+  for (const a of dish.allergens) {
+    const c = el('span', 'chip allergen', a.code);
+    c.title = a.name;
+    c.setAttribute('aria-label', a.name);
+    wrap.append(c);
+  }
+  return wrap;
+}
+
+function imageInto(container, src, alt) {
+  const ph = () => {
+    container.textContent = '';
+    container.append(el('div', 'placeholder', '🍽️'));
+  };
+  if (!src) return ph();
+  const img = document.createElement('img');
+  img.src = src;
+  img.alt = alt;
+  img.draggable = false;
+  img.decoding = 'async';
+  img.addEventListener('error', ph, { once: true });
+  container.append(img);
+}
+
+function buildCard(dish) {
+  const card = el('article', 'card');
+  card.dataset.key = dish.key;
+  card.setAttribute('aria-label', dish.name);
+
+  const imgWrap = el('div', 'card-img');
+  imageInto(imgWrap, dish.image, dish.name);
+  const cat = categoryOf(dish);
+  imgWrap.append(el('span', 'badge', dish.restaurantName.replace(/^Frankfurt /, '') + (cat === 'Hauptgericht' ? '' : ` · ${cat}`)));
+  card.append(imgWrap);
+
+  const like = el('div', 'stamp like', 'LIKE');
+  const nope = el('div', 'stamp nope', 'NOPE');
+  card.append(like, nope);
+
+  const body = el('div', 'card-body');
+  const head = el('div', 'card-head');
+  head.append(el('h2', 'card-name', dish.name));
+  const prices = el('div', 'prices');
+  if (dish.priceIntern != null) prices.append(el('div', 'price-intern', priceText(dish.priceIntern)));
+  if (dish.priceExtern != null) prices.append(el('div', 'price-extern', `extern ${priceText(dish.priceExtern)}`));
+  head.append(prices);
+  body.append(head);
+  if (dish.description) body.append(el('p', 'card-desc', dish.description));
+  if (dish.labels.length || dish.allergens.length || typeof dish.kcal === 'number') body.append(chips(dish));
+  card.append(body);
+  return card;
+}
+
+function renderStack() {
+  const rest = remaining();
+  const total = state.dishes.length;
+  els.progress.textContent = `${total - rest.length + 1} / ${total}`;
+  els.undo.disabled = decidedKeys().length === 0;
+
+  // Vorhandene Karten wiederverwenden (kein Neuladen der Bilder, kein Flackern): die bisher zweite Karte
+  // rückt mit einer kurzen Animation nach vorne. Rausfliegende Karten bleiben bis zum Ende ihrer Animation.
+  const existing = new Map([...els.stack.querySelectorAll('.card:not(.flying)')].map((c) => [c.dataset.key, c]));
+  const top = rest.slice(0, VISIBLE_CARDS);
+  top.forEach((dish, i) => {
+    let card = existing.get(dish.key);
+    existing.delete(dish.key);
+    const isNew = !card;
+    if (isNew) card = buildCard(dish);
+    const wasBehind = !isNew && !card.classList.contains('top');
+    card.classList.remove('top', 'behind-1', 'behind-2');
+    if (i === 0) {
+      card.classList.add('top');
+      card.removeAttribute('aria-hidden');
+      if (wasBehind) card.classList.add('animate'); // weich von hinten nach vorne
+      if (!card.dataset.drag) {
+        card.dataset.drag = '1';
+        attachDrag(card, dish);
+      }
+    } else {
+      card.classList.add(`behind-${i}`);
+      card.setAttribute('aria-hidden', 'true');
+      card.style.transform = '';
+      setStamps(card, 0);
+    }
+    if (isNew) els.stack.prepend(card); // neue Karten kommen hinten in den Stapel (Stapelreihenfolge regelt z-index)
+  });
+  for (const c of existing.values()) c.remove(); // z. B. nach Undo nicht mehr unter den obersten drei
+}
+
+function topCard() {
+  return els.stack.querySelector('.card.top:not(.flying)');
+}
+
+function setStamps(card, dx) {
+  const o = Math.min(Math.abs(dx) / SWIPE_THRESHOLD, 1);
+  card.querySelector('.stamp.like').style.opacity = dx > 0 ? o : 0;
+  card.querySelector('.stamp.nope').style.opacity = dx < 0 ? o : 0;
+}
+
+function flyOut(card, dish, verdict, dy = 0) {
+  card.classList.add('flying', 'fly');
+  card.classList.remove('top', 'dragging', 'animate');
+  card.style.pointerEvents = 'none';
+  const dir = verdict === 'like' ? 1 : -1;
+  setStamps(card, dir * SWIPE_THRESHOLD);
+  // Reflow, damit die Transition sicher greift
+  void card.offsetWidth;
+  card.style.transform = `translate(${dir * 150}vw, ${dy}px) rotate(${dir * 30}deg)`;
+  card.style.opacity = '0.6';
+  const done = () => card.remove();
+  card.addEventListener('transitionend', done, { once: true });
+  setTimeout(done, 500);
+  decide(dish, verdict);
+}
+
+function decide(dish, verdict) {
+  state.decisions[dish.key] = verdict;
+  saveDecisions();
+  if (remaining().length === 0) {
+    setTimeout(() => {
+      if (remaining().length === 0) render();
+    }, 300);
+    els.progress.textContent = `${state.dishes.length} / ${state.dishes.length}`;
+    for (const c of [...els.stack.querySelectorAll('.card:not(.flying)')]) c.remove();
+  } else {
+    renderStack();
+  }
+}
+
+function swipeButton(verdict) {
+  if (state.view !== 'swipe') return;
+  const card = topCard();
+  if (!card) return;
+  const dish = state.dishes.find((d) => d.key === card.dataset.key);
+  if (dish) flyOut(card, dish, verdict);
+}
+
+function undo() {
+  const keys = decidedKeys();
+  if (!keys.length) return;
+  delete state.decisions[keys[keys.length - 1]];
+  saveDecisions();
+  render();
+  // Zurückgeholte Karte kurz "einfliegen" lassen
+  const card = topCard();
+  if (card) {
+    card.animate(
+      [{ transform: 'translateY(-30px) scale(1.04)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+      { duration: 220, easing: 'ease-out' }
+    );
+  }
+}
+
+// ---------- Drag / Swipe ----------
+function attachDrag(card, dish) {
+  let startX = 0, startY = 0, dx = 0, dy = 0, dragging = false, pointerId = null;
+  let samples = []; // [{t, x}]
+
+  card.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    if (card.classList.contains('flying')) return;
+    dragging = true;
+    pointerId = e.pointerId;
+    startX = e.clientX;
+    startY = e.clientY;
+    dx = dy = 0;
+    samples = [{ t: e.timeStamp, x: e.clientX }];
+    card.setPointerCapture(e.pointerId);
+    card.classList.remove('animate');
+    card.classList.add('dragging');
+  });
+
+  card.addEventListener('pointermove', (e) => {
+    if (!dragging || e.pointerId !== pointerId) return;
+    dx = e.clientX - startX;
+    dy = (e.clientY - startY) * 0.3;
+    samples.push({ t: e.timeStamp, x: e.clientX });
+    while (samples.length > 2 && e.timeStamp - samples[0].t > 150) samples.shift();
+    card.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx * 0.06}deg)`;
+    setStamps(card, dx);
+  });
+
+  const end = (e) => {
+    if (!dragging || e.pointerId !== pointerId) return;
+    dragging = false;
+    card.classList.remove('dragging');
+    if (card.hasPointerCapture(e.pointerId)) card.releasePointerCapture(e.pointerId);
+
+    // Geschwindigkeit der Bewegung in den letzten ~100 ms vor der letzten Bewegung.
+    // Wer vor dem Loslassen still hält (> 80 ms), wischt nicht schnell.
+    let v = 0;
+    const last = samples[samples.length - 1];
+    if (last && e.timeStamp - last.t <= 80) {
+      const first = samples.find((s) => last.t - s.t <= 100) || samples[0];
+      if (last.t > first.t) v = (last.x - first.x) / (last.t - first.t);
+    }
+
+    const fast = Math.abs(v) > VELOCITY_THRESHOLD && Math.abs(dx) > 20 && Math.sign(v) === Math.sign(dx);
+    if (e.type !== 'pointercancel' && (Math.abs(dx) > SWIPE_THRESHOLD || fast)) {
+      flyOut(card, dish, dx > 0 ? 'like' : 'dislike', dy);
+    } else {
+      card.classList.add('animate');
+      card.style.transform = '';
+      setStamps(card, 0);
+    }
+  };
+  card.addEventListener('pointerup', end);
+  card.addEventListener('pointercancel', end);
+}
+
+// ---------- Übersicht ----------
+function renderSummary() {
+  const list = els.summaryList;
+  list.textContent = '';
+  const liked = state.dishes.filter((d) => state.decisions[d.key] === 'like');
+  const total = state.dishes.length;
+
+  if (liked.length === 0) {
+    const box = el('div', 'summary-empty');
+    box.append(el('div', 'message-icon', '🤷'));
+    box.append(el('p', null, 'Heute war nichts für dich dabei.'));
+    box.append(el('p', 'muted', 'Vielleicht morgen? Oder einfach nochmal swipen.'));
+    list.append(box);
+  } else {
+    // Gruppen nach Bistro; die Gruppe mit dem kalorienärmsten Gericht steht oben,
+    // innerhalb der Gruppe ebenfalls aufsteigend nach kcal.
+    const groups = state.menu.restaurants
+      .map((r) => ({ r, dishes: liked.filter((d) => d.restaurantId === r.id).sort(byKcal) }))
+      .filter((g) => g.dishes.length)
+      .sort((a, b) => byKcal(a.dishes[0], b.dishes[0]));
+    for (const { r, dishes } of groups) {
+      const group = el('section', 'group');
+      const head = el('h3', 'group-head');
+      head.append(el('span', null, r.name));
+      const cnt = el('span', 'group-count', String(dishes.length));
+      cnt.setAttribute('aria-label', `${dishes.length} Gerichte`);
+      head.append(cnt);
+      group.append(head);
+
+      for (const d of dishes) {
+        const row = el('div', 'fav');
+        const thumb = el('div', 'fav-thumb');
+        imageInto(thumb, d.image, '');
+        row.append(thumb);
+        const main = el('div', 'fav-main');
+        main.append(el('div', 'fav-name', d.name));
+        const meta = el('div', 'fav-meta');
+        if (d.priceIntern != null) meta.append(el('span', 'fav-price', priceText(d.priceIntern)));
+        for (const c of chips(d).children) meta.append(c.cloneNode(true));
+        main.append(meta);
+        row.append(main);
+        const rm = el('button', 'fav-remove', '✕');
+        rm.type = 'button';
+        rm.title = 'Aus Favoriten entfernen';
+        rm.setAttribute('aria-label', `${d.name} aus Favoriten entfernen`);
+        rm.addEventListener('click', () => {
+          state.decisions[d.key] = 'dislike';
+          saveDecisions();
+          renderSummary();
+        });
+        row.append(rm);
+        group.append(row);
+      }
+      list.append(group);
+    }
+  }
+  const what = state.filter.length === 1 ? CATEGORY_PLURAL[state.filter[0]] : 'Gerichten';
+  els.summaryCount.textContent = `${liked.length} von ${total} ${what === 'Hauptgerichte' ? 'Hauptgerichten' : what} geliked`;
+  els.undoSummary.hidden = decidedKeys().length === 0;
+}
+
+// ---------- Reset ----------
+// Eigener Dialog statt confirm(): confirm() ist in eingebetteten/sandboxed Seiten gesperrt.
+function askConfirm(text) {
+  return new Promise((resolve) => {
+    const prevFocus = document.activeElement;
+    els.confirmText.textContent = text;
+    els.confirm.hidden = false;
+    els.confirmNo.focus();
+    const close = (result) => {
+      els.confirm.hidden = true;
+      els.confirmYes.removeEventListener('click', yes);
+      els.confirmNo.removeEventListener('click', no);
+      els.confirm.removeEventListener('click', backdrop);
+      document.removeEventListener('keydown', esc, true);
+      if (prevFocus && prevFocus.focus) prevFocus.focus();
+      resolve(result);
+    };
+    const yes = () => close(true);
+    const no = () => close(false);
+    const backdrop = (e) => { if (e.target === els.confirm) close(false); };
+    const esc = (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); close(false); }
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') e.stopPropagation(); // nicht swipen, solange der Dialog offen ist
+    };
+    els.confirmYes.addEventListener('click', yes);
+    els.confirmNo.addEventListener('click', no);
+    els.confirm.addEventListener('click', backdrop);
+    document.addEventListener('keydown', esc, true);
+  });
+}
+
+async function reset() {
+  if (!state.date) return;
+  if (!(await askConfirm(`Alle Bewertungen für ${longDate.format(parseISO(state.date))} zurücksetzen?`))) return;
+  state.decisions = {};
+  saveDecisions();
+  if (state.menu) render();
+}
+
+// ---------- Events ----------
+els.like.addEventListener('click', () => swipeButton('like'));
+els.nope.addEventListener('click', () => swipeButton('dislike'));
+els.undo.addEventListener('click', undo);
+els.undoSummary.addEventListener('click', undo);
+els.reset.addEventListener('click', reset);
+els.again.addEventListener('click', reset);
+els.retry.addEventListener('click', load);
+els.dateInput.addEventListener('change', () => {
+  if (isValidISO(els.dateInput.value)) selectDate(els.dateInput.value);
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  if (e.key === 'ArrowRight') {
+    e.preventDefault();
+    swipeButton('like');
+  } else if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    swipeButton('dislike');
+  } else if ((e.key === 'z' || e.key === 'Backspace') && (state.view === 'swipe' || state.view === 'summary')) {
+    undo();
+  }
+});
+
+window.addEventListener('hashchange', () => {
+  const h = location.hash.slice(1);
+  if (isValidISO(h) && h !== state.date) selectDate(h);
+});
+
+// ---------- Design: System / Hell / Dunkel ----------
+const THEME_KEY = 'swipe-theme';
+const THEMES = ['system', 'light', 'dark'];
+const THEME_UI = {
+  system: { icon: '🖥️', label: 'System' },
+  light: { icon: '☀️', label: 'Hell' },
+  dark: { icon: '🌙', label: 'Dunkel' },
+};
+const darkQuery = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+const themeBtn = $('theme-btn');
+function loadTheme() {
+  try {
+    const t = localStorage.getItem(THEME_KEY);
+    return THEMES.includes(t) ? t : 'system';
+  } catch {
+    return 'system';
+  }
+}
+let themeMode = loadTheme();
+function applyTheme() {
+  const dark = themeMode === 'dark' || (themeMode === 'system' && !!darkQuery?.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#16181d' : '#ffffff');
+  const ui = THEME_UI[themeMode];
+  const next = THEME_UI[THEMES[(THEMES.indexOf(themeMode) + 1) % THEMES.length]];
+  themeBtn.textContent = ui.icon;
+  themeBtn.setAttribute('aria-label', `Design: ${ui.label}. Tippen für ${next.label}`);
+  themeBtn.title = `Design: ${ui.label} (tippen für ${next.label})`;
+}
+themeBtn.addEventListener('click', () => {
+  themeMode = THEMES[(THEMES.indexOf(themeMode) + 1) % THEMES.length];
+  try {
+    if (themeMode === 'system') localStorage.removeItem(THEME_KEY);
+    else localStorage.setItem(THEME_KEY, themeMode);
+  } catch {
+    /* ohne Speicher gilt die Wahl nur bis zum Neuladen */
+  }
+  applyTheme();
+});
+darkQuery?.addEventListener?.('change', () => themeMode === 'system' && applyTheme());
+applyTheme();
+
+// ---------- Start ----------
+buildDayStrip();
+const fromHash = location.hash.slice(1);
+selectDate(isValidISO(fromHash) ? fromHash : todayBerlin());

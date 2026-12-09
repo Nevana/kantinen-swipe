@@ -1,0 +1,98 @@
+# Baut die statische Seite neu und veröffentlicht sie auf GitHub Pages.
+# Zeitplan: Mo–Fr 9:00–12:00 Uhr (Europe/Berlin) alle 15 Minuten. Sonst läuft nichts.
+# GitHub-Zeitpläne laufen in UTC und kennen keine Sommerzeit. Deshalb startet der Plan
+# großzügig (7–11 Uhr UTC), und der erste Schritt prüft die deutsche Uhrzeit selbst.
+name: Speiseplan aktualisieren
+
+on:
+  schedule:
+    - cron: '*/15 7-11 * * 1-5'
+  workflow_dispatch: # manuell: Actions → „Speiseplan aktualisieren“ → Run workflow
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      run: ${{ steps.window.outputs.run }}
+    steps:
+      - name: Zeitfenster prüfen (Mo–Fr 9:00–12:00 Berlin)
+        id: window
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          dow=$(TZ=Europe/Berlin date +%u); now=$(TZ=Europe/Berlin date +%H%M)
+          # bis 12:14, weil GitHub geplante Läufe oft ein paar Minuten verspätet startet
+          if [ "$dow" -le 5 ] && (( 10#$now >= 900 && 10#$now <= 1214 )); then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Außerhalb des Zeitfensters ($now Uhr Berlin) – nichts zu tun."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.window.outputs.run == 'true'
+        uses: actions/checkout@v4
+
+      - if: steps.window.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Bilder-Cache holen
+        if: steps.window.outputs.run == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/img
+          key: img-${{ github.run_id }}
+          restore-keys: img-
+
+      - name: ImageMagick bereitstellen
+        if: steps.window.outputs.run == 'true'
+        run: command -v convert || (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick)
+
+      - name: Seite bauen
+        if: steps.window.outputs.run == 'true'
+        run: |
+          node server.js > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:3000/ && break; sleep 0.5; done
+          IMG_CACHE=.cache/img PUBLIC=1 node build-static.js
+        env:
+          PORT: 3000
+
+      - name: Server-Log bei Fehler
+        if: failure()
+        run: cat server.log || true
+
+      - name: Bilder-Cache speichern
+        if: steps.window.outputs.run == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/img
+          key: img-${{ hashFiles('.cache/img/**') }}
+        continue-on-error: true # Cache mit gleichem Inhalt existiert schon
+
+      - if: steps.window.outputs.run == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
