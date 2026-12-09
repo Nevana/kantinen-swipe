@@ -655,3 +655,104 @@ test('Übersicht: Kachel-Text ist per Tastatur erreichbar und öffnet das Detail
   assert.equal(await page.evaluate(() => document.activeElement.classList.contains('tile-body')), true);
   await close();
 });
+
+// ---------- Nope / Wischen auf dem Handy (Regressionstests) ----------
+const topKey = (page) => page.evaluate(() => document.querySelector('.card.top').dataset.key);
+const storedDecisions = (page) =>
+  page.evaluate(() => JSON.parse(localStorage.getItem('swipe:2026-12-09') || '{"decisions":{}}').decisions);
+// Zieht die oberste Karte um dx Pixel waagerecht; die Maus bleibt gedrückt, bis up() aufgerufen wird.
+async function dragCard(page, dx) {
+  const b = await page.locator('.card.top').boundingBox();
+  const x = b.x + b.width / 2, y = b.y + b.height * 0.3;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y, { steps: 10 });
+  return { up: () => page.mouse.up() };
+}
+
+test('Wischen nach links speichert Nope und zeigt die nächste Karte', { skip }, async () => {
+  const { page, close } = await open(390, 844);
+  const key = await topKey(page);
+  const d = await dragCard(page, -150);
+  await d.up();
+  await page.waitForTimeout(600);
+  assert.equal((await storedDecisions(page))[key], 'dislike');
+  assert.equal(await page.textContent('#progress'), '2 / 9');
+  assert.notEqual(await topKey(page), key);
+  await close();
+});
+
+test('Zwei schnelle Nope-Tipps: jede Karte fliegt bis zum Ende, keine verschwindet mitten im Flug', { skip }, async () => {
+  const { page, close } = await open(390, 844);
+  // Merkt sich, ob eine Karte ihr eigenes Flug-Ende (transform) hatte, bevor sie aus dem DOM verschwindet.
+  await page.evaluate(() => {
+    window.__fly = { ownEnd: new WeakSet(), removed: [] };
+    document.addEventListener('transitionend', (e) => {
+      const c = e.target.closest?.('.card');
+      if (c && c.classList.contains('flying') && e.target === c && e.propertyName === 'transform') window.__fly.ownEnd.add(c);
+    }, true);
+    new MutationObserver((muts) => {
+      for (const m of muts) for (const n of m.removedNodes) if (n.classList?.contains('flying')) window.__fly.removed.push(window.__fly.ownEnd.has(n));
+    }).observe(document.getElementById('stack'), { childList: true });
+  });
+  await page.click('#nope-btn');
+  await page.waitForTimeout(40);
+  await page.click('#nope-btn'); // die eben nachgerückte Karte blendet gerade ihren Text ein
+  await page.waitForTimeout(800);
+  const removed = await page.evaluate(() => window.__fly.removed);
+  assert.equal(removed.length, 2, 'beide Karten sollten wegfliegen');
+  assert.ok(removed.every(Boolean), 'eine Karte wurde mitten im Flug entfernt');
+  assert.equal(await page.textContent('#progress'), '3 / 9');
+  await close();
+});
+
+test('Ziehen mit dem Finger, dann ✓ per Taste: die Taste zählt, das Loslassen entscheidet nicht noch einmal', { skip }, async () => {
+  const { page, close } = await open(390, 844);
+  const key = await topKey(page);
+  const d = await dragCard(page, -150);
+  await page.keyboard.press('ArrowRight');
+  await d.up();
+  await page.waitForTimeout(700);
+  assert.equal((await storedDecisions(page))[key], 'like');
+  assert.equal(await page.textContent('#progress'), '2 / 9');
+  await close();
+});
+
+test('Touch-Tipp aufs Bild und auf den Text öffnet die Ansicht, und sie schließt nicht sofort wieder', { skip }, async () => {
+  // Mit Touch: der Klick nach dem Loslassen landet auf dem gerade geöffneten Overlay (bei der Maus nicht).
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  await page.route('**/api/menu*', (r) => r.fulfill({ json: menu() }));
+  await page.route('**/img.svg', (r) => r.fulfill({ contentType: 'image/svg+xml', body: SVG }));
+  await page.goto(srv.base + '/');
+  await page.waitForSelector('.card.top');
+  await page.tap('.card.top .card-img');
+  await page.waitForTimeout(250);
+  assert.ok(await page.locator('.lightbox:not(.detail)').isVisible(), 'Bild wurde nicht groß angezeigt');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  await page.tap('.card.top .card-desc');
+  await page.waitForTimeout(250);
+  assert.ok(await page.locator('.lightbox.detail').isVisible(), 'Detailansicht wurde nicht angezeigt');
+  await ctx.close();
+});
+
+test('Querformat auf dem Handy (844×390): Karte und Knöpfe passen ohne Scrollen auf den Schirm', { skip }, async () => {
+  const { page, close } = await open(844, 390);
+  const r = await page.evaluate(() => {
+    const b = (sel) => document.querySelector(sel).getBoundingClientRect();
+    const n = b('#nope-btn');
+    const hit = document.elementFromPoint(n.x + n.width / 2, n.y + n.height / 2);
+    return {
+      bottom: Math.max(b('#like-btn').bottom, b('#nope-btn').bottom, b('#undo-btn').bottom),
+      vh: innerHeight,
+      hitIsNope: hit === document.getElementById('nope-btn'),
+      sw: document.documentElement.scrollWidth,
+      cw: document.documentElement.clientWidth,
+    };
+  });
+  assert.ok(r.bottom <= r.vh, `Knöpfe unter dem Schirm: ${r.bottom} > ${r.vh}`);
+  assert.ok(r.hitIsNope, 'Nope-Knopf wird von anderem Element überdeckt');
+  assert.equal(r.sw, r.cw, 'seitlicher Überlauf im Querformat');
+  await close();
+});
