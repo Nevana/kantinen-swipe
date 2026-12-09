@@ -273,6 +273,9 @@ main {
 :root[data-theme="dark"] .chip.kcal { background: #3d2c14; color: #ffc875; }
 .chip.protein { background: #e3f0ff; color: #0b4a8a; cursor: help; }
 :root[data-theme="dark"] .chip.protein { background: #17283d; color: #8ec5ff; }
+.chip.fett { background: #f6e8fb; color: #6b2380; cursor: help; }
+:root[data-theme="dark"] .chip.fett { background: #2f1c38; color: #e0b3f5; }
+.chip.unknown { color: var(--muted); font-style: italic; cursor: help; }
 .chip.allergen { cursor: help; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 500; }
 
 /* skeleton */

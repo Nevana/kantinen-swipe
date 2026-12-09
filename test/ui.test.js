@@ -30,7 +30,7 @@ function menu() {
         name: `Shio-Ramen | Teriyaki-Rindfleisch | Asia-Gemüse | Glasnudeln ${name.split(' ').pop()} ${i}`,
         description: LONG, category: 'Hauptgericht', image: '/img.svg',
         allergens: [{ code: 'Glu', name: 'Gluten' }, { code: 'Aa', name: 'x' }, { code: 'F', name: 'F' }],
-        labels: [], kcal: 900 - n * 50, protein: 40, priceIntern: 3.5, priceExtern: 6,
+        labels: [], kcal: 900 - n * 50, protein: 40, fat: 30, priceIntern: 3.5, priceExtern: 6,
       });
     }
   }
@@ -55,10 +55,10 @@ after(async () => {
   srv?.stop();
 });
 
-async function open(width, height = 800) {
+async function open(width, height = 800, data = menu) {
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: false });
   const page = await ctx.newPage();
-  await page.route('**/api/menu*', (r) => r.fulfill({ json: menu() }));
+  await page.route('**/api/menu*', (r) => r.fulfill({ json: data() }));
   await page.route('**/img.svg', (r) => r.fulfill({ contentType: 'image/svg+xml', body: SVG }));
   await page.goto(srv.base + '/');
   await page.waitForSelector('.card.top');
@@ -170,6 +170,7 @@ test('Fettsack-Modus: nur schwerste Gerichte, Nope zählt als Like, nichts im lo
   assert.match(await page.locator('#progress').textContent(), /1 \/ 5/);
   assert.match(await page.locator('.card.top .chip.kcal').textContent(), /900/);
   assert.match(await page.locator('.card.top .chip.protein').textContent(), /40 g Protein/);
+  assert.match(await page.locator('.card.top .chip.fett').textContent(), /30 g Fett/);
   await page.keyboard.press('ArrowLeft'); // Nope -> Like
   await page.waitForTimeout(400);
   assert.match(await page.locator('#progress').textContent(), /2 \/ 5/);
@@ -183,6 +184,41 @@ test('Fettsack-Modus: nur schwerste Gerichte, Nope zählt als Like, nichts im lo
   await page.locator('#fat-banner').click();
   await page.waitForSelector('.card.top');
   assert.match(await page.locator('#progress').textContent(), /1 \/ 9/);
+  await close();
+});
+
+test('Fettsack-Modus: kleiner Standort füllt nicht mit Salat, Bowl, Suppe oder Dessert auf', { skip }, async () => {
+  const few = () => {
+    const m = menu();
+    const pick = [['Currywurst | Pommes frites', 'Hauptgericht', 850], ['Gemüse-Bowl', 'Hauptgericht', 600], ['Frische Salate pro kg', 'Salat', 150],
+      ['Rinderbrühe', 'Suppe', 650], ['Großer Beilagenteller', 'Beilage', 650], ['Smoothie', 'Getränk', 200], ['Rote Grütze', 'Dessert', 250]];
+    m.dishes = pick.map(([name, category, kcal], i) => ({ ...m.dishes[i], name, category, kcal }));
+    return m;
+  };
+  const { page, close } = await open(390, 800, few);
+  await page.keyboard.type('fettsack');
+  await page.waitForSelector('#fat-banner:not([hidden])');
+  assert.match(await page.locator('#progress').textContent(), /1 \/ 1/);
+  assert.match(await page.locator('.card.top').textContent(), /Currywurst/);
+  await close();
+});
+
+test('Nährwerte: unbekanntes Gericht zeigt „Nährwerte unbekannt“ statt keiner Angabe', { skip }, async () => {
+  const unknown = () => {
+    const m = menu();
+    m.dishes = m.dishes.slice(0, 2);
+    Object.assign(m.dishes[0], { name: 'Tagesüberraschung', kcal: null, protein: null, fat: null });
+    return m;
+  };
+  const { page, close } = await open(390, 800, unknown);
+  // unbekannte kcal sortieren ans Ende: erst das bekannte Gericht
+  assert.equal(await page.locator('.card.top .chip.unknown').count(), 0);
+  assert.equal(await page.locator('.card.top .chip.fett').count(), 1);
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(400);
+  assert.match(await page.locator('.card.top h2').textContent(), /Tagesüberraschung/);
+  assert.equal(await page.locator('.card.top .chip.unknown').textContent(), 'Nährwerte unbekannt');
+  assert.equal(await page.locator('.card.top .chip.kcal, .card.top .chip.protein, .card.top .chip.fett').count(), 0);
   await close();
 });
 

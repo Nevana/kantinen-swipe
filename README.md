@@ -67,10 +67,10 @@ Intervall oder Zeitfenster ändern: In `update.yml` die Zeile `cron:` (in UTC) u
 - **Design (System/Hell/Dunkel):** Der Knopf 🖥️/☀️/🌙 neben dem Datum wechselt reihum zwischen System, Hell und Dunkel. Standard ist System: die Seite folgt der Einstellung des Geräts, auch wenn sich diese später ändert. Hell und Dunkel gelten fest (`localStorage["swipe-theme"]`: `light` oder `dark`; bei System ist der Schlüssel nicht gesetzt, ein alter Wert `system` wird wie „nicht gesetzt“ behandelt). `theme-init.js` setzt das Design schon vor dem ersten Zeichnen, damit nichts aufblitzt.
 - **Farbthema:** Der Knopf 🎨 öffnet ein Menü mit vier Farbthemen: Klassisch (bisheriges Blau/Grün), Nordic Earth & Sage, Warm Editorial und Architectural Ink. Das Farbthema ist unabhängig von Hell/Dunkel, jedes Thema gibt es in beiden Varianten (die dunklen Varianten sind aus den Palettenfarben abgeleitet). Gespeichert in `localStorage["swipe-palette"]` (`nordic`, `editorial`, `ink`; Klassisch = nicht gesetzt). Umgesetzt über `data-palette` am `<html>` in `styles.css`; die Vorschaupunkte im Menü nutzen dieselben CSS-Blöcke (Akzent, Karte, Hintergrund) und zeigen so immer die echten Farben im aktuellen Hell/Dunkel; `test/contrast.test.js` prüft alle Themen in Hell und Dunkel auf Kontrast.
 - **Auf den Homescreen:** In Safari *Teilen → Zum Home-Bildschirm*. Die App bekommt ein eigenes Icon (`public/icons/`, Quelle `icons/icon.svg`) und öffnet sich ohne Browser-Leisten. Achtung: Die Homescreen-App hat auf dem iPhone einen eigenen Speicher, Bewertungen aus Safari sind dort nicht zu sehen.
-- Jede Karte zeigt eine **Kalorienschätzung** (orange, „≈ 650 kcal“), siehe unten, daneben eine **Proteinschätzung** (blau, „≈ 45 g Protein“).
+- Jede Karte zeigt eine **Kalorienschätzung** (orange, „≈ 650 kcal“), siehe unten, daneben eine **Proteinschätzung** (blau, „≈ 45 g Protein“) und eine **Fettschätzung** (lila, „≈ 30 g Fett“). Lässt sich nichts schätzen, steht dort grau „Nährwerte unbekannt“.
 - **Allergene und Zusatzstoffe ausgeschrieben:** Ein Tipp irgendwo auf den Fläche unter dem Bild einer Karte (oder auf den Text einer Kachel in der Übersicht) öffnet die Detailansicht. Dort stehen die Kürzel (Ls, D, G …) mit ihrem vollen Namen aus der API.
 - In der Übersicht entfernt ✕ ein Gericht nachträglich aus den Favoriten (es zählt dann als Nope).
-- **Easter Egg „Fettsack-Modus“:** `fettsack` tippen (Tastatur) oder 5× schnell auf das Datum oben tippen. Dann zeigt der Stapel nur noch die fünf kalorienreichsten Gerichte des Tages (unabhängig von Kategorie und Ernährung), und jedes Nope (Button, ←, Wischen nach links) zählt als Like. Beim Aktivieren regnet es kurz Fast Food (bei „Bewegung reduzieren“ im System blenden die Teile nur ein und aus, ohne zu fallen). Dieselbe Eingabe oder ein Tipp auf den Banner beendet den Modus. Die Bewertungen daraus bleiben im Speicher der Seite und landen nicht in `localStorage`, echte Bewertungen werden nicht verändert.
+- **Easter Egg „Fettsack-Modus“:** `fettsack` tippen (Tastatur) oder 5× schnell auf das Datum oben tippen. Dann zeigt der Stapel nur noch die bis zu fünf kalorienreichsten Hauptgerichte und Snacks des Tages ab geschätzt 650 kcal (unabhängig vom Kategorie- und Ernährungsfilter; Salat, Suppe, Beilage, Dessert und Getränke nie). Gibt es nichts so Schweres, bleibt der Stapel leer („Heute gibt es nichts Fettiges.“). Jedes Nope (Button, ←, Wischen nach links) zählt als Like. Beim Aktivieren regnet es kurz Fast Food (bei „Bewegung reduzieren“ im System blenden die Teile nur ein und aus, ohne zu fallen). Dieselbe Eingabe oder ein Tipp auf den Banner beendet den Modus. Die Bewertungen daraus bleiben im Speicher der Seite und landen nicht in `localStorage`, echte Bewertungen werden nicht verändert.
 
 ## Endpunkte
 
@@ -119,15 +119,32 @@ Falsch eingeordnete Gerichte behebst du mit einem zusätzlichen Stichwort in `ME
 
 ### Kalorien (Schätzung)
 
-Die API liefert keine Nährwerte (`nutrientValues` ist immer leer). `kcal.js` schätzt die Kalorien deshalb per Faustregel anhand von Stichworten im Namen, z. B. Pizza ≈ 900, Pasta ≈ 700, Curry ≈ 650, Bowl ≈ 600, Pommes ≈ 350, Dessert ≈ 250, Gemüsebeilage ≈ 100. Die Werte werden auf 50 gerundet. Passt kein Stichwort, entscheidet der Preis. Die Salatbar (Preis pro kg) bekommt keinen Wert. **Das sind grobe Richtwerte (±30 %), keine Herstellerangaben.** Neue Gerichte, die falsch eingeordnet werden, behebst du mit einer zusätzlichen Zeile in `RULES`, die Reihenfolge ist dabei wichtig.
+Die API liefert keine Nährwerte (`nutrientValues` ist immer leer). `kcal.js` schätzt die Kalorien deshalb per Baukasten: Name und Beschreibung werden gegen eine lange Begriffsliste (`TERMS`) geprüft, und jeder Bestandteil zählt mit seiner Rolle:
+
+- **Gericht** mit Sättigungsbeilage (Pizza ≈ 850, Lasagne ≈ 650, Bowl ≈ 600, Curry ≈ 600, Eintopf ≈ 450),
+- **Hauptkomponente** ohne Beilage (Schnitzel ≈ 550, Fleischkäse ≈ 500, Bratwurst ≈ 400, Bolognese-Soße ≈ 380, Gulasch ≈ 350, Hähnchenbrust ≈ 250, Falafel ≈ 450, Tofu ≈ 250),
+- **Sättigungsbeilage** (Pommes ≈ 400, Pasta ≈ 250, Reis ≈ 220, Püree ≈ 200, Kartoffeln ≈ 150),
+- **Gemüse/Salat** als Beilage,
+- **Extras** wie Käse (Parmesan als Streukäse kleiner), Rahm, Butter, paniert, Speck, Spiegelei, Mayo, Pesto, Kokos, Nüsse, Soße (je Gruppe zählt der höchste Treffer),
+- **Süßes**, **Suppe** und **Getränk** mit eigenen Portionsgrößen.
+
+Ein Hauptgericht ist dann Gericht + 40 % der Hauptkomponente (Salami auf der Pizza) oder Hauptkomponente + Beilage oder doppelte Beilage (Pasta, Rösti als Hauptgericht), dazu die Extras (beim fertigen Gericht nur halb, Käse auf Pizza und Auflauf gar nicht) und 50 kcal für Gemüse. Es liegt zwischen 400 und 1400 kcal. Beispiel: „Fleischkäse | Bratkartoffeln | Spiegelei“ = 500 + 250 + 120 (Spiegelei als Extra) → ≈ 850 (von mehreren Hauptkomponenten zählt nur die schwerste). Suppe, Dessert, Beilage, Getränk und Salat werden nach der Kategorie aus `server.js` kleiner gerechnet; „(Groß)“ bei Suppen zählt × 1,6. Die Werte werden auf 50 gerundet. Passt kein einziger Begriff, gibt es keinen Wert (`null`), ebenso für die Salatbar und Salat nach Gewicht; die Karte zeigt dann „Nährwerte unbekannt“, und das Gericht steht beim Sortieren nach Kalorien am Ende. Eine Schätzung nach Preis gibt es bewusst nicht mehr. Wird nur ein Teil erkannt, zählen unbekannte Bestandteile nicht mit; der Wert kann dann zu niedrig sein. **Das sind grobe Richtwerte (±30 %), keine Herstellerangaben.** Falsch geschätzte Gerichte behebst du mit einem Begriff in `TERMS` oder einem angepassten Wert; die Reihenfolge der Liste spielt keine Rolle.
+
+Die Portionswerte sind an üblichen Nährwerttabellen (z. B. fddb, Yazio, FatSecret) für Standardgerichte ausgerichtet, z. B. Currywurst mit Pommes, Spaghetti Bolognese, Leberkäse mit Spiegelei, Rinderbrühe, Tomatencremesuppe, Milchreis. Kantinenportionen sind oft größer als die Portionen dort.
 
 Das Feld im Menü-JSON heißt `kcal: number | null`.
 
 ### Protein (Schätzung)
 
-`protein.js` schätzt analog die Gramm Protein pro Portion per Stichwort im Namen (Schnitzel ≈ 45 g, Bowl ≈ 30 g, Pasta ≈ 25 g, Pommes ≈ 5 g), sonst nach Preis; die Salatbar bekommt keinen Wert. Werte ab 10 g sind auf 5 gerundet. **Grobe Richtwerte (±30 %), keine Herstellerangaben.** Falsche Einordnungen behebst du mit einem Stichwort in `RULES` (Reihenfolge zählt). Die Karte zeigt einen blauen Chip „≈ 45 g Protein“.
+Die Proteinschätzung nutzt dieselbe Begriffsliste und dieselbe Rechnung wie die Kalorien (`estimateProtein` in `kcal.js`): Jeder Begriff in `TERMS` hat neben den kcal auch Gramm Protein für dieselbe Portion, z. B. Hähnchen ≈ 35 g, Schnitzel ≈ 40 g, Fisch ≈ 32 g, Tofu ≈ 18 g, Falafel ≈ 20 g, Pasta ≈ 9 g, Pommes ≈ 5 g, Käse als Extra ≈ 10 g, Quark ≈ 14 g. Beispiel: „Fleischkäse | Bratkartoffeln | Spiegelei“ = 20 + 4 + 7 → ≈ 30 g. Ein Hauptgericht liegt zwischen 10 und 80 g. Werte ab 10 g sind auf 5 gerundet, darunter auf 1. Ohne passenden Begriff gibt es wie bei den Kalorien keinen Wert. **Grobe Richtwerte (±30 %), keine Herstellerangaben.** Falsche Werte behebst du in `TERMS`, wie bei den Kalorien. Die Karte zeigt einen blauen Chip „≈ 45 g Protein“.
 
 Das Feld im Menü-JSON heißt `protein: number | null`.
+
+### Fett (Schätzung)
+
+Auch Fett läuft über dieselbe Begriffsliste und Rechnung (`estimateFat` in `kcal.js`, dritte Wertespalte in `TERMS`), z. B. Schnitzel ≈ 30 g, Bratwurst ≈ 32 g, Hähnchen ≈ 6 g, Fisch ≈ 6 g, Lachs ≈ 22 g, Fleischkäse ≈ 42 g, Pommes ≈ 20 g, Reis und Kartoffeln ≈ 1 g, Käse ≈ 12 g, Rahm ≈ 12 g, Butter ≈ 13 g, Mayo ≈ 13 g als Extras. Beispiel: „Fish & Chips | Remoulade“ ≈ 50 g. Ein Hauptgericht liegt zwischen 5 und 90 g, gerundet wie beim Protein. Ein Test sorgt dafür, dass das Fett nie mehr Energie liefert als die geschätzten kcal (9 kcal pro Gramm). **Grobe Richtwerte (±30 %), keine Herstellerangaben.** Die Karte zeigt einen lila Chip „≈ 30 g Fett“.
+
+Das Feld im Menü-JSON heißt `fat: number | null`.
 
 ## Dateien
 
@@ -135,8 +152,7 @@ Das Feld im Menü-JSON heißt `protein: number | null`.
 server.js          Server + Proxy + Cache (node:http, fetch)
 headers.js         Sicherheits-Header (Server und `dist/_headers`)
 locations.js       Standorte und ihre Restaurants (IDs, Screens), von Server und Build genutzt
-kcal.js            Kalorien-Faustregeln
-protein.js         Protein-Faustregeln
+kcal.js            Schätzung von Kalorien, Protein und Fett (Baukasten aus Begriffsliste)
 diet.js            Einordnung vegan / vegetarisch / Fisch / Fleisch
 test/              Tests (`npm test`, node:test; UI-Tests mit Playwright, API gemockt)
 build-static.js    Erzeugt die statische Snapshot-Version in dist/
