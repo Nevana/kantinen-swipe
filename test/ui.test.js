@@ -129,6 +129,14 @@ test('Tipp auf die Chips zeigt Allergene und Zusatzstoffe ausgeschrieben', { ski
   await close();
 });
 
+test('Tipp irgendwo im Textbereich unter dem Bild öffnet die Detailansicht', { skip }, async () => {
+  const { page, close } = await open(390);
+  const b = await page.locator('.card.top').boundingBox();
+  await page.mouse.click(b.x + b.width - 6, b.y + b.height - 6); // leere Ecke ganz unten rechts
+  assert.ok(await page.locator('.detail').isVisible());
+  await close();
+});
+
 test('Wischen über Bild oder Text öffnet keine Overlays', { skip }, async () => {
   const { page, close } = await open(390);
   const b = await page.locator('.card.top .card-desc').boundingBox();
