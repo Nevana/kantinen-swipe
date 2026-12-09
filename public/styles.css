@@ -435,3 +435,31 @@ body.sheet-open { overflow: hidden; }
 .tile-meta { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 6px; }
 .tile-price { font-weight: 700; font-size: .85rem; margin-right: 4px; }
 .tile-meta .chip { font-size: .66rem; padding: 2px 6px; }
+
+/* ---------- Ernährungs-Filter ---------- */
+.diet-btn { color: var(--text); }
+.diet-icon { font-size: .9rem; line-height: 1; }
+.diet-caret { font-size: .65rem; opacity: .7; margin-left: -2px; }
+.diet-btn[aria-pressed="true"] { background: var(--like); border-color: var(--like); color: #fff; }
+.diet-menu {
+  position: fixed; z-index: 70; width: min(300px, calc(100vw - 16px));
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  box-shadow: var(--shadow); padding: 6px;
+  animation: fade .12s ease;
+}
+.diet-item {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  border: none; background: none; text-align: left;
+  padding: 9px 10px; border-radius: 10px;
+}
+.diet-item:hover, .diet-item:focus-visible { background: var(--chip); outline: none; }
+.diet-item[aria-checked="true"] { background: var(--chip); }
+.diet-item-icon { font-size: 1.2rem; width: 1.5rem; text-align: center; }
+.diet-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.diet-item-label { font-weight: 600; font-size: .92rem; }
+.diet-item-hint { font-size: .75rem; color: var(--muted); }
+.diet-check { width: 1rem; color: var(--like); font-weight: 700; text-align: center; }
+.diet-note { margin: 4px 10px 6px; font-size: .7rem; color: var(--muted); line-height: 1.35; }
+.chip.label.fish { background: #dcecfb; color: #0b4f8a; }
+.chip.label.guess { background: var(--chip); color: var(--muted); font-weight: 500; cursor: help; }
+:root[data-theme="dark"] .chip.label.fish { background: #15304a; color: #9ccaf5; }
