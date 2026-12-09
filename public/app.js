@@ -322,9 +322,12 @@ function applyFilter() {
 }
 
 let catCounts = {};
+let stripRebuilding = false;
 function renderCatStrip() {
   const counts = {};
   for (const d of state.allDishes) if (dietOk(d)) counts[categoryOf(d)] = (counts[categoryOf(d)] || 0) + 1;
+  const scrollLeft = els.catStrip.scrollLeft;
+  stripRebuilding = true;
   els.catStrip.textContent = '';
   // „Alle“: öffnet die ungefilterte Tagesübersicht als Kacheln
   const all = el('button', 'cat-btn all-btn');
@@ -359,6 +362,9 @@ function renderCatStrip() {
   cat.addEventListener('click', () => (catMenu.hidden ? openCatMenu(cat) : closeCatMenu()));
   els.catStrip.append(cat);
   catCounts = counts;
+  els.catStrip.scrollLeft = scrollLeft;
+  // das durch den Neuaufbau ausgelöste Scroll-Ereignis darf kein Menü schließen
+  setTimeout(() => { stripRebuilding = false; }, 100);
   updateStripFade();
 }
 
@@ -369,6 +375,13 @@ function updateStripFade() {
 }
 els.catStrip.addEventListener('scroll', updateStripFade, { passive: true });
 window.addEventListener('resize', updateStripFade);
+// Menüs hängen am Knopf: scrollt die Leiste von Hand, schließen sie
+els.catStrip.addEventListener('scroll', () => {
+  if (stripRebuilding) return;
+  closeDietMenu();
+  closeCatMenu();
+  closeLocMenu();
+}, { passive: true });
 
 function toggleCategory(c) {
   if (state.filter.includes(c)) {
@@ -380,7 +393,10 @@ function toggleCategory(c) {
   saveFilter();
   applyFilter();
   if (state.menu) render();
-  if (!catMenu.hidden) fillCatMenu();
+  if (!catMenu.hidden) {
+    fillCatMenu();
+    positionCatMenu();
+  }
 }
 
 // ---------- Views ----------
@@ -819,6 +835,17 @@ function renderSummary() {
   els.summaryCount.textContent = `${liked.length} von ${total} ${adj ? adj + ' ' : ''}${what} geliked`;
 }
 
+// Menü unter den Knopf setzen; im Querformat passt es sonst nicht unter den Knopf, dann nach oben schieben und scrollen lassen
+function placeMenu(menu, btn) {
+  const r = btn.getBoundingClientRect();
+  const w = menu.offsetWidth;
+  menu.style.left = `${Math.round(Math.max(8, Math.min(r.left, innerWidth - w - 8)))}px`;
+  const top = Math.round(r.bottom + 6);
+  menu.style.top = `${top}px`;
+  const h = menu.offsetHeight;
+  if (top + h > innerHeight - 8) menu.style.top = `${Math.max(8, innerHeight - 8 - h)}px`;
+}
+
 // ---------- Ernährungs-Menü ----------
 const dietMenu = $('diet-menu');
 function setDiet(key) {
@@ -858,10 +885,7 @@ function openDietMenu(btn) {
   }
   dietMenu.append(el('p', 'diet-note', 'Kantinen-Labels sind lückenhaft. Fleisch und Fisch werden am Namen erkannt, ohne Gewähr.'));
   dietMenu.hidden = false;
-  const r = btn.getBoundingClientRect();
-  const w = dietMenu.offsetWidth;
-  dietMenu.style.top = `${Math.round(r.bottom + 6)}px`;
-  dietMenu.style.left = `${Math.round(Math.max(8, Math.min(r.left, innerWidth - w - 8)))}px`;
+  placeMenu(dietMenu, btn);
   btn.setAttribute('aria-expanded', 'true');
   (dietMenu.querySelector('[aria-checked="true"]') || dietMenu.querySelector('.diet-item')).focus();
 }
@@ -874,7 +898,6 @@ document.addEventListener('pointerdown', (e) => {
   if (!dietMenu.hidden && !dietMenu.contains(e.target) && !e.target.closest('#diet-btn')) closeDietMenu();
 });
 window.addEventListener('resize', closeDietMenu);
-els.catStrip.addEventListener('scroll', closeDietMenu, { passive: true });
 document.addEventListener(
   'keydown',
   (e) => {
@@ -917,15 +940,20 @@ function fillCatMenu() {
   catMenu.append(el('p', 'diet-note', 'Mehrfachauswahl möglich, mindestens eine Kategorie bleibt aktiv.'));
   if (idx >= 0) catMenu.querySelectorAll('.diet-item')[idx]?.focus();
 }
+function positionCatMenu() {
+  const btn = $('cat-btn');
+  if (!btn || catMenu.hidden) return;
+  placeMenu(catMenu, btn);
+}
 function openCatMenu(btn) {
   closeDietMenu();
   closeLocMenu();
+  stripRebuilding = true; // scrollIntoView darf das Menü nicht gleich wieder schließen
+  btn.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  setTimeout(() => { stripRebuilding = false; }, 100);
   catMenu.hidden = false;
   fillCatMenu();
-  const r = btn.getBoundingClientRect();
-  const w = catMenu.offsetWidth;
-  catMenu.style.top = `${Math.round(r.bottom + 6)}px`;
-  catMenu.style.left = `${Math.round(Math.max(8, Math.min(r.left, innerWidth - w - 8)))}px`;
+  positionCatMenu();
   btn.setAttribute('aria-expanded', 'true');
   (catMenu.querySelector('[aria-checked="true"]') || catMenu.querySelector('.diet-item')).focus();
 }
@@ -938,7 +966,6 @@ document.addEventListener('pointerdown', (e) => {
   if (!catMenu.hidden && !catMenu.contains(e.target) && !e.target.closest('#cat-btn')) closeCatMenu();
 });
 window.addEventListener('resize', closeCatMenu);
-els.catStrip.addEventListener('scroll', closeCatMenu, { passive: true });
 document.addEventListener(
   'keydown',
   (e) => {
@@ -999,10 +1026,7 @@ function openLocMenu(btn) {
   }
   locMenu.append(el('p', 'diet-note', 'Die Wahl wird auf diesem Gerät gespeichert. Bewertungen bleiben pro Gericht erhalten.'));
   locMenu.hidden = false;
-  const r = btn.getBoundingClientRect();
-  const w = locMenu.offsetWidth;
-  locMenu.style.top = `${Math.round(r.bottom + 6)}px`;
-  locMenu.style.left = `${Math.round(Math.max(8, Math.min(r.left, innerWidth - w - 8)))}px`;
+  placeMenu(locMenu, btn);
   btn.setAttribute('aria-expanded', 'true');
   (locMenu.querySelector('[aria-checked="true"]') || locMenu.querySelector('.diet-item')).focus();
 }
@@ -1015,7 +1039,6 @@ document.addEventListener('pointerdown', (e) => {
   if (!locMenu.hidden && !locMenu.contains(e.target) && !e.target.closest('#loc-btn')) closeLocMenu();
 });
 window.addEventListener('resize', closeLocMenu);
-els.catStrip.addEventListener('scroll', closeLocMenu, { passive: true });
 document.addEventListener(
   'keydown',
   (e) => {

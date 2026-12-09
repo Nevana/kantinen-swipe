@@ -485,6 +485,7 @@ body.sheet-open { overflow: hidden; }
   position: fixed; z-index: 70; width: min(300px, calc(100vw - 16px));
   background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
   box-shadow: var(--shadow); padding: 6px;
+  max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain;
   animation: fade .12s ease;
 }
 .diet-item {

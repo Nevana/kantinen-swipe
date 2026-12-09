@@ -503,3 +503,35 @@ test('Kategorien: Dropdown mit Mehrfachauswahl, Standard nur Hauptgerichte', { s
   assert.equal(await page.locator('#cat-menu').isHidden(), true);
   await close();
 });
+
+test('Kategorien: Menü bleibt offen, wenn die Filterleiste überläuft (360 px, Pescetarisch) und passt im Querformat', { skip }, async () => {
+  const { page, close } = await open(360, 740);
+  const m = menu();
+  const cats = ['Suppe', 'Salat', 'Beilage', 'Dessert', 'Snack', 'Getränk'];
+  cats.forEach((c, i) => { m.dishes[i].category = c; });
+  await page.route('**/api/menu*', (r) => r.fulfill({ json: m }));
+  await page.evaluate(() => localStorage.setItem('swipe-diet', 'alles'));
+  await page.reload();
+  await page.waitForSelector('.card.top');
+  const btn = page.locator('#cat-btn');
+  await btn.click();
+  const items = page.locator('#cat-menu .diet-item');
+  // mehrere Kategorien nacheinander: das Menü darf nach keinem Tippen zugehen
+  for (let i = 1; i <= 4; i++) {
+    await items.nth(i).click();
+    assert.equal(await page.locator('#cat-menu').isHidden(), false, `Menü nach Tippen ${i} geschlossen`);
+  }
+  assert.equal(await page.locator('#cat-menu [aria-checked="true"]').count(), 5);
+  const b = await btn.boundingBox();
+  const mb = await page.locator('#cat-menu').boundingBox();
+  assert.ok(Math.abs(mb.y - (b.y + b.height + 6)) <= 1, 'Menü sitzt nicht unter dem Knopf');
+  assert.ok(mb.x >= 0 && mb.x + mb.width <= 360, 'Menü ragt aus dem Bild');
+  // Querformat: Menü bleibt komplett im Bild (scrollt bei Bedarf)
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 740, height: 360 });
+  await btn.click();
+  const lb = await page.locator('#cat-menu').boundingBox();
+  assert.ok(lb.y >= 0 && lb.y + lb.height <= 360, `Menü ragt im Querformat aus dem Bild (${lb.y}…${lb.y + lb.height})`);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'seitliches Scrollen');
+  await close();
+});
