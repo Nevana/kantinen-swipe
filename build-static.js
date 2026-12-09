@@ -7,8 +7,8 @@
 // Holt die Menüs für Mo–Fr dieser und der nächsten Woche, lädt alle Bilder herunter und schreibt:
 //   dist/index.html, app.js, styles.css, theme-init.js, favicon.svg, manifest.webmanifest, icons/
 //   (index.html mit data-mode="static")
-//   dist/data/index.json                  { generatedAt, dates: [...] }
-//   dist/data/menu-YYYY-MM-DD.json        wie /api/menu, image -> relativer Pfad img/…
+//   dist/data/index.json                  { generatedAt, dates: [...], locations: { ffm: [...], dus: [...] } }
+//   dist/data/menu-<standort>-YYYY-MM-DD.json   wie /api/menu?location=<standort>, image -> relativer Pfad img/…
 //   dist/img/<restaurant>-<detailId>.jpg|png
 //
 // Umgebungsvariablen:
@@ -19,6 +19,7 @@ import { mkdir, readFile, writeFile, rm, copyFile, access, readdir } from 'node:
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { LOCATIONS } from './locations.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(ROOT, 'dist');
@@ -62,15 +63,16 @@ try {
 const images = new Map(); // server-URL -> relativer Pfad
 let fromCache = 0;
 let downloaded = 0;
-const dates = [];
-for (const date of weekdays()) {
-  const res = await fetch(`${BASE}/api/menu?date=${date}`).catch((err) => ({ ok: false, status: err.cause?.code || err.message }));
+const byLocation = {}; // Standort -> Tage mit Speiseplan
+for (const loc of LOCATIONS) byLocation[loc.id] = [];
+for (const loc of LOCATIONS) for (const date of weekdays()) {
+  const res = await fetch(`${BASE}/api/menu?date=${date}&location=${loc.id}`).catch((err) => ({ ok: false, status: err.cause?.code || err.message }));
   if (!res.ok) {
-    console.warn(`${date}: ${typeof res.status === 'number' ? 'HTTP ' : ''}${res.status}, übersprungen`);
+    console.warn(`${loc.id} ${date}: ${typeof res.status === 'number' ? 'HTTP ' : ''}${res.status}, übersprungen`);
     continue;
   }
   const menu = await res.json();
-  if (menu.errors?.length) console.warn(`${date}: Fehler bei ${menu.errors.map((e) => e.restaurantName).join(', ')}`);
+  if (menu.errors?.length) console.warn(`${loc.id} ${date}: Fehler bei ${menu.errors.map((e) => e.restaurantName).join(', ')}`);
   for (const dish of menu.dishes) {
     if (!dish.image) continue;
     if (!images.has(dish.image) && IMG_CACHE) {
@@ -109,15 +111,17 @@ for (const date of weekdays()) {
     }
     dish.image = images.get(dish.image);
   }
-  await writeFile(path.join(DIST, 'data', `menu-${date}.json`), JSON.stringify(menu));
-  dates.push(date);
-  console.log(`${date}: ${menu.dishes.length} Gerichte`);
+  await writeFile(path.join(DIST, 'data', `menu-${loc.id}-${date}.json`), JSON.stringify(menu));
+  byLocation[loc.id].push(date);
+  console.log(`${loc.id} ${date}: ${menu.dishes.length} Gerichte`);
 }
-if (dates.length === 0) {
+const dates = [...new Set(Object.values(byLocation).flat())].sort();
+// Frankfurt ist der Standard-Standort: ohne dessen Daten wäre die Seite für die meisten leer, also kein Deploy.
+if (byLocation[LOCATIONS[0].id].length === 0) {
   console.error('Kein einziger Tag geladen – Abbruch, damit die bestehende Seite nicht durch eine leere ersetzt wird.');
   process.exit(1);
 }
-await writeFile(path.join(DIST, 'data', 'index.json'), JSON.stringify({ generatedAt: new Date().toISOString(), dates }));
+await writeFile(path.join(DIST, 'data', 'index.json'), JSON.stringify({ generatedAt: new Date().toISOString(), dates, locations: byLocation }));
 
 let html = (await readFile(path.join(ROOT, 'public', 'index.html'), 'utf8')).replace('<html lang="de">', '<html lang="de" data-mode="static">');
 if (PUBLIC) {
@@ -129,4 +133,4 @@ for (const f of ['app.js', 'nearby.js', 'pull-refresh.js', 'styles.css', 'theme-
 // App-Icons (Homescreen, Browser-Tab)
 await mkdir(path.join(DIST, 'icons'), { recursive: true });
 for (const f of await readdir(path.join(ROOT, 'public', 'icons'))) await copyFile(path.join(ROOT, 'public', 'icons', f), path.join(DIST, 'icons', f));
-console.log(`Fertig: ${dates.length} Tage, ${[...images.values()].filter(Boolean).length} Bilder (${downloaded} geladen, ${fromCache} aus Cache) -> dist/`);
+console.log(`Fertig: ${LOCATIONS.map((l) => `${l.id} ${byLocation[l.id].length} Tage`).join(', ')}, ${[...images.values()].filter(Boolean).length} Bilder (${downloaded} geladen, ${fromCache} aus Cache) -> dist/`);

@@ -7,16 +7,14 @@ import { fileURLToPath } from 'node:url';
 import { estimateKcal } from './kcal.js';
 import { estimateProtein } from './protein.js';
 import { classifyDiet } from './diet.js';
+import { LOCATIONS, DEFAULT_LOCATION } from './locations.js';
 
 const PORT = process.env.PORT || 3000;
-const UPSTREAM = 'https://gw-dzbank.ventopay.cloud';
+const UPSTREAM = process.env.UPSTREAM_URL || 'https://gw-dzbank.ventopay.cloud'; // UPSTREAM_URL nur für Tests (Fake-API)
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 
-const RESTAURANTS = [
-  { id: 'DE3B1998-C11A-47BF-9FFB-5BA5329DB44C', screenId: 57, name: 'Frankfurt Betriebsrestaurant', short: 'Betriebsrestaurant' },
-  { id: '97F044E4-1472-4868-BB7A-8C7E832998BF', screenId: 67, name: 'Frankfurt Pavillon', short: 'Pavillon' },
-  { id: '3BD2154E-4F22-4909-954D-11DDE5277541', screenId: 66, name: 'Frankfurt Campus Bistro', short: 'Campus Bistro' },
-];
+const LOCATION_IDS = new Set(LOCATIONS.map((l) => l.id));
+const RESTAURANTS = LOCATIONS.flatMap((l) => l.restaurants);
 const RESTAURANT_IDS = new Set(RESTAURANTS.map((r) => r.id));
 
 const PRICE_INTERN = 'b680b207-350a-4fec-9d52-d4dfae818161';
@@ -77,7 +75,7 @@ async function upstream(pathAndQuery, { method = 'GET', body } = {}) {
 
 function getAllergens() {
   return cached('allergens', ALLERGEN_TTL, async () => {
-    const list = await upstream(`/DigitalSignage/v1/allergens?restaurantId=${RESTAURANTS[0].id}`);
+    const list = await upstream(`/DigitalSignage/v1/allergens?restaurantId=${RESTAURANTS[0].id}`); // gilt für alle Standorte
     const map = new Map();
     for (const a of list) map.set(a.id, { id: a.id, shortName: a.shortName, name: a.name }); // symbol bewusst weggelassen
     return map;
@@ -101,7 +99,7 @@ const CATEGORY_RULES = [
   [/dessert/i, 'Dessert'],
   [/lemonade|limonade|smoothie|getränk|drink|kaffee/i, 'Getränk'],
   [/snack|joghurt|frühstück|brötchen/i, 'Snack'],
-  [/pasta|pizza|grill|wok|regio|global|bio\b|veggie|vegan|tipp des tages|bowl|ramen|aktion|spezial|campus salat|süß|menü|hauptgericht|curry/i, 'Hauptgericht'],
+  [/pasta|pizza|grill|wok|regio|global|bio\b|veggie|vegan|tipp des tages|bowl|ramen|aktion|spezial|campus salat|süß|menü|hauptgericht|curry|kochstudio|manufaktur|klassiker/i, 'Hauptgericht'],
 ];
 function categorize(slotName, articleListIds = []) {
   for (const [re, cat] of CATEGORY_RULES) if (re.test(slotName || '')) return cat;
@@ -166,7 +164,9 @@ async function loadRestaurant(r, date, allergens) {
     const key = `${r.id}:${d.id}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const name = (d.name || '').trim();
+    // Düsseldorf: guestDescription ist das Gericht, d.name nur der Slot (Fallback, z. B. „Beilage klein“).
+    const fromDesc = r.dishFromDescription ? (d.guestDescription || '').replace(/\s+/g, ' ').trim() : '';
+    const name = fromDesc || (d.name || '').trim();
     const price = priceMap.get(e.article_ID || e.article.id) || {};
     const labels = [];
     const allergenList = [];
@@ -176,7 +176,7 @@ async function loadRestaurant(r, date, allergens) {
       if (LABEL_IDS.has(id)) labels.push(a.name);
       else allergenList.push({ code: a.shortName, name: a.name });
     }
-    const description = cleanDescription(name, d.guestDescription);
+    const description = fromDesc ? '' : cleanDescription(name, d.guestDescription);
     const priceIntern = price.intern ?? null;
     dishes.push({
       key,
@@ -189,17 +189,26 @@ async function loadRestaurant(r, date, allergens) {
       category: categorize(e.article.name, e.article.articleListIds),
       labels,
       allergens: allergenList,
+      slot: e.article.name, // nur intern, wird unten wieder entfernt
       image: d.hasImage ? `/api/image/${r.id}/${d.id}` : null,
       kcal: estimateKcal({ name, description, priceIntern }), // Faustregel-Schätzung, keine Herstellerangabe
       protein: estimateProtein({ name, description, priceIntern }), // Gramm, ebenfalls Schätzung
       ...classifyDiet({ name, description, labels, allergens: allergenList }), // diet + dietGuess
     });
   }
+  if (r.dishFromDescription) {
+    // Dasselbe Gericht in zwei Größen („Suppe klein“/„Suppe Groß“) bleibt getrennt, bekommt aber den Slot als Zusatz.
+    const count = new Map();
+    for (const x of dishes) count.set(x.name, (count.get(x.name) || 0) + 1);
+    for (const x of dishes) if (count.get(x.name) > 1) x.name += ` (${x.slot.replace(/^suppe\s+/i, '')})`;
+  }
+  for (const x of dishes) delete x.slot;
   return dishes;
 }
 
-function getMenu(date) {
-  return cached(`menu:${date}`, (menu) => (menu.errors.length ? PARTIAL_MENU_TTL : MENU_TTL), async () => {
+function getMenu(date, location) {
+  const loc = LOCATIONS.find((l) => l.id === location);
+  return cached(`menu:${loc.id}:${date}`, (menu) => (menu.errors.length ? PARTIAL_MENU_TTL : MENU_TTL), async () => {
     let allergens;
     try {
       allergens = await getAllergens();
@@ -207,7 +216,7 @@ function getMenu(date) {
       allergens = new Map();
     }
     const results = await Promise.all(
-      RESTAURANTS.map((r) =>
+      loc.restaurants.map((r) =>
         loadRestaurant(r, date, allergens).then(
           (dishes) => ({ r, dishes }),
           (err) => ({ r, error: err.message || String(err) })
@@ -217,12 +226,13 @@ function getMenu(date) {
     const errors = results.filter((x) => x.error).map((x) => ({ restaurantId: x.r.id, restaurantName: x.r.name, error: x.error }));
     const menu = {
       date,
-      restaurants: RESTAURANTS.map(({ id, name, short }) => ({ id, name, short })),
+      location: loc.id,
+      restaurants: loc.restaurants.map(({ id, name, short }) => ({ id, name, short })),
       categories: CATEGORIES,
       dishes: results.flatMap((x) => x.dishes || []),
       errors,
     };
-    if (errors.length === RESTAURANTS.length) throw Object.assign(new Error('Alle Bistros nicht erreichbar'), { menu });
+    if (errors.length === loc.restaurants.length) throw Object.assign(new Error('Alle Bistros nicht erreichbar'), { menu });
     return menu;
   });
 }
@@ -297,10 +307,14 @@ const server = http.createServer(async (req, res) => {
       if (!isValidISODate(date)) {
         return sendJson(res, 400, { error: 'date muss YYYY-MM-DD sein' });
       }
+      const location = url.searchParams.get('location') || DEFAULT_LOCATION;
+      if (!LOCATION_IDS.has(location)) {
+        return sendJson(res, 400, { error: `location muss einer von ${[...LOCATION_IDS].join(', ')} sein` });
+      }
       try {
-        return sendJson(res, 200, await getMenu(date));
+        return sendJson(res, 200, await getMenu(date, location));
       } catch (err) {
-        console.error(`[menu] ${date}: ${err.message}`);
+        console.error(`[menu] ${location} ${date}: ${err.message}`);
         return sendJson(res, 502, { error: 'Upstream nicht erreichbar', ...(err.menu ? { errors: err.menu.errors } : {}) });
       }
     }

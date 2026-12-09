@@ -17,9 +17,9 @@ function freePort() {
 }
 
 /** Startet server.js auf einem freien Port; stop() beendet nur diesen Prozess. */
-export async function startServer() {
+export async function startServer(env = {}) {
   const port = await freePort();
-  const proc = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, PORT: String(port) }, stdio: 'ignore' });
+  const proc = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, ...env, PORT: String(port) }, stdio: 'ignore' });
   const base = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 50; i++) {
     try {
