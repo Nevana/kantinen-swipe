@@ -540,6 +540,7 @@ function attachDrag(card, dish) {
   let startX = 0, startY = 0, dx = 0, dy = 0, dragging = false, pointerId = null;
   let samples = []; // [{t, x}]
   let tapImg = null;
+  let tapText = false;
 
   card.addEventListener('pointerdown', (e) => {
     if (e.button !== undefined && e.button !== 0) return;
@@ -550,6 +551,7 @@ function attachDrag(card, dish) {
     startY = e.clientY;
     dx = dy = 0;
     samples = [{ t: e.timeStamp, x: e.clientX }];
+    tapText = e.target instanceof Element && !!e.target.closest('.card-head, .card-desc');
     tapImg = e.target instanceof Element ? e.target.closest('.card-img')?.querySelector('img') ?? null : null;
     card.setPointerCapture(e.pointerId);
     card.classList.remove('animate');
@@ -589,7 +591,10 @@ function attachDrag(card, dish) {
       card.style.transform = '';
       setStamps(card, 0);
       // Tipp (kaum Bewegung) auf das Bild: groß anzeigen
-      if (e.type === 'pointerup' && tapImg && Math.abs(dx) < 8 && Math.abs(dy) < 8) openLightbox(tapImg);
+      if (e.type === 'pointerup' && Math.abs(dx) < 8 && Math.abs(dy) < 8) {
+        if (tapImg) openLightbox(tapImg);
+        else if (tapText) openDetail(dish);
+      }
     }
   };
   card.addEventListener('pointerup', end);
@@ -756,6 +761,8 @@ function buildTile(d) {
   }
   tile.append(img);
   const body = el('div', 'tile-body');
+  body.classList.add('tappable');
+  body.addEventListener('click', () => openDetail(d));
   const name = el('h4', 'tile-name', d.name);
   name.title = d.description ? `${d.name} – ${d.description}` : d.name;
   body.append(name);
@@ -951,6 +958,35 @@ document.addEventListener('click', (e) => {
   const img = e.target instanceof Element && e.target.closest('.tile-img')?.querySelector('img');
   if (img) openLightbox(img);
 });
+
+// ---------- Beschreibung groß ----------
+const detail = el('div', 'lightbox detail');
+detail.hidden = true;
+detail.setAttribute('role', 'dialog');
+detail.setAttribute('aria-modal', 'true');
+const detailBox = el('div', 'detail-box');
+detail.append(detailBox);
+document.body.append(detail);
+function openDetail(dish) {
+  detailBox.textContent = '';
+  const head = el('div', 'card-head');
+  head.append(el('h2', 'card-name', dish.name));
+  const prices = el('div', 'prices');
+  if (dish.priceIntern != null) prices.append(el('div', 'price-intern', priceText(dish.priceIntern)));
+  if (dish.priceExtern != null) prices.append(el('div', 'price-extern', `extern ${priceText(dish.priceExtern)}`));
+  head.append(prices);
+  detailBox.append(head);
+  detailBox.append(el('p', 'detail-rest muted', dish.restaurantName.replace(/^Frankfurt /, '')));
+  if (dish.description) detailBox.append(el('p', 'detail-desc', dish.description));
+  if (dish.labels.length || dish.allergens.length || typeof dish.kcal === 'number') detailBox.append(chips(dish));
+  detail.setAttribute('aria-label', dish.name);
+  detail.hidden = false;
+}
+function closeDetail() { detail.hidden = true; }
+detail.addEventListener('click', closeDetail);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !detail.hidden) { e.stopImmediatePropagation(); closeDetail(); }
+}, true);
 
 // ---------- Start ----------
 buildDayStrip();

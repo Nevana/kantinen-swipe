@@ -468,3 +468,16 @@ body.sheet-open { overflow: hidden; }
 .lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 10px; }
 .card-img { cursor: zoom-in; }
 .tile-img { cursor: zoom-in; }
+
+/* ---------- Beschreibung groß ---------- */
+.lightbox.detail { cursor: default; }
+.detail-box {
+  background: var(--surface); color: var(--text);
+  width: 100%; max-width: 520px; max-height: 100%; overflow-y: auto;
+  border-radius: 18px; padding: 20px; box-shadow: 0 10px 40px rgba(0, 0, 0, .35);
+}
+.detail-box .card-name { -webkit-line-clamp: unset; display: block; overflow: visible; }
+.detail-rest { margin: 4px 0 12px; font-size: .85rem; }
+.detail-desc { font-size: 1rem; line-height: 1.5; margin: 0 0 14px; white-space: pre-line; }
+.card-head, .card-desc { cursor: pointer; }
+.tile-body.tappable { cursor: pointer; }
