@@ -48,13 +48,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
   border-bottom: 1px solid var(--border);
   padding: calc(env(safe-area-inset-top) + 8px) 12px 6px;
 }
+.title { margin: 0; flex: 1; min-width: 0; font-size: 1.05rem; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar-row {
   display: flex; align-items: center; gap: 8px;
   max-width: 720px; margin: 0 auto;
 }
-.title { margin: 0; flex: 1; white-space: nowrap; letter-spacing: -.01em; display: flex; align-items: center; gap: 7px; }
-.title-text { font-weight: 800; font-size: 1rem; letter-spacing: -.01em; }
-.logo { display: block; width: 30px; height: 30px; border-radius: 8px; flex: 0 0 auto; }
 .reset-btn {
   flex: 0 0 auto; width: 34px; height: 34px; padding: 0;
   border: 1px solid var(--border); border-radius: 10px;
@@ -293,8 +291,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 .summary-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 
 @media (min-width: 700px) {
-  .title { font-size: 1.3rem; }
-  main { padding-top: 24px; }
+    main { padding-top: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .card.animate, .card.fly, .card.behind-1, .card.behind-2 { transition-duration: .01s; }
@@ -326,8 +323,7 @@ button, .day-btn, .round-btn { touch-action: manipulation; -webkit-user-select: 
 .card img { -webkit-touch-callout: none; }
 /* sehr schmale Displays (iPhone SE 1. Gen.): Kopfzeile kompakter, damit das Datum lesbar bleibt */
 @media (max-width: 360px) {
-  .logo { width: 28px; height: 28px; border-radius: 7px; }
-  .theme-btn, .reset-btn { width: 30px; height: 30px; }
+    .theme-btn, .reset-btn { width: 30px; height: 30px; }
 }
 
 /* ---------- Kategorie-Filter ---------- */
