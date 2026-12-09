@@ -60,8 +60,18 @@
     </section>
 
     <section id="view-summary" class="view" hidden>
-      <h2 class="summary-title">Deine Favoriten</h2>
-      <div id="summary-list"></div>
+      <div class="summary-head">
+        <h2 class="summary-title">Deine Favoriten</h2>
+        <div class="seg" id="layout-switch" role="group" aria-label="Ansicht">
+          <button type="button" class="seg-btn" data-layout="list" aria-pressed="true" aria-label="Als Liste" title="Liste">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="4" height="4" rx="1"/><rect x="8" y="4" width="10" height="2" rx="1"/><rect x="2" y="8" width="4" height="4" rx="1"/><rect x="8" y="9" width="10" height="2" rx="1"/><rect x="2" y="13" width="4" height="4" rx="1"/><rect x="8" y="14" width="10" height="2" rx="1"/></svg>
+          </button>
+          <button type="button" class="seg-btn" data-layout="grid" aria-pressed="false" aria-label="Als Kacheln" title="Kacheln">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="7" height="7" rx="1.5"/><rect x="11" y="2" width="7" height="7" rx="1.5"/><rect x="2" y="11" width="7" height="7" rx="1.5"/><rect x="11" y="11" width="7" height="7" rx="1.5"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="summary-list" class="summary-list"></div>
       <p class="summary-count muted" id="summary-count"></p>
       <div class="summary-actions">
         <button type="button" id="undo-summary-btn" class="pill-btn secondary">↶ Rückgängig</button>

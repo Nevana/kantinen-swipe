@@ -71,7 +71,7 @@ Intervall oder Zeitfenster ändern: In `update.yml` die Zeile `cron:` (in UTC) u
 - Verworfen werden: Einträge ohne `articleDetail` (leere Slots), Einträge mit `isPageBreak` und Einträge mit `isRefund` (Recup-Pfand).
 - Angezeigt wird `articleDetail.name` (getrimmt). Wiederholt die Beschreibung den Namen, wird dieser Teil abgeschnitten.
 - Preise kommen pro Bistro und Tag aus `POST /Articles/v1/price` (Preisstufe intern/extern) und werden auf Cent gerundet.
-- **Ruhetage:** Dauerartikel wie Salatbar und Obstsalat (Gültigkeit > 90 Tage) liefert die API an *jedem* Tag, auch an Wochenenden und Feiertagen. Hat ein Bistro an einem Tag ausschließlich solche Dauerartikel, gilt es als geschlossen und liefert keine Gerichte.
+- **Ruhetage:** Dauerartikel wie Salatbar, Obstsalat oder monatsweise eingetragene Pommes frites (Gültigkeit > 14 Tage; Tagesgerichte gelten höchstens etwa 7 Tage) liefert die API an *jedem* Tag, auch an Wochenenden und Feiertagen. Hat ein Bistro an einem Tag ausschließlich solche Dauerartikel, gilt es als geschlossen und liefert keine Gerichte.
 
 ### Kategorien & Filter
 

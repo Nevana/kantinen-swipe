@@ -112,9 +112,9 @@ function cleanDescription(name, desc) {
   return d;
 }
 
-// Dauerartikel (z. B. Salatbar, Obstsalat) sind über Jahre gültig und tauchen an JEDEM Tag auf,
+// Dauerartikel (z. B. Salatbar, Obstsalat über Jahre, Pommes frites einen Monat lang) sind lange gültig und tauchen an JEDEM Tag auf,
 // auch an Wochenenden/Feiertagen. Hat ein Bistro an einem Tag nur solche Artikel, ist es geschlossen.
-const PERMANENT_DAYS = 90;
+const PERMANENT_DAYS = 14; // Tagesgerichte gelten höchstens ~7 Tage
 function isPermanent(detail) {
   const from = Date.parse(detail.validFrom);
   const until = Date.parse(detail.validUntil);
