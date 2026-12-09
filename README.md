@@ -64,7 +64,7 @@ Intervall oder Zeitfenster ändern: In `update.yml` die Zeile `cron:` (in UTC) u
 - **Sortierung nach Kalorien:** Der Stapel beginnt mit dem kalorienärmsten Gericht und wird nach oben hin gehaltvoller. Gerichte ohne Schätzung (Salatbar) kommen ans Ende. In der Übersicht ist jede Bistro-Gruppe ebenfalls aufsteigend sortiert, und die Gruppe mit dem kalorienärmsten Favoriten steht oben.
 - **Design:** Der Knopf neben dem Datum schaltet reihum zwischen 🖥️ System (folgt der Einstellung des Handys), ☀️ Hell und 🌙 Dunkel. Die Wahl wird in `localStorage` (`swipe-theme`) gespeichert. `theme-init.js` setzt das Design schon vor dem ersten Zeichnen, damit nichts aufblitzt.
 - **Auf den Homescreen:** In Safari *Teilen → Zum Home-Bildschirm*. Die App bekommt ein eigenes Icon (`public/icons/`, Quelle `icons/icon.svg`) und öffnet sich ohne Browser-Leisten. Achtung: Die Homescreen-App hat auf dem iPhone einen eigenen Speicher, Bewertungen aus Safari sind dort nicht zu sehen.
-- Jede Karte zeigt eine **Kalorienschätzung** (orange, „≈ 650 kcal“), siehe unten.
+- Jede Karte zeigt eine **Kalorienschätzung** (orange, „≈ 650 kcal“), siehe unten, daneben eine **Proteinschätzung** (blau, „≈ 45 g Protein“).
 - **Allergene und Zusatzstoffe ausgeschrieben:** Ein Tipp irgendwo auf den Fläche unter dem Bild einer Karte (oder auf den Text einer Kachel in der Übersicht) öffnet die Detailansicht. Dort stehen die Kürzel (Ls, D, G …) mit ihrem vollen Namen aus der API.
 - In der Übersicht entfernt ✕ ein Gericht nachträglich aus den Favoriten (es zählt dann als Nope).
 - **Easter Egg „Fettsack-Modus“:** `fettsack` tippen (Tastatur) oder 5× schnell auf das Datum oben tippen. Dann zeigt der Stapel nur noch die fünf kalorienreichsten Gerichte des Tages (unabhängig von Kategorie und Ernährung), und jedes Nope (Button, ←, Wischen nach links) zählt als Like. Beim Aktivieren regnet es kurz Fast Food (bei „Bewegung reduzieren“ im System blenden die Teile nur ein und aus, ohne zu fallen). Dieselbe Eingabe oder ein Tipp auf den Banner beendet den Modus. Die Bewertungen daraus bleiben im Speicher der Seite und landen nicht in `localStorage`, echte Bewertungen werden nicht verändert.
@@ -112,11 +112,18 @@ Die API liefert keine Nährwerte (`nutrientValues` ist immer leer). `kcal.js` sc
 
 Das Feld im Menü-JSON heißt `kcal: number | null`.
 
+### Protein (Schätzung)
+
+`protein.js` schätzt analog die Gramm Protein pro Portion per Stichwort im Namen (Schnitzel ≈ 45 g, Bowl ≈ 30 g, Pasta ≈ 25 g, Pommes ≈ 5 g), sonst nach Preis; die Salatbar bekommt keinen Wert. Werte ab 10 g sind auf 5 gerundet. **Grobe Richtwerte (±30 %), keine Herstellerangaben.** Falsche Einordnungen behebst du mit einem Stichwort in `RULES` (Reihenfolge zählt). Die Karte zeigt einen blauen Chip „≈ 45 g Protein“.
+
+Das Feld im Menü-JSON heißt `protein: number | null`.
+
 ## Dateien
 
 ```
 server.js          Server + Proxy + Cache (node:http, fetch)
 kcal.js            Kalorien-Faustregeln
+protein.js         Protein-Faustregeln
 diet.js            Einordnung vegan / vegetarisch / Fisch / Fleisch
 test/              Tests (`npm test`, node:test; UI-Tests mit Playwright, API gemockt)
 build-static.js    Erzeugt die statische Snapshot-Version in dist/

@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { estimateKcal } from './kcal.js';
+import { estimateProtein } from './protein.js';
 import { classifyDiet } from './diet.js';
 
 const PORT = process.env.PORT || 3000;
@@ -190,6 +191,7 @@ async function loadRestaurant(r, date, allergens) {
       allergens: allergenList,
       image: d.hasImage ? `/api/image/${r.id}/${d.id}` : null,
       kcal: estimateKcal({ name, description, priceIntern }), // Faustregel-Schätzung, keine Herstellerangabe
+      protein: estimateProtein({ name, description, priceIntern }), // Gramm, ebenfalls Schätzung
       ...classifyDiet({ name, description, labels, allergens: allergenList }), // diet + dietGuess
     });
   }

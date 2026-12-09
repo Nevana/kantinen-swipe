@@ -208,6 +208,8 @@ main {
 :root[data-theme="dark"] .chip.label.hot { background: #4a1f20; color: #ffb3b3; }
 .chip.kcal { background: #fff0d9; color: #8a4b00; cursor: help; }
 :root[data-theme="dark"] .chip.kcal { background: #3d2c14; color: #ffc875; }
+.chip.protein { background: #e3f0ff; color: #0b4a8a; cursor: help; }
+:root[data-theme="dark"] .chip.protein { background: #17283d; color: #8ec5ff; }
 .chip.allergen { cursor: help; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 500; }
 
 /* skeleton */

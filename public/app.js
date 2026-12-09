@@ -395,6 +395,12 @@ function chips(dish, { withLabels = true } = {}) {
     k.setAttribute('aria-label', `etwa ${dish.kcal} Kilokalorien, geschätzt`);
     wrap.append(k);
   }
+  if (typeof dish.protein === 'number') {
+    const p = el('span', 'chip protein', `≈ ${dish.protein.toLocaleString('de-DE')} g Protein`);
+    p.title = 'Grobe Schätzung anhand des Gerichtnamens (±30 %), keine Herstellerangabe';
+    p.setAttribute('aria-label', `etwa ${dish.protein} Gramm Protein, geschätzt`);
+    wrap.append(p);
+  }
   if (withLabels) {
     for (const l of dish.labels) wrap.append(el('span', `chip label ${labelClass(l)}`.trim(), l));
     // Ernährung, soweit nicht schon als Label der Kantine da
@@ -456,7 +462,7 @@ function buildCard(dish) {
   head.append(prices);
   body.append(head);
   if (dish.description) body.append(el('p', 'card-desc', dish.description));
-  if (dish.labels.length || dish.allergens.length || typeof dish.kcal === 'number') body.append(chips(dish));
+  if (dish.labels.length || dish.allergens.length || typeof dish.kcal === 'number' || typeof dish.protein === 'number') body.append(chips(dish));
   card.append(body);
   return card;
 }
@@ -1058,7 +1064,7 @@ function openDetail(dish) {
   detailBox.append(head);
   detailBox.append(el('p', 'detail-rest muted', dish.restaurantName.replace(/^Frankfurt /, '')));
   if (dish.description) detailBox.append(el('p', 'detail-desc', dish.description));
-  if (dish.labels.length || dish.allergens.length || typeof dish.kcal === 'number') detailBox.append(chips(dish));
+  if (dish.labels.length || dish.allergens.length || typeof dish.kcal === 'number' || typeof dish.protein === 'number') detailBox.append(chips(dish));
   if (dish.allergens.length) {
     // Kürzel ausgeschrieben, damit man weiß, was was ist
     detailBox.append(el('h3', 'detail-allergens-title', 'Allergene & Zusatzstoffe'));

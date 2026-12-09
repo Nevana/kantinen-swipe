@@ -30,7 +30,7 @@ function menu() {
         name: `Shio-Ramen | Teriyaki-Rindfleisch | Asia-Gemüse | Glasnudeln ${name.split(' ').pop()} ${i}`,
         description: LONG, category: 'Hauptgericht', image: '/img.svg',
         allergens: [{ code: 'Glu', name: 'Gluten' }, { code: 'Aa', name: 'x' }, { code: 'F', name: 'F' }],
-        labels: [], kcal: 900 - n * 50, priceIntern: 3.5, priceExtern: 6,
+        labels: [], kcal: 900 - n * 50, protein: 40, priceIntern: 3.5, priceExtern: 6,
       });
     }
   }
@@ -162,6 +162,7 @@ test('Fettsack-Modus: nur schwerste Gerichte, Nope zählt als Like, nichts im lo
   await page.waitForSelector('#fat-banner:not([hidden])');
   assert.match(await page.locator('#progress').textContent(), /1 \/ 5/);
   assert.match(await page.locator('.card.top .chip.kcal').textContent(), /900/);
+  assert.match(await page.locator('.card.top .chip.protein').textContent(), /40 g Protein/);
   await page.keyboard.press('ArrowLeft'); // Nope -> Like
   await page.waitForTimeout(400);
   assert.match(await page.locator('#progress').textContent(), /2 \/ 5/);
