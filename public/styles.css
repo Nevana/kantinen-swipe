@@ -30,6 +30,45 @@
   }
 }
 
+/* Farbthemen (unabhängig von Hell/Dunkel): data-palette wählt die Farben, data-theme Hell oder Dunkel. Ohne data-palette gilt "Klassisch" (oben).
+   Jeder Block setzt alle Farbvariablen, damit nichts aus Klassisch durchscheint. Neue Farben in test/contrast.test.js prüfen lassen. */
+:root[data-palette="nordic"] {
+  --bg: #ede7dc; --surface: #f8f6f0; --text: #121814; --muted: #55605a; --border: #d8d0c0; --chip: #e2dacb;
+  --like: #2a6b46; --like-text: #2a6b46; --nope: #b8432b; --nope-fill: #a8381f;
+  --accent: #1e2d24; --accent-text: #1e2d24;
+  --shadow: 0 10px 30px rgba(30, 45, 36, .14), 0 2px 6px rgba(30, 45, 36, .08);
+}
+:root[data-palette="nordic"][data-theme="dark"] {
+  --bg: #121814; --surface: #1e2d24; --text: #f8f6f0; --muted: #a9b5ad; --border: #34463a; --chip: #2a3b30;
+  --like: #2f7d50; --like-text: #6fcf94; --nope: #e8805f; --nope-fill: #b8432b;
+  --accent: #3b6b52; --accent-text: #e0a95f;
+  --shadow: 0 10px 30px rgba(0, 0, 0, .5), 0 2px 6px rgba(0, 0, 0, .35);
+}
+:root[data-palette="editorial"] {
+  --bg: #efe5d9; --surface: #faf5ef; --text: #261b18; --muted: #6a5a52; --border: #ddd0c0; --chip: #e8dccd;
+  --like: #414e3e; --like-text: #414e3e; --nope: #c0392b; --nope-fill: #a8301f;
+  --accent: #9c432f; --accent-text: #9c432f;
+  --shadow: 0 10px 30px rgba(38, 27, 24, .14), 0 2px 6px rgba(38, 27, 24, .08);
+}
+:root[data-palette="editorial"][data-theme="dark"] {
+  --bg: #1a1210; --surface: #261b18; --text: #faf5ef; --muted: #b9a89e; --border: #40302a; --chip: #33251f;
+  --like: #4d6a49; --like-text: #94c48b; --nope: #ee8473; --nope-fill: #b8321f;
+  --accent: #a94a35; --accent-text: #ee9a84;
+  --shadow: 0 10px 30px rgba(0, 0, 0, .5), 0 2px 6px rgba(0, 0, 0, .35);
+}
+:root[data-palette="ink"] {
+  --bg: #e4e7ec; --surface: #f3f4f6; --text: #0d131a; --muted: #4f5a68; --border: #cfd4dc; --chip: #dadee5;
+  --like: #1f7a4d; --like-text: #1f7a4d; --nope: #c2410c; --nope-fill: #b13a09;
+  --accent: #111d2d; --accent-text: #111d2d;
+  --shadow: 0 10px 30px rgba(17, 29, 45, .14), 0 2px 6px rgba(17, 29, 45, .08);
+}
+:root[data-palette="ink"][data-theme="dark"] {
+  --bg: #0d131a; --surface: #111d2d; --text: #f3f4f6; --muted: #a3adbb; --border: #26364d; --chip: #1b2a40;
+  --like: #208055; --like-text: #4fcf92; --nope: #f0845a; --nope-fill: #b8400a;
+  --accent: #3a64a8; --accent-text: #eab04a;
+  --shadow: 0 10px 30px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .4);
+}
+
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body {
@@ -67,6 +106,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background: var(--bg); font-size: 1rem; line-height: 1;
 }
 .theme-btn:active { transform: scale(.94); }
+.palette-btn { flex: 0 0 auto; width: 40px; height: 40px; padding: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); font-size: 1rem; line-height: 1; }
+.palette-btn:active { transform: scale(.94); }
+.palette-swatch { display: inline-flex; flex: 0 0 auto; width: 1.5rem; height: 1.5rem; border-radius: 50%; overflow: hidden; border: 1px solid var(--border); }
+.palette-swatch i { flex: 1; }
 
 .day-row {
   display: flex; align-items: flex-start; gap: 6px;

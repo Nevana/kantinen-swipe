@@ -75,7 +75,7 @@ test('kein seitliches Scrollen von 320 bis 1440 px, Buttons rechts', { skip }, a
 
 test('Tap-Ziele der Kopfzeile sind mindestens 40 px groß', { skip }, async () => {
   const { page, close } = await open(390);
-  for (const sel of ['.theme-btn', '.reset-btn']) {
+  for (const sel of ['.theme-btn', '.palette-btn', '.reset-btn']) {
     const b = await page.locator(sel).boundingBox();
     assert.ok(b.width >= 40 && b.height >= 40, sel);
   }
@@ -554,5 +554,44 @@ test('Kategorien: abgewählte Zeile ist nicht grau (nur der Haken zeigt den Zust
   assert.equal(await page.locator('#cat-menu .diet-item').nth(1).getAttribute('aria-checked'), 'false');
   assert.equal(await bg(1), clear, 'abgewählte Zeile bleibt grau');
   assert.equal(await bg(0), clear);
+  await close();
+});
+
+test('Hell/Dunkel schaltet nur zwischen zwei Modi, Farbthema getrennt davon', { skip }, async () => {
+  const { page, close } = await open(390);
+  const root = (a) => page.evaluate((n) => document.documentElement.dataset[n] || null, a);
+  const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const t0 = await root('theme');
+  await page.click('#theme-btn');
+  const t1 = await root('theme');
+  assert.notEqual(t0, t1);
+  await page.click('#theme-btn');
+  assert.equal(await root('theme'), t0, 'zweiter Tipp geht zurück (kein System-Zustand)');
+  assert.equal(await page.evaluate(() => localStorage.getItem('swipe-theme')), t0);
+  // Farbthema wählen, Hell/Dunkel bleibt
+  const bgClassic = await bg();
+  await page.click('#palette-btn');
+  assert.equal(await page.locator('#palette-menu .diet-item').count(), 4);
+  await page.click('#palette-menu .diet-item:nth-child(2)');
+  assert.equal(await root('palette'), 'nordic');
+  assert.equal(await root('theme'), t0);
+  assert.notEqual(await bg(), bgClassic);
+  assert.equal(await page.evaluate(() => localStorage.getItem('swipe-palette')), 'nordic');
+  await page.click('#theme-btn');
+  assert.equal(await root('palette'), 'nordic');
+  // bleibt nach Neuladen, ohne Aufblitzen (gesetzt vor dem ersten Zeichnen)
+  await page.reload();
+  assert.equal(await root('palette'), 'nordic');
+  assert.equal(await root('theme'), t1);
+  // Klassisch entfernt die Wahl wieder; Esc schließt das Menü
+  await page.click('#palette-btn');
+  await page.click('#palette-menu .diet-item:nth-child(1)');
+  assert.equal(await root('palette'), null);
+  assert.equal(await page.evaluate(() => localStorage.getItem('swipe-palette')), null);
+  await page.click('#palette-btn');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#palette-menu').isHidden(), true);
+  const o = await page.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth);
+  assert.ok(o, 'seitliches Scrollen');
   await close();
 });

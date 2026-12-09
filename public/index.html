@@ -22,7 +22,8 @@
   <header class="topbar">
     <div class="topbar-row">
       <h1 class="title" id="day-title">Kantinen-Swipe</h1>
-      <button type="button" id="theme-btn" class="theme-btn" aria-label="Design: System">🖥️</button>
+      <button type="button" id="palette-btn" class="palette-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Farbthema ändern" title="Farbthema">🎨</button>
+      <button type="button" id="theme-btn" class="theme-btn" aria-label="Design: Hell">☀️</button>
       <button type="button" id="reset-btn" class="reset-btn" aria-label="Alle Bewertungen für diesen Tag zurücksetzen">↺</button>
     </div>
     <div class="day-row">
@@ -82,6 +83,7 @@
   <div id="diet-menu" class="diet-menu" role="menu" aria-label="Ernährung" hidden></div>
   <div id="cat-menu" class="diet-menu" role="menu" aria-label="Kategorien" hidden></div>
   <div id="loc-menu" class="diet-menu" role="menu" aria-label="Standort" hidden></div>
+  <div id="palette-menu" class="diet-menu" role="menu" aria-label="Farbthema" hidden></div>
 
   <div id="all-sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="all-title" hidden>
     <header class="sheet-head">
