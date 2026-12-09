@@ -166,3 +166,17 @@ test('Fettsack-Modus per 7× Tippen auf das Datum', { skip }, async () => {
   await page.waitForSelector('#fat-banner:not([hidden])');
   await close();
 });
+
+test('Fettsack-Modus: Hotdog-Regen läuft, blockiert nichts und verschwindet wieder', { skip }, async () => {
+  const { page, close } = await open(390);
+  await page.keyboard.type('fettsack');
+  await page.waitForSelector('.fat-rain .fat-drop');
+  assert.ok((await page.locator('.fat-drop').count()) > 20);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.fat-rain')).pointerEvents), 'none');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
+  await page.keyboard.press('ArrowRight'); // Bedienung funktioniert währenddessen
+  await page.waitForTimeout(400);
+  assert.match(await page.locator('#progress').textContent(), /2 \/ 5/);
+  await page.waitForSelector('.fat-rain', { state: 'detached', timeout: 7000 });
+  await close();
+});
