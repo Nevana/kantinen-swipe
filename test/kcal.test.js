@@ -5,6 +5,10 @@ import { estimateKcal } from '../kcal.js';
 test('kcal: bekannte Stichwörter, auf 50 gerundet', () => {
   assert.equal(estimateKcal({ name: 'Pizza Margherita' }), 900);
   assert.equal(estimateKcal({ name: 'Gemüsesuppe' }), 200);
+  assert.equal(estimateKcal({ name: 'Orientalische Bowl mit Falafel, Auberginencreme' }), 600); // Bowl vor Falafel
+  assert.equal(estimateKcal({ name: 'Gefüllte Falafel' }), 750);
+  assert.equal(estimateKcal({ name: 'Grünkohleintopf mit Kartoffeln, Zwiebeln und Mettwurst' }), 750);
+  assert.equal(estimateKcal({ name: 'Lammnüßchen mit Sc. Bernaise, Speckbohnen und Kürbis-Maiskuchen' }), 650);
 });
 
 test('kcal: ohne Treffer und ohne Preis keine Schätzung', () => {

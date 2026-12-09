@@ -118,7 +118,7 @@ Falsch eingeordnete Gerichte behebst du mit einem zusätzlichen Stichwort in `ME
 
 ### Kalorien (Schätzung)
 
-Die API liefert keine Nährwerte (`nutrientValues` ist immer leer). `kcal.js` schätzt die Kalorien deshalb per Faustregel anhand von Stichworten im Namen, z. B. Pizza ≈ 900, Pasta ≈ 700, Curry ≈ 650, Bowl ≈ 600, Pommes ≈ 350, Dessert ≈ 250, Gemüsebeilage ≈ 100. Die Werte werden auf 50 gerundet. Passt kein Stichwort, entscheidet der Preis. Die Salatbar (Preis pro kg) bekommt keinen Wert. **Das sind grobe Richtwerte (±30 %), keine Herstellerangaben.** Neue Gerichte, die falsch eingeordnet werden, behebst du mit einer zusätzlichen Zeile in `RULES`, die Reihenfolge ist dabei wichtig.
+Die API liefert keine Nährwerte (`nutrientValues` ist immer leer). `kcal.js` schätzt die Kalorien deshalb per Faustregel anhand von Stichworten im Namen, z. B. Pizza ≈ 900, Pasta ≈ 700, Grünkohl ≈ 750, Curry ≈ 650, Fleisch (Hähnchen, Rind, Lamm …) ≈ 650, Bowl ≈ 600 (auch mit Falafel), Pommes ≈ 350, Dessert ≈ 250, Gemüsebeilage ≈ 100. Die Werte werden auf 50 gerundet. Passt kein Stichwort, entscheidet der Preis. Die Salatbar (Preis pro kg) bekommt keinen Wert. **Das sind grobe Richtwerte (±30 %), keine Herstellerangaben.** Neue Gerichte, die falsch eingeordnet werden, behebst du mit einer zusätzlichen Zeile in `RULES`, die Reihenfolge ist dabei wichtig.
 
 Das Feld im Menü-JSON heißt `kcal: number | null`.
 

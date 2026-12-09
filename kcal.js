@@ -18,6 +18,7 @@ const RULES = [
 
   // Suppen (kleine Portion; Ramen & Co. weiter unten als Hauptgericht)
   [/ramen|\btang\b|\bpho\b|bún/, 550],
+  [/grünkohl/, 750], // Grünkohl mit Wurst ist ein Hauptgericht, auch als „Eintopf“
   [/suppe|eintopf/, 200],
 
   // Hauptgerichte
@@ -32,11 +33,11 @@ const RULES = [
   [/burger/, 850],
   [/risotto/, 600],
   [/gratin|auflauf/, 550],
+  [/bowl/, 600], // vor Falafel: „Bowl mit Falafel“ ist eine Bowl, kein Teller frittierter Falafel
   [/falafel/, 750],
   [/tacos|burrito|quesadilla/, 600],
   [/knödel|klöße|spätzle/, 650],
   [/caesar|cesar/, 350],
-  [/bowl/, 600],
   [/curry/, 650],
   [/spaghetti|penne|fusilli|linguine|strozzapreti|tagliatelle|rigatoni|tortellini|ravioli|gnocchi|risoni|nudel|pasta/, 700],
   [/frikassee|geschnetzelte|gulasch|ragout|chop suey/, 600],
@@ -45,7 +46,7 @@ const RULES = [
   [/shrimps|garnele/, 250],
   [/lachs/, 450],
   [/zander|barsch|seelachs|kabeljau|forelle|fischfilet|\bfisch\b/, 600],
-  [/hähnchen|huhn|chicken|pute|rind|beef|schwein|kalb|steak|\w*braten\b/, 650], // "braten\b" trifft Sauerbraten, nicht "gebratener"
+  [/hähnchen|huhn|chicken|pute|rind|beef|schwein|kalb|lamm|steak|\w*braten\b/, 650], // "braten\b" trifft Sauerbraten, nicht "gebratener"
 
   // Snacks / Frühstück (Campus Bistro)
   [/overnight|oats|granola|porridge/, 400],
