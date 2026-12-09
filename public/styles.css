@@ -328,7 +328,9 @@ button, .day-btn, .round-btn { touch-action: manipulation; -webkit-user-select: 
 @media (max-width: 360px) {
   .title { flex: 0 0 auto; }
   .logo { width: 28px; height: 28px; border-radius: 7px; }
-  
+  .theme-btn, .reset-btn { width: 30px; height: 30px; }
+}
+
 /* ---------- Kategorie-Filter ---------- */
 .cat-strip {
   display: flex; gap: 6px; overflow-x: auto;
@@ -456,3 +458,14 @@ body.sheet-open { overflow: hidden; }
 .chip.label.fish { background: #dcecfb; color: #0b4f8a; }
 .chip.label.guess { background: var(--chip); color: var(--muted); font-weight: 500; cursor: help; }
 :root[data-theme="dark"] .chip.label.fish { background: #15304a; color: #9ccaf5; }
+
+/* ---------- Bild groß ---------- */
+.lightbox {
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, .88); padding: 12px; cursor: zoom-out;
+}
+.lightbox[hidden] { display: none; }
+.lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 10px; }
+.card-img { cursor: zoom-in; }
+.tile-img { cursor: zoom-in; }
