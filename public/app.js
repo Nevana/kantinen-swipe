@@ -172,6 +172,8 @@ function isValidISO(s) {
 
 const DOW = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const longDate = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+// Titel in der Kopfzeile: kurz, damit er neben den drei Knöpfen auch bei 320 px nicht abgeschnitten wird
+const shortDate = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 function buildDayStrip() {
   const today = todayBerlin();
@@ -203,7 +205,8 @@ function buildDayStrip() {
 function syncDateUI() {
   const t = $('day-title');
   if (t && isValidISO(state.date)) {
-    const d = longDate.format(parseISO(state.date));
+    const d = shortDate.format(parseISO(state.date));
+    t.title = longDate.format(parseISO(state.date));
     t.textContent = state.date === todayBerlin() ? `Heute · ${d}` : d;
   }
   for (const b of els.dayStrip.querySelectorAll('.day-btn')) {
@@ -884,6 +887,7 @@ function setDiet(key) {
 }
 function openDietMenu(btn) {
   closeLocMenu();
+  closePaletteMenu();
   closeCatMenu();
   dietMenu.textContent = '';
   // Anzahl in den aktiven Kategorien, also genau so viele Karten, wie man dann im Stapel hätte
@@ -968,6 +972,7 @@ function positionCatMenu() {
 function openCatMenu(btn) {
   closeDietMenu();
   closeLocMenu();
+  closePaletteMenu();
   stripRebuilding = true; // scrollIntoView darf das Menü nicht gleich wieder schließen
   btn.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   setTimeout(() => { stripRebuilding = false; }, 100);
@@ -1031,6 +1036,7 @@ function setLocation(id) {
 function openLocMenu(btn) {
   closeDietMenu();
   closeCatMenu();
+  closePaletteMenu();
   locMenu.textContent = '';
   for (const l of LOCATIONS) {
     const item = el('button', 'diet-item');
@@ -1238,47 +1244,149 @@ window.addEventListener('hashchange', () => {
   if (isValidISO(h) && h !== state.date) selectDate(h);
 });
 
-// ---------- Design: System / Hell / Dunkel ----------
+// ---------- Design: Hell / Dunkel (ohne gespeicherte Wahl folgt es dem System) ----------
 const THEME_KEY = 'swipe-theme';
-const THEMES = ['system', 'light', 'dark'];
 const THEME_UI = {
-  system: { icon: '🖥️', label: 'System' },
-  light: { icon: '☀️', label: 'Hell' },
-  dark: { icon: '🌙', label: 'Dunkel' },
+  light: { icon: '☀️', label: 'Hell', other: 'dark' },
+  dark: { icon: '🌙', label: 'Dunkel', other: 'light' },
 };
 const darkQuery = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
 const themeBtn = $('theme-btn');
 function loadTheme() {
   try {
     const t = localStorage.getItem(THEME_KEY);
-    return THEMES.includes(t) ? t : 'system';
+    return t === 'light' || t === 'dark' ? t : null; // null (auch altes "system"): System
   } catch {
-    return 'system';
+    return null;
   }
 }
 let themeMode = loadTheme();
+function currentTheme() {
+  return themeMode || (darkQuery?.matches ? 'dark' : 'light');
+}
 function applyTheme() {
-  const dark = themeMode === 'dark' || (themeMode === 'system' && !!darkQuery?.matches);
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#16181d' : '#ffffff');
-  const ui = THEME_UI[themeMode];
-  const next = THEME_UI[THEMES[(THEMES.indexOf(themeMode) + 1) % THEMES.length]];
+  const cur = currentTheme();
+  document.documentElement.dataset.theme = cur;
+  syncThemeColor();
+  const ui = THEME_UI[cur];
+  const next = THEME_UI[ui.other];
   themeBtn.textContent = ui.icon;
   themeBtn.setAttribute('aria-label', `Design: ${ui.label}. Tippen für ${next.label}`);
   themeBtn.title = `Design: ${ui.label} (tippen für ${next.label})`;
 }
+// Browserleiste in der Farbe der Kopfzeile
+function syncThemeColor() {
+  const c = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim();
+  if (c) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', c);
+}
 themeBtn.addEventListener('click', () => {
-  themeMode = THEMES[(THEMES.indexOf(themeMode) + 1) % THEMES.length];
+  themeMode = THEME_UI[currentTheme()].other;
   try {
-    if (themeMode === 'system') localStorage.removeItem(THEME_KEY);
-    else localStorage.setItem(THEME_KEY, themeMode);
+    localStorage.setItem(THEME_KEY, themeMode);
   } catch {
     /* ohne Speicher gilt die Wahl nur bis zum Neuladen */
   }
   applyTheme();
 });
-darkQuery?.addEventListener?.('change', () => themeMode === 'system' && applyTheme());
+darkQuery?.addEventListener?.('change', () => !themeMode && applyTheme());
 applyTheme();
+
+// ---------- Farbthema (unabhängig von Hell/Dunkel) ----------
+const PALETTE_KEY = 'swipe-palette';
+const PALETTES = [
+  { id: 'classic', label: 'Klassisch', hint: 'Blau und Grün', swatch: ['#2761d6', '#157f43', '#f3f4f7'] },
+  { id: 'nordic', label: 'Nordic Earth & Sage', hint: 'Waldgrün, Ocker, Sand', swatch: ['#1e2d24', '#c68b45', '#ede7dc'] },
+  { id: 'editorial', label: 'Warm Editorial', hint: 'Terrakotta, Olive, Creme', swatch: ['#9c432f', '#414e3e', '#efe5d9'] },
+  { id: 'ink', label: 'Architectural Ink', hint: 'Marine, Amber, Schiefer', swatch: ['#111d2d', '#d98c35', '#e4e7ec'] },
+];
+const paletteMenu = $('palette-menu');
+const paletteBtn = $('palette-btn');
+function loadPalette() {
+  try {
+    const p = localStorage.getItem(PALETTE_KEY);
+    return PALETTES.some((x) => x.id === p) ? p : 'classic';
+  } catch {
+    return 'classic';
+  }
+}
+let paletteId = loadPalette();
+function applyPalette() {
+  if (paletteId === 'classic') delete document.documentElement.dataset.palette;
+  else document.documentElement.dataset.palette = paletteId;
+  const p = PALETTES.find((x) => x.id === paletteId);
+  paletteBtn.setAttribute('aria-label', `Farbthema: ${p.label}. Ändern`);
+  paletteBtn.title = `Farbthema: ${p.label}`;
+  syncThemeColor();
+}
+function setPalette(id) {
+  closePaletteMenu();
+  paletteId = id;
+  try {
+    if (id === 'classic') localStorage.removeItem(PALETTE_KEY);
+    else localStorage.setItem(PALETTE_KEY, id);
+  } catch {
+    /* ohne Speicher gilt die Wahl nur bis zum Neuladen */
+  }
+  applyPalette();
+  paletteBtn.focus();
+}
+paletteBtn.addEventListener('click', () => (paletteMenu.hidden ? openPaletteMenu(paletteBtn) : closePaletteMenu()));
+function openPaletteMenu(btn) {
+  closeDietMenu();
+  closeCatMenu();
+  closeLocMenu();
+  paletteMenu.textContent = '';
+  for (const p of PALETTES) {
+    const item = el('button', 'diet-item');
+    item.type = 'button';
+    item.setAttribute('role', 'menuitemradio');
+    item.setAttribute('aria-checked', String(p.id === paletteId));
+    const sw = el('span', 'palette-swatch');
+    sw.setAttribute('aria-hidden', 'true');
+    for (const c of p.swatch) {
+      const i = document.createElement('i');
+      i.style.background = c;
+      sw.append(i);
+    }
+    const txt = el('span', 'diet-item-text');
+    txt.append(el('span', 'diet-item-label', p.label), el('span', 'diet-item-hint', p.hint));
+    item.append(sw, txt, el('span', 'diet-check', p.id === paletteId ? '✓' : ''));
+    item.addEventListener('click', () => setPalette(p.id));
+    paletteMenu.append(item);
+  }
+  paletteMenu.append(el('p', 'diet-note', 'Gilt in Hell und Dunkel und wird auf diesem Gerät gespeichert.'));
+  paletteMenu.hidden = false;
+  placeMenu(paletteMenu, btn);
+  btn.setAttribute('aria-expanded', 'true');
+  (paletteMenu.querySelector('[aria-checked="true"]') || paletteMenu.querySelector('.diet-item')).focus();
+}
+function closePaletteMenu() {
+  if (paletteMenu.hidden) return;
+  paletteMenu.hidden = true;
+  paletteBtn.setAttribute('aria-expanded', 'false');
+}
+document.addEventListener('pointerdown', (e) => {
+  if (!paletteMenu.hidden && !paletteMenu.contains(e.target) && !e.target.closest('#palette-btn')) closePaletteMenu();
+});
+window.addEventListener('resize', closePaletteMenu);
+document.addEventListener(
+  'keydown',
+  (e) => {
+    if (paletteMenu.hidden) return;
+    const items = [...paletteMenu.querySelectorAll('.diet-item')];
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') {
+      closePaletteMenu();
+      paletteBtn.focus();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
+    }
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape', 'z', 'Backspace'].includes(e.key)) e.stopPropagation();
+  },
+  true
+);
+applyPalette();
 
 // ---------- Bild groß ----------
 const lightbox = el('div', 'lightbox');

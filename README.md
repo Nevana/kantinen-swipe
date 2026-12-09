@@ -6,7 +6,7 @@ Die Tagesgerichte der Kantinen-Bistros als Kartenstapel, wählbar nach Standort 
 
 ## Start
 
-Voraussetzung ist **Node.js ≥ 18**. Es gibt keine Dependencies, `npm install` ist nicht nötig.
+Voraussetzung ist **Node.js ≥ 20**. Es gibt keine Dependencies, `npm install` ist nicht nötig.
 
 ```bash
 npm start          # oder: node server.js
@@ -63,7 +63,8 @@ Intervall oder Zeitfenster ändern: In `update.yml` die Zeile `cron:` (in UTC) u
 - **Ernährung:** Der Knopf „🍽️ Ernährung“ in der Filterleiste öffnet ein Menü mit Alles, Pescetarisch (vegetarisch oder Fisch), Vegetarisch und Vegan. Die Zahlen zeigen, wie viele Gerichte in den aktiven Kategorien übrig bleiben. Die Wahl wird gespeichert (`swipe-diet`) und wirkt auf Stapel, Kategorie-Zähler und Übersicht, nicht auf „Alle“.
 - **Alle Gerichte auf einen Blick:** Der Knopf „▦ Alle“ vorne in der Filterleiste öffnet eine Vollbild-Übersicht mit allen Gerichten des Tages als Kacheln, unabhängig vom Filter. Sie ist nach Kategorien gruppiert und nach Kalorien sortiert. Bereits bewertete Gerichte tragen ♥ oder ✕, abgelehnte sind ausgegraut. Schließen mit ✕ oder Esc.
 - **Sortierung nach Kalorien:** Der Stapel beginnt mit dem kalorienärmsten Gericht und wird nach oben hin gehaltvoller. Gerichte ohne Schätzung (Salatbar) kommen ans Ende. In der Übersicht ist jede Bistro-Gruppe ebenfalls aufsteigend sortiert, und die Gruppe mit dem kalorienärmsten Favoriten steht oben.
-- **Design:** Der Knopf neben dem Datum schaltet reihum zwischen 🖥️ System (folgt der Einstellung des Handys), ☀️ Hell und 🌙 Dunkel. Die Wahl wird in `localStorage` (`swipe-theme`) gespeichert. `theme-init.js` setzt das Design schon vor dem ersten Zeichnen, damit nichts aufblitzt.
+- **Design (Hell/Dunkel):** Der Knopf ☀️/🌙 neben dem Datum wechselt zwischen Hell und Dunkel. Ohne gespeicherte Wahl folgt die Seite der Einstellung des Handys, nach dem ersten Tippen gilt die Wahl (`localStorage["swipe-theme"]`: `light` oder `dark`; ein alter Wert `system` wird wie „nicht gesetzt“ behandelt). `theme-init.js` setzt das Design schon vor dem ersten Zeichnen, damit nichts aufblitzt.
+- **Farbthema:** Der Knopf 🎨 öffnet ein Menü mit vier Farbthemen: Klassisch (bisheriges Blau/Grün), Nordic Earth & Sage, Warm Editorial und Architectural Ink. Das Farbthema ist unabhängig von Hell/Dunkel, jedes Thema gibt es in beiden Varianten (die dunklen Varianten sind aus den Palettenfarben abgeleitet). Gespeichert in `localStorage["swipe-palette"]` (`nordic`, `editorial`, `ink`; Klassisch = nicht gesetzt). Umgesetzt über `data-palette` am `<html>` in `styles.css`; `test/contrast.test.js` prüft alle Themen in Hell und Dunkel auf Kontrast.
 - **Auf den Homescreen:** In Safari *Teilen → Zum Home-Bildschirm*. Die App bekommt ein eigenes Icon (`public/icons/`, Quelle `icons/icon.svg`) und öffnet sich ohne Browser-Leisten. Achtung: Die Homescreen-App hat auf dem iPhone einen eigenen Speicher, Bewertungen aus Safari sind dort nicht zu sehen.
 - Jede Karte zeigt eine **Kalorienschätzung** (orange, „≈ 650 kcal“), siehe unten, daneben eine **Proteinschätzung** (blau, „≈ 45 g Protein“).
 - **Allergene und Zusatzstoffe ausgeschrieben:** Ein Tipp irgendwo auf den Fläche unter dem Bild einer Karte (oder auf den Text einer Kachel in der Übersicht) öffnet die Detailansicht. Dort stehen die Kürzel (Ls, D, G …) mit ihrem vollen Namen aus der API.
@@ -144,7 +145,7 @@ public/app.js      Swipe-Logik, State, Rendering (Vanilla JS)
 public/pull-refresh.js  Herunterziehen zum Neuladen (Pull-to-Refresh, nur Touch, nicht auf Karten und in Dialogen)
 public/nearby.js   Vorschläge aus der Umgebung (Platz der Republik, je Standort), erscheinen wenn nichts geliked wurde
 public/styles.css  Styles (mobile first, Hell/Dunkel)
-public/theme-init.js  setzt das gewählte Design vor dem ersten Zeichnen
+public/theme-init.js  setzt Hell/Dunkel und Farbthema vor dem ersten Zeichnen
 public/favicon.svg, public/icons/, public/manifest.webmanifest  App-Icon und Web-App-Manifest
 SECURITY.md        Meldeweg für Sicherheitslücken und Schutzmaßnahmen
 .github/dependabot.yml  Wöchentliche Updates der GitHub Actions
