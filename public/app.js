@@ -172,6 +172,8 @@ function isValidISO(s) {
 
 const DOW = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const longDate = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+// Titel in der Kopfzeile: kurz, damit er neben den drei Knöpfen auch bei 320 px nicht abgeschnitten wird
+const shortDate = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 function buildDayStrip() {
   const today = todayBerlin();
@@ -203,7 +205,8 @@ function buildDayStrip() {
 function syncDateUI() {
   const t = $('day-title');
   if (t && isValidISO(state.date)) {
-    const d = longDate.format(parseISO(state.date));
+    const d = shortDate.format(parseISO(state.date));
+    t.title = longDate.format(parseISO(state.date));
     t.textContent = state.date === todayBerlin() ? `Heute · ${d}` : d;
   }
   for (const b of els.dayStrip.querySelectorAll('.day-btn')) {

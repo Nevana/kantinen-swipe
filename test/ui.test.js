@@ -595,3 +595,12 @@ test('Hell/Dunkel schaltet nur zwischen zwei Modi, Farbthema getrennt davon', { 
   assert.ok(o, 'seitliches Scrollen');
   await close();
 });
+
+test('Datumstitel ist nirgends abgeschnitten (320 bis 430 px)', { skip }, async () => {
+  for (const w of [320, 360, 390, 430]) {
+    const { page, close } = await open(w);
+    const cut = await page.evaluate(() => { const t = document.getElementById('day-title'); return t.scrollWidth > t.clientWidth; });
+    assert.equal(cut, false, `Titel abgeschnitten bei ${w}px: ${await page.locator('#day-title').textContent()}`);
+    await close();
+  }
+});
