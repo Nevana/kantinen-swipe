@@ -579,7 +579,7 @@ function attachDrag(card, dish) {
     startY = e.clientY;
     dx = dy = 0;
     samples = [{ t: e.timeStamp, x: e.clientX }];
-    tapText = e.target instanceof Element && !!e.target.closest('.card-head, .card-desc');
+    tapText = e.target instanceof Element && !!e.target.closest('.card-head, .card-desc, .chips');
     tapImg = e.target instanceof Element ? e.target.closest('.card-img')?.querySelector('img') ?? null : null;
     card.setPointerCapture(e.pointerId);
     card.classList.remove('animate');
@@ -1008,6 +1008,15 @@ function openDetail(dish) {
   detailBox.append(el('p', 'detail-rest muted', dish.restaurantName.replace(/^Frankfurt /, '')));
   if (dish.description) detailBox.append(el('p', 'detail-desc', dish.description));
   if (dish.labels.length || dish.allergens.length || typeof dish.kcal === 'number') detailBox.append(chips(dish));
+  if (dish.allergens.length) {
+    // Kürzel ausgeschrieben, damit man weiß, was was ist
+    detailBox.append(el('h3', 'detail-allergens-title', 'Allergene & Zusatzstoffe'));
+    const dl = el('dl', 'detail-allergens');
+    for (const a of dish.allergens) {
+      dl.append(el('dt', 'chip allergen', a.code), el('dd', '', a.name));
+    }
+    detailBox.append(dl);
+  }
   detail.setAttribute('aria-label', dish.name);
   detail.hidden = false;
 }
