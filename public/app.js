@@ -539,6 +539,7 @@ function undo() {
 function attachDrag(card, dish) {
   let startX = 0, startY = 0, dx = 0, dy = 0, dragging = false, pointerId = null;
   let samples = []; // [{t, x}]
+  let tapImg = null;
 
   card.addEventListener('pointerdown', (e) => {
     if (e.button !== undefined && e.button !== 0) return;
@@ -549,6 +550,7 @@ function attachDrag(card, dish) {
     startY = e.clientY;
     dx = dy = 0;
     samples = [{ t: e.timeStamp, x: e.clientX }];
+    tapImg = e.target instanceof Element ? e.target.closest('.card-img')?.querySelector('img') ?? null : null;
     card.setPointerCapture(e.pointerId);
     card.classList.remove('animate');
     card.classList.add('dragging');
@@ -586,6 +588,8 @@ function attachDrag(card, dish) {
       card.classList.add('animate');
       card.style.transform = '';
       setStamps(card, 0);
+      // Tipp (kaum Bewegung) auf das Bild: groß anzeigen
+      if (e.type === 'pointerup' && tapImg && Math.abs(dx) < 8 && Math.abs(dy) < 8) openLightbox(tapImg);
     }
   };
   card.addEventListener('pointerup', end);
@@ -920,6 +924,33 @@ themeBtn.addEventListener('click', () => {
 });
 darkQuery?.addEventListener?.('change', () => themeMode === 'system' && applyTheme());
 applyTheme();
+
+// ---------- Bild groß ----------
+const lightbox = el('div', 'lightbox');
+lightbox.hidden = true;
+lightbox.setAttribute('role', 'dialog');
+lightbox.setAttribute('aria-modal', 'true');
+lightbox.setAttribute('aria-label', 'Bild vergrößert');
+const lightboxImg = document.createElement('img');
+lightbox.append(lightboxImg);
+document.body.append(lightbox);
+function openLightbox(src) {
+  lightboxImg.src = src.currentSrc || src.src;
+  lightboxImg.alt = src.alt;
+  lightbox.hidden = false;
+}
+function closeLightbox() {
+  lightbox.hidden = true;
+  lightboxImg.removeAttribute('src');
+}
+lightbox.addEventListener('click', closeLightbox);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !lightbox.hidden) { e.stopImmediatePropagation(); closeLightbox(); }
+}, true);
+document.addEventListener('click', (e) => {
+  const img = e.target instanceof Element && e.target.closest('.tile-img')?.querySelector('img');
+  if (img) openLightbox(img);
+});
 
 // ---------- Start ----------
 buildDayStrip();
