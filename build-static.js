@@ -125,7 +125,7 @@ if (PUBLIC) {
   await writeFile(path.join(DIST, 'robots.txt'), 'User-agent: *\nDisallow: /\n');
 }
 await writeFile(path.join(DIST, 'index.html'), html);
-for (const f of ['app.js', 'styles.css', 'theme-init.js', 'favicon.svg', 'manifest.webmanifest']) await writeFile(path.join(DIST, f), await readFile(path.join(ROOT, 'public', f)));
+for (const f of ['app.js', 'nearby.js', 'styles.css', 'theme-init.js', 'favicon.svg', 'manifest.webmanifest']) await writeFile(path.join(DIST, f), await readFile(path.join(ROOT, 'public', f)));
 // App-Icons (Homescreen, Browser-Tab)
 await mkdir(path.join(DIST, 'icons'), { recursive: true });
 for (const f of await readdir(path.join(ROOT, 'public', 'icons'))) await copyFile(path.join(ROOT, 'public', 'icons', f), path.join(DIST, 'icons', f));

@@ -90,6 +90,10 @@ Jedes Gericht bekommt ein Feld `category`: Hauptgericht, Suppe, Salat, Beilage, 
 
 In der App wählt eine Filterleiste die Kategorien. **Standard ist „nur Hauptgerichte“.** Die Auswahl wird gespeichert (`localStorage["swipe-filter"]`). Stapel, Fortschritt und Übersicht beziehen sich auf die gewählten Kategorien. Bewertungen ausgeblendeter Kategorien bleiben erhalten.
 
+### Vorschläge aus der Umgebung
+
+Hat man am Ende nichts geliked, zeigt die Übersicht unter „Stattdessen in der Nähe“ eine Auswahl an Lokalen und Küchen rund um den Platz der Republik (Mia Nudelhaus, Ortison, Döner, Pizza, Sushi, Asiatisch, Burger, Salat, Bäcker). Jeder Eintrag öffnet eine Google-Maps-Suche, es gibt bewusst keine festen Adressen, Entfernungen oder Öffnungszeiten. Die Liste steht in `public/nearby.js`, es wird nichts abgefragt oder gespeichert.
+
 ### Ernährungsform
 
 Die Kantine markiert nur „Vegan“ und „Vegetarisch“, und auch das lückenhaft. `diet.js` ordnet jedes Gericht als `vegan`, `vegetarisch`, `fisch` oder `fleisch` ein:
@@ -119,6 +123,7 @@ build-static.js    Erzeugt die statische Snapshot-Version in dist/
 .github/workflows/update.yml  Zeitgesteuerter Build + Veröffentlichung auf Cloudflare Pages
 public/index.html  Markup
 public/app.js      Swipe-Logik, State, Rendering (Vanilla JS)
+public/nearby.js   Vorschläge aus der Umgebung (Platz der Republik), erscheinen wenn nichts geliked wurde
 public/styles.css  Styles (mobile first, Hell/Dunkel)
 public/theme-init.js  setzt das gewählte Design vor dem ersten Zeichnen
 public/favicon.svg, public/icons/, public/manifest.webmanifest  App-Icon und Web-App-Manifest

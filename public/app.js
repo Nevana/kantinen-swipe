@@ -1,4 +1,5 @@
 // Kantinen-Swipe – Vanilla JS, kein Framework.
+import { NEARBY, nearbyUrl } from './nearby.js';
 
 const SWIPE_THRESHOLD = 100; // px
 const VELOCITY_THRESHOLD = 0.5; // px/ms
@@ -629,6 +630,28 @@ function attachDrag(card, dish) {
   card.addEventListener('pointercancel', end);
 }
 
+// ---------- Vorschläge aus der Umgebung ----------
+function nearbySection() {
+  const sec = el('section', 'nearby');
+  sec.append(el('h3', 'nearby-title', 'Stattdessen in der Nähe'));
+  sec.append(el('p', 'muted nearby-sub', 'Rund um den Platz der Republik. Tippen öffnet die Karte.'));
+  const items = el('div', 'nearby-list');
+  for (const n of NEARBY) {
+    const a = el('a', 'nearby-item');
+    a.href = nearbyUrl(n);
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.append(el('span', 'nearby-icon', n.icon));
+    const txt = el('span', 'nearby-text');
+    txt.append(el('span', 'nearby-name', n.name), el('span', 'nearby-art muted', n.art));
+    a.append(txt, el('span', 'nearby-go', '↗'));
+    a.setAttribute('aria-label', `${n.name} (${n.art}) in der Karte öffnen`);
+    items.append(a);
+  }
+  sec.append(items);
+  return sec;
+}
+
 // ---------- Übersicht ----------
 function renderSummary() {
   const list = els.summaryList;
@@ -642,6 +665,7 @@ function renderSummary() {
     box.append(el('p', null, 'Heute war nichts für dich dabei.'));
     box.append(el('p', 'muted', 'Vielleicht morgen? Oder einfach nochmal swipen.'));
     list.append(box);
+    list.append(nearbySection());
   } else {
     // Gruppen nach Kantine (Kantine, Pavillon, Bistro), innerhalb der Gruppe aufsteigend nach kcal.
     const groups = state.menu.restaurants

@@ -287,6 +287,22 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 .fav-remove:hover { background: var(--chip); color: var(--nope); }
 .summary-empty { text-align: center; padding: 30px 10px; }
 
+
+.nearby { margin-top: 6px; }
+.nearby-title { margin: 0 0 2px; font-size: 1.05rem; }
+.nearby-sub { margin: 0 0 10px; font-size: .9rem; }
+.nearby-list { display: grid; gap: 8px; }
+.nearby-item {
+  display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  color: inherit; text-decoration: none;
+}
+.nearby-item:hover, .nearby-item:focus-visible { border-color: var(--like); }
+.nearby-icon { font-size: 1.6rem; width: 40px; text-align: center; flex: none; }
+.nearby-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.nearby-name { font-weight: 600; }
+.nearby-art { font-size: .85rem; }
+.nearby-go { flex: none; opacity: .6; }
 .summary-count { text-align: center; margin: 14px 0; }
 .summary-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 

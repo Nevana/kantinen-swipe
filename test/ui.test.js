@@ -227,3 +227,27 @@ test('Übersicht am Ende hat nur „Nochmal swipen“, keinen Rückgängig-Knopf
   assert.ok(await page.locator('#view-summary').isVisible());
   await close();
 });
+
+test('Nichts geliked: Vorschläge aus der Umgebung mit Kartenlinks', { skip }, async () => {
+  const { page, close } = await open(390);
+  for (let i = 0; i < 9; i++) { await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(350); }
+  await page.waitForSelector('#view-summary:not([hidden])');
+  const links = page.locator('.nearby-item');
+  assert.ok((await links.count()) >= 5);
+  const names = await page.locator('.nearby-name').allTextContents();
+  assert.ok(names.includes('Mia Nudelhaus') && names.includes('Ortison') && names.includes('Döner Kebab'));
+  const href = await links.first().getAttribute('href');
+  assert.match(href, /^https:\/\/www\.google\.com\/maps\/search\/.*Platz%20der%20Republik/);
+  assert.equal(await links.first().getAttribute('rel'), 'noopener noreferrer');
+  assert.ok((await links.first().boundingBox()).height >= 40);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await close();
+});
+
+test('Mit Favoriten keine Vorschläge aus der Umgebung', { skip }, async () => {
+  const { page, close } = await open(390);
+  for (let i = 0; i < 9; i++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(350); }
+  await page.waitForSelector('#view-summary:not([hidden])');
+  assert.equal(await page.locator('.nearby').count(), 0);
+  await close();
+});
