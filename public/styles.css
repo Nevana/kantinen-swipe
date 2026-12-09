@@ -326,7 +326,6 @@ button, .day-btn, .round-btn { touch-action: manipulation; -webkit-user-select: 
 .card img { -webkit-touch-callout: none; }
 /* sehr schmale Displays (iPhone SE 1. Gen.): Kopfzeile kompakter, damit das Datum lesbar bleibt */
 @media (max-width: 360px) {
-  .title { flex: 0 0 auto; }
   .logo { width: 28px; height: 28px; border-radius: 7px; }
   .theme-btn, .reset-btn { width: 30px; height: 30px; }
 }
