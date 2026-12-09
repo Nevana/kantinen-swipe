@@ -52,18 +52,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
   display: flex; align-items: center; gap: 8px;
   max-width: 720px; margin: 0 auto;
 }
-.title { font-size: 1.1rem; margin: 0; flex: 1; white-space: nowrap; letter-spacing: -.01em; display: flex; align-items: center; }
-.logo { display: block; width: 36px; height: 36px; border-radius: 9px; box-shadow: 0 1px 3px rgba(20, 24, 40, .18); }
+.title { font-size: .8rem; line-height: 1.05; margin: 0; flex: 0 0 auto; white-space: nowrap; letter-spacing: -.01em; display: flex; align-items: center; gap: 7px; }
+.title-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.logo { display: block; width: 30px; height: 30px; border-radius: 8px; flex: 0 0 auto; }
 #date-input {
-  font: inherit; font-size: .9rem;
+  flex: 1; font: inherit; font-size: .9rem;
   padding: 6px 8px; border-radius: 10px;
   border: 1px solid var(--border); background: var(--bg); color: var(--text);
-  min-width: 0; max-width: 9.5rem;
+  min-width: 0; max-width: none;
 }
 .reset-btn {
-  border: none; border-radius: 10px; padding: 7px 12px;
-  background: var(--nope); color: #fff; font-weight: 600; font-size: .9rem;
-  white-space: nowrap;
+  flex: 0 0 auto; width: 34px; height: 34px; padding: 0;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--bg); color: var(--nope); font-size: 1.15rem; line-height: 1; font-weight: 700;
 }
 .reset-btn:active { transform: scale(.96); }
 .theme-btn {
@@ -332,9 +333,8 @@ button, .day-btn, .round-btn { touch-action: manipulation; -webkit-user-select: 
 /* sehr schmale Displays (iPhone SE 1. Gen.): Kopfzeile kompakter, damit das Datum lesbar bleibt */
 @media (max-width: 360px) {
   .title { flex: 0 0 auto; }
-  .logo { width: 32px; height: 32px; border-radius: 8px; }
-  #date-input { font-size: .8rem; padding: 6px 4px; flex: 1 0 auto; max-width: none; }
-  .reset-btn { padding: 7px 9px; font-size: .85rem; }
+  .logo { width: 28px; height: 28px; border-radius: 7px; }
+  #date-input { font-size: .8rem; padding: 6px 4px; }
   .theme-btn { width: 30px; height: 30px; font-size: .9rem; }
 }
 
