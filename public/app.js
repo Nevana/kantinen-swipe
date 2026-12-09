@@ -677,6 +677,7 @@ function renderSummary() {
   list.textContent = '';
   const liked = state.dishes.filter((d) => state.decisions[d.key] === 'like');
   const total = state.dishes.length;
+  $('view-summary').classList.toggle('is-empty', liked.length === 0);
 
   if (liked.length === 0) {
     const box = el('div', 'summary-empty');
