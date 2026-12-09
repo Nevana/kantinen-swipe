@@ -54,13 +54,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
   max-width: 720px; margin: 0 auto;
 }
 .reset-btn {
-  flex: 0 0 auto; width: 34px; height: 34px; padding: 0;
+  flex: 0 0 auto; width: 40px; height: 40px; padding: 0;
   border: 1px solid var(--border); border-radius: 10px;
   background: var(--bg); color: var(--nope); font-size: 1.15rem; line-height: 1; font-weight: 700;
 }
 .reset-btn:active { transform: scale(.96); }
 .theme-btn {
-  flex: 0 0 auto; width: 34px; height: 34px; padding: 0;
+  flex: 0 0 auto; width: 40px; height: 40px; padding: 0;
   border: 1px solid var(--border); border-radius: 10px;
   background: var(--bg); font-size: 1rem; line-height: 1;
 }
@@ -321,10 +321,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 button, .day-btn, .round-btn { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
 .controls, .topbar { -webkit-user-select: none; user-select: none; }
 .card img { -webkit-touch-callout: none; }
-/* sehr schmale Displays (iPhone SE 1. Gen.): Kopfzeile kompakter, damit das Datum lesbar bleibt */
-@media (max-width: 360px) {
-    .theme-btn, .reset-btn { width: 30px; height: 30px; }
-}
 
 /* ---------- Kategorie-Filter ---------- */
 .cat-strip {

@@ -17,6 +17,13 @@ const MEAT = new RegExp(
     'kebab', 'frikassee', 'maultasche', 'nugget', 'meatball', 'frikadelle', 'bulette',
     'steak', 'rostbraten', 'prosciutto', 'chorizo', 'serrano', 'merguez', 'cevapcici',
     'carne',
+    // Gerichtsnamen ohne Tier im Wort. Zusammensetzungen mit Gemüse davor (Sellerieschnitzel, Pilzragout,
+    // Linsengulasch, Kohlrouladen) bleiben vegetarisch: deshalb nur am Wortanfang.
+    '(?<![\\w-])schnitzel', 'jägerschnitzel', 'zigeunerschnitzel', 'paprikaschnitzel', 'rahmschnitzel',
+    'cordon bleu', 'gordon bleu', '(?<![\\w-])gulasch', 'goulash', '(?<![\\w-])rouladen?\\b',
+    '(?<![\\w-])braten', 'sauerbraten', '\\bhaxe', 'eisbein', '(?<![\\w-])ragout', '(?<![\\w-])geschnetzelt',
+    'klopse', '\\bribs', 'hot ?dog', 'mortadella', 'lyoner', 'tafelspitz', 'ochsen', 'kotelett', 'zunge',
+    'hühnchen', 'poulet', 'carbonara', 'hawaii', 'kaninchen', 'entrecote', 'hamburger', 'cheeseburger',
   ].join('|'),
   'i'
 );
@@ -26,6 +33,7 @@ const FISH = new RegExp(
     'fisch', '\\bfish', 'lachs', 'salmon', 'zander', 'barsch', 'forelle', 'kabeljau', 'tuna',
     'garnele', 'shrimp', 'scampi', 'krabbe', 'gamba', 'calamar', 'muschel', 'hering',
     'matjes', 'sardell', 'sardine', 'makrele', 'dorade', 'pangasius', 'seehecht', 'scholle', 'hummer',
+    'pulpo', 'sushi', '\\bwels\\b', 'karpfen', '\\bhecht', '\\baal\\b', 'tonno', 'kalmar', 'oktopus',
     'surimi', 'anchovi', 'meeresfrücht', 'seafood', 'tilapia', 'saibling', 'heilbutt',
   ].join('|'),
   'i'
