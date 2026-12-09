@@ -25,18 +25,24 @@ const LABEL_IDS = new Set([55, 58, 59, 60, 61, 62, 63]);
 const MENU_TTL = 10 * 60 * 1000;
 const IMAGE_TTL = 24 * 60 * 60 * 1000;
 const ALLERGEN_TTL = 24 * 60 * 60 * 1000;
+const PARTIAL_MENU_TTL = 30 * 1000; // Teil-Ergebnis (ein Bistro ausgefallen) nur kurz cachen
+const MAX_PENDING = 60 * 1000; // so lange darf eine laufende Anfrage geteilt werden
 
 // ---------- Cache ----------
 const cache = new Map(); // key -> { expires, value }  (value kann auch ein Promise sein)
+// ttl: Millisekunden oder Funktion (Ergebnis) -> Millisekunden, z. B. um Teil-Ergebnisse kürzer zu cachen.
 async function cached(key, ttl, fn) {
   const hit = cache.get(key);
   if (hit && hit.expires > Date.now()) return hit.value;
   const p = fn();
-  cache.set(key, { expires: Date.now() + ttl, value: p });
+  const entry = { expires: Date.now() + (typeof ttl === 'function' ? MAX_PENDING : ttl), value: p };
+  cache.set(key, entry);
   try {
-    return await p;
+    const value = await p;
+    if (typeof ttl === 'function') entry.expires = Date.now() + ttl(value);
+    return value;
   } catch (err) {
-    cache.delete(key); // Fehler nicht cachen
+    if (cache.get(key) === entry) cache.delete(key); // Fehler nicht cachen
     throw err;
   }
 }
@@ -191,7 +197,7 @@ async function loadRestaurant(r, date, allergens) {
 }
 
 function getMenu(date) {
-  return cached(`menu:${date}`, MENU_TTL, async () => {
+  return cached(`menu:${date}`, (menu) => (menu.errors.length ? PARTIAL_MENU_TTL : MENU_TTL), async () => {
     let allergens;
     try {
       allergens = await getAllergens();
@@ -215,10 +221,6 @@ function getMenu(date) {
       errors,
     };
     if (errors.length === RESTAURANTS.length) throw Object.assign(new Error('Alle Bistros nicht erreichbar'), { menu });
-    if (errors.length) {
-      // Teil-Ergebnis nur kurz cachen
-      setTimeout(() => cache.delete(`menu:${date}`), 30 * 1000).unref();
-    }
     return menu;
   });
 }
@@ -238,6 +240,13 @@ function getImage(restaurantId, detailId) {
 }
 
 // ---------- HTTP ----------
+// Echtes Kalenderdatum: Date.parse('2026-02-31') wäre gültig (3. März), deshalb Rundreise-Prüfung.
+function isValidISODate(s) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const t = Date.parse(s);
+  return !isNaN(t) && new Date(t).toISOString().slice(0, 10) === s;
+}
+
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -256,7 +265,12 @@ function sendJson(res, status, obj) {
 }
 
 async function serveStatic(res, pathname) {
-  let rel = decodeURIComponent(pathname);
+  let rel;
+  try {
+    rel = decodeURIComponent(pathname);
+  } catch {
+    return sendJson(res, 400, { error: 'ungültige URL' }); // z. B. "/%E0"
+  }
   if (rel === '/') rel = '/index.html';
   const file = path.normalize(path.join(PUBLIC_DIR, rel));
   if (!file.startsWith(PUBLIC_DIR + path.sep)) return sendJson(res, 403, { error: 'forbidden' });
@@ -278,7 +292,7 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/menu') {
       const date = url.searchParams.get('date') || '';
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date))) {
+      if (!isValidISODate(date)) {
         return sendJson(res, 400, { error: 'date muss YYYY-MM-DD sein' });
       }
       try {

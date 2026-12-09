@@ -113,7 +113,7 @@ server.js          Server + Proxy + Cache (node:http, fetch)
 kcal.js            Kalorien-Faustregeln
 diet.js            Einordnung vegan / vegetarisch / Fisch / Fleisch
 build-static.js    Erzeugt die statische Snapshot-Version in dist/
-.github/workflows/update.yml  Zeitgesteuerter Build + Veröffentlichung auf GitHub Pages
+.github/workflows/update.yml  Zeitgesteuerter Build + Veröffentlichung auf Cloudflare Pages
 public/index.html  Markup
 public/app.js      Swipe-Logik, State, Rendering (Vanilla JS)
 public/styles.css  Styles (mobile first, Hell/Dunkel)

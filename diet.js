@@ -11,11 +11,11 @@
 const MEAT = new RegExp(
   [
     'rind(?!e\\b)', 'schwein', 'kalb', '\\blamm', 'hähnchen', 'haehnchen', '\\bhuhn', 'hühner', 'chicken',
-    '\\bpute', 'puten', 'geflügel', '\\bente', '\\bgans', 'hirsch', '\\breh\\b', 'wildschwein', 'beef', 'pork',
+    '\\bpute', 'puten', 'geflügel', '\\bente', '\\bgans', 'hirsch', '\\breh\\b', 'beef', 'pork',
     'bacon', 'speck', 'schinken', 'salami', 'wurst', 'würst', 'pastrami', '\\bhack', 'bolognese',
-    'con carne', 'fleisch(?!los)', 'spanferkel', 'kassler', 'leberkäs', '\\bleber', 'gyros', 'döner',
-    'kebab', 'frikassee', 'maultasche', 'nugget', 'meatball', 'frikadelle', 'bulette', 'roastbeef',
-    'steak', 'rostbraten', 'pulled pork', 'prosciutto', 'chorizo', 'serrano', 'merguez', 'cevapcici',
+    'fleisch(?!los)', 'spanferkel', 'kassler', 'leberkäs', '\\bleber', 'gyros', 'döner',
+    'kebab', 'frikassee', 'maultasche', 'nugget', 'meatball', 'frikadelle', 'bulette',
+    'steak', 'rostbraten', 'prosciutto', 'chorizo', 'serrano', 'merguez', 'cevapcici',
     'carne',
   ].join('|'),
   'i'
@@ -23,10 +23,10 @@ const MEAT = new RegExp(
 
 const FISH = new RegExp(
   [
-    'fisch', '\\bfish', 'lachs', 'salmon', 'zander', 'barsch', 'forelle', 'kabeljau', 'thunfisch', 'tuna',
-    'garnele', 'shrimp', 'scampi', 'krabbe', 'gamba', 'calamar', 'tintenfisch', 'muschel', 'hering',
+    'fisch', '\\bfish', 'lachs', 'salmon', 'zander', 'barsch', 'forelle', 'kabeljau', 'tuna',
+    'garnele', 'shrimp', 'scampi', 'krabbe', 'gamba', 'calamar', 'muschel', 'hering',
     'matjes', 'sardell', 'sardine', 'makrele', 'dorade', 'pangasius', 'seehecht', 'scholle', 'hummer',
-    'surimi', 'anchovi', 'meeresfrücht', 'seafood', 'rotbarsch', 'tilapia', 'saibling', 'heilbutt',
+    'surimi', 'anchovi', 'meeresfrücht', 'seafood', 'tilapia', 'saibling', 'heilbutt',
   ].join('|'),
   'i'
 );
