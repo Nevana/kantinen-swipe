@@ -2,12 +2,12 @@
 # (Projekt „kantinen-swipe“ → Cloudflare-Pages-Seite).
 # Zeitplan: Mo–Fr 9:00–12:00 Uhr (Europe/Berlin) alle 15 Minuten. Sonst läuft nichts.
 # GitHub-Zeitpläne laufen in UTC und kennen keine Sommerzeit. Deshalb startet der Plan
-# großzügig (8–12 Uhr UTC), und der erste Schritt prüft die deutsche Uhrzeit selbst.
+# großzügig (7–11 Uhr UTC: im Sommer 9–13, im Winter 8–12 Uhr Berlin), und der erste Schritt prüft die deutsche Uhrzeit selbst.
 name: Speiseplan aktualisieren
 
 on:
   schedule:
-    - cron: '*/15 8-12 * * 1-5'
+    - cron: '*/15 7-11 * * 1-5'
   workflow_dispatch: # manuell: Actions → „Speiseplan aktualisieren“ → Run workflow
   push:
     branches: [main]

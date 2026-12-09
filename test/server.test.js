@@ -48,3 +48,25 @@ test('unbekannte API-Pfade geben JSON-404', async () => {
   assert.equal(r.status, 404);
   assert.deepEqual(await r.json(), { error: 'not found' });
 });
+
+test('Antworten tragen Sicherheits-Header', async () => {
+  for (const p of ['/', '/api/gibt-es-nicht']) {
+    const r = await get(p);
+    assert.equal(r.headers.get('x-content-type-options'), 'nosniff', p);
+    assert.equal(r.headers.get('referrer-policy'), 'no-referrer', p);
+    assert.match(r.headers.get('content-security-policy'), /default-src 'self'/, p);
+  }
+});
+
+test('/api/menu lehnt Tage weit außerhalb des Fensters ab', async () => {
+  const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  for (const d of ['2000-01-03', '2999-12-31', day(-40), day(70)]) {
+    const r = await get('/api/menu?date=' + d);
+    assert.equal(r.status, 400, `date=${d}`);
+  }
+});
+
+test('/api/image liefert nur Bilder zu Gerichten aus dem Menü', async () => {
+  const r = await get('/api/image/97F044E4-1472-4868-BB7A-8C7E832998BF/123456');
+  assert.equal(r.status, 404);
+});

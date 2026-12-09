@@ -8,6 +8,7 @@ import { estimateKcal } from './kcal.js';
 import { estimateProtein } from './protein.js';
 import { classifyDiet } from './diet.js';
 import { LOCATIONS, DEFAULT_LOCATION } from './locations.js';
+import { SECURITY_HEADERS } from './headers.js';
 
 const PORT = process.env.PORT || 3000;
 const UPSTREAM = process.env.UPSTREAM_URL || 'https://gw-dzbank.ventopay.cloud'; // UPSTREAM_URL nur für Tests (Fake-API)
@@ -28,6 +29,7 @@ const PARTIAL_MENU_TTL = 30 * 1000; // Teil-Ergebnis (ein Bistro ausgefallen) nu
 const MAX_PENDING = 60 * 1000; // so lange darf eine laufende Anfrage geteilt werden
 
 // ---------- Cache ----------
+const MAX_CACHE_ENTRIES = 500; // Obergrenze, damit der Speicher nicht unbegrenzt wächst (Bilder sind groß)
 const cache = new Map(); // key -> { expires, value }  (value kann auch ein Promise sein)
 // ttl: Millisekunden oder Funktion (Ergebnis) -> Millisekunden, z. B. um Teil-Ergebnisse kürzer zu cachen.
 async function cached(key, ttl, fn) {
@@ -36,6 +38,7 @@ async function cached(key, ttl, fn) {
   const p = fn();
   const entry = { expires: Date.now() + (typeof ttl === 'function' ? MAX_PENDING : ttl), value: p };
   cache.set(key, entry);
+  while (cache.size > MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value); // älteste Einträge zuerst (Map behält die Einfügereihenfolge)
   try {
     const value = await p;
     if (typeof ttl === 'function') entry.expires = Date.now() + ttl(value);
@@ -81,6 +84,9 @@ function getAllergens() {
     return map;
   });
 }
+
+// Bilder gibt es nur zu Gerichten, die im Menü vorkamen: sonst ließe sich der Upstream mit beliebigen IDs beschäftigen.
+const knownImages = new Set(); // `${restaurantId}:${detailId}`
 
 const round2 = (p) => Math.round(p * 100) / 100;
 
@@ -177,6 +183,7 @@ async function loadRestaurant(r, date, allergens) {
       if (LABEL_IDS.has(id)) labels.push(a.name);
       else allergenList.push({ code: a.shortName, name: a.name });
     }
+    if (d.hasImage) knownImages.add(key);
     const description = fromDesc ? '' : cleanDescription(name, d.guestDescription);
     const priceIntern = price.intern ?? null;
     dishes.push({
@@ -260,6 +267,14 @@ function isValidISODate(s) {
   return !isNaN(t) && new Date(t).toISOString().slice(0, 10) === s;
 }
 
+// Nur Tage rund um heute: Speisepläne weit in Vergangenheit oder Zukunft gibt es nicht, und jede Anfrage würde den Upstream abfragen.
+const MAX_DAYS_PAST = 31;
+const MAX_DAYS_AHEAD = 62;
+function isDateInWindow(s, now = Date.now()) {
+  const days = (Date.parse(s) - now) / 86400000;
+  return days >= -MAX_DAYS_PAST - 1 && days <= MAX_DAYS_AHEAD;
+}
+
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -300,6 +315,7 @@ async function serveStatic(res, pathname) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const { pathname } = url;
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
   try {
     if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { error: 'method not allowed' });
 
@@ -307,6 +323,9 @@ const server = http.createServer(async (req, res) => {
       const date = url.searchParams.get('date') || '';
       if (!isValidISODate(date)) {
         return sendJson(res, 400, { error: 'date muss YYYY-MM-DD sein' });
+      }
+      if (!isDateInWindow(date)) {
+        return sendJson(res, 400, { error: `date muss zwischen ${MAX_DAYS_PAST} Tagen zurück und ${MAX_DAYS_AHEAD} Tagen voraus liegen` });
       }
       const location = url.searchParams.get('location') || DEFAULT_LOCATION;
       if (!LOCATION_IDS.has(location)) {
@@ -326,6 +345,7 @@ const server = http.createServer(async (req, res) => {
       if (!RESTAURANT_IDS.has(restaurantId) || !/^\d+$/.test(detailId)) {
         return sendJson(res, 400, { error: 'ungültige Parameter' });
       }
+      if (!knownImages.has(`${restaurantId}:${detailId}`)) return sendJson(res, 404, { error: 'kein Bild' });
       let img = null;
       try {
         img = await getImage(restaurantId, detailId);

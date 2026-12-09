@@ -5,7 +5,7 @@
 //   node build-static.js   # -> dist/
 //
 // Holt die Menüs für Mo–Fr dieser und der nächsten Woche, lädt alle Bilder herunter und schreibt:
-//   dist/index.html, app.js, styles.css, theme-init.js, favicon.svg, manifest.webmanifest, icons/
+//   dist/_headers (Sicherheits-Header für Cloudflare Pages), dist/index.html, app.js, styles.css, theme-init.js, favicon.svg, manifest.webmanifest, icons/
 //   (index.html mit data-mode="static")
 //   dist/data/index.json                  { generatedAt, dates: [...], locations: { ffm: [...], dus: [...] } }
 //   dist/data/menu-<standort>-YYYY-MM-DD.json   wie /api/menu?location=<standort>, image -> relativer Pfad img/…
@@ -20,12 +20,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { LOCATIONS } from './locations.js';
+import { SECURITY_HEADERS } from './headers.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(ROOT, 'dist');
 const BASE = process.env.BASE_URL || `http://localhost:${process.env.PORT || 3000}`;
 const IMG_CACHE = process.env.IMG_CACHE ? path.resolve(process.env.IMG_CACHE) : null;
 const PUBLIC = process.env.PUBLIC === '1';
+const FETCH_TIMEOUT = 30000; // ms, damit ein hängender Server den Lauf nicht bis zum Workflow-Timeout blockiert
 const exists = (f) => access(f).then(() => true, () => false);
 
 function todayBerlin() {
@@ -66,12 +68,16 @@ let downloaded = 0;
 const byLocation = {}; // Standort -> Tage mit Speiseplan
 for (const loc of LOCATIONS) byLocation[loc.id] = [];
 for (const loc of LOCATIONS) for (const date of weekdays()) {
-  const res = await fetch(`${BASE}/api/menu?date=${date}&location=${loc.id}`).catch((err) => ({ ok: false, status: err.cause?.code || err.message }));
+  const res = await fetch(`${BASE}/api/menu?date=${date}&location=${loc.id}`, { signal: AbortSignal.timeout(FETCH_TIMEOUT) }).catch((err) => ({ ok: false, status: err.cause?.code || err.message }));
   if (!res.ok) {
     console.warn(`${loc.id} ${date}: ${typeof res.status === 'number' ? 'HTTP ' : ''}${res.status}, übersprungen`);
     continue;
   }
-  const menu = await res.json();
+  const menu = await res.json().catch(() => null);
+  if (!menu || !Array.isArray(menu.dishes)) {
+    console.warn(`${loc.id} ${date}: ungültige Antwort, übersprungen`);
+    continue;
+  }
   if (menu.errors?.length) console.warn(`${loc.id} ${date}: Fehler bei ${menu.errors.map((e) => e.restaurantName).join(', ')}`);
   for (const dish of menu.dishes) {
     if (!dish.image) continue;
@@ -86,7 +92,7 @@ for (const loc of LOCATIONS) for (const date of weekdays()) {
     }
     if (!images.has(dish.image)) {
       downloaded++;
-      const r = await fetch(BASE + dish.image).catch(() => ({ ok: false }));
+      const r = await fetch(BASE + dish.image, { signal: AbortSignal.timeout(FETCH_TIMEOUT) }).catch(() => ({ ok: false }));
       if (!r.ok) {
         images.set(dish.image, null);
       } else {
@@ -129,6 +135,7 @@ if (PUBLIC) {
   await writeFile(path.join(DIST, 'robots.txt'), 'User-agent: *\nDisallow: /\n');
 }
 await writeFile(path.join(DIST, 'index.html'), html);
+await writeFile(path.join(DIST, '_headers'), `/*\n${Object.entries(SECURITY_HEADERS).map(([k, v]) => `  ${k}: ${v}`).join('\n')}\n`);
 for (const f of ['app.js', 'nearby.js', 'pull-refresh.js', 'styles.css', 'theme-init.js', 'favicon.svg', 'manifest.webmanifest']) await writeFile(path.join(DIST, f), await readFile(path.join(ROOT, 'public', f)));
 // App-Icons (Homescreen, Browser-Tab)
 await mkdir(path.join(DIST, 'icons'), { recursive: true });

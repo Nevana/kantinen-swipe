@@ -276,13 +276,13 @@ async function load() {
       menu = dates.includes(date)
         ? await (await fetch(`data/menu-${location}-${date}.json`)).json()
         : { date, restaurants: [], dishes: [], errors: [], notInSnapshot: true };
-      showSnapshotNote(menu);
     } else {
       const res = await fetch(`/api/menu?date=${encodeURIComponent(date)}&location=${encodeURIComponent(location)}`);
       if (!res.ok) throw new Error(`Server antwortet mit ${res.status}`);
       menu = await res.json();
     }
     if (token !== state.loadToken) return; // inzwischen anderes Datum oder anderer Standort gewählt
+    if (STATIC) showSnapshotNote(menu);
     state.menu = menu;
     state.allDishes = [...menu.dishes].sort(byRestaurant);
     applyFilter();
@@ -1087,7 +1087,16 @@ function buildTile(d) {
   tile.append(img);
   const body = el('div', 'tile-body');
   body.classList.add('tappable');
+  body.tabIndex = 0;
+  body.setAttribute('role', 'button');
+  body.setAttribute('aria-label', `${d.name}: Details anzeigen`);
   body.addEventListener('click', () => openDetail(d));
+  body.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openDetail(d);
+    }
+  });
   const name = el('h4', 'tile-name', d.name);
   name.title = d.description ? `${d.name} – ${d.description}` : d.name;
   body.append(name);
@@ -1139,6 +1148,7 @@ document.addEventListener(
   'keydown',
   (e) => {
     if (sheet.root.hidden) return;
+    if (!lightbox.hidden || !detail.hidden) return; // zuerst Bild oder Detail schließen, deren Handler folgt
     if (e.key === 'Escape') closeAllSheet();
     // solange die Übersicht offen ist, nicht im Hintergrund swipen/rückgängig machen
     if (['ArrowLeft', 'ArrowRight', 'Escape', 'z', 'Backspace'].includes(e.key)) e.stopPropagation();
@@ -1198,6 +1208,7 @@ document.addEventListener('keydown', (e) => {
   if (e.altKey || e.ctrlKey || e.metaKey) return;
   const t = e.target;
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  if (!lightbox.hidden || !detail.hidden) return; // Bild oder Detailansicht liegt darüber: nicht im Hintergrund swipen
   if (e.key === 'ArrowRight') {
     e.preventDefault();
     swipeButton('like');
@@ -1391,9 +1402,12 @@ detail.hidden = true;
 detail.setAttribute('role', 'dialog');
 detail.setAttribute('aria-modal', 'true');
 const detailBox = el('div', 'detail-box');
+detailBox.tabIndex = -1;
 detail.append(detailBox);
 document.body.append(detail);
+let detailPrevFocus = null;
 function openDetail(dish) {
+  detailPrevFocus = document.activeElement;
   detailBox.textContent = '';
   const head = el('div', 'card-head');
   head.append(el('h2', 'card-name', dish.name));
@@ -1416,8 +1430,13 @@ function openDetail(dish) {
   }
   detail.setAttribute('aria-label', dish.name);
   detail.hidden = false;
+  detailBox.focus({ preventScroll: true });
 }
-function closeDetail() { detail.hidden = true; }
+function closeDetail() {
+  detail.hidden = true;
+  if (detailPrevFocus?.isConnected) detailPrevFocus.focus({ preventScroll: true });
+  detailPrevFocus = null;
+}
 detail.addEventListener('click', closeDetail);
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !detail.hidden) { e.stopImmediatePropagation(); closeDetail(); }
