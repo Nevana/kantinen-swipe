@@ -180,8 +180,17 @@ function saveDecisions() {
 function kcalOf(d) {
   return typeof d.kcal === 'number' ? d.kcal : Infinity;
 }
+// Feste Reihenfolge der Kantinen: Betriebsrestaurant (Kantine), Pavillon, Campus Bistro.
+const RESTAURANT_ORDER = ['DE3B1998-C11A-47BF-9FFB-5BA5329DB44C', '97F044E4-1472-4868-BB7A-8C7E832998BF', '3BD2154E-4F22-4909-954D-11DDE5277541'];
+function restRank(id) {
+  const i = RESTAURANT_ORDER.indexOf(id);
+  return i < 0 ? RESTAURANT_ORDER.length : i;
+}
 function byKcal(a, b) {
   return kcalOf(a) - kcalOf(b) || a.name.localeCompare(b.name, 'de') || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+}
+function byRestaurant(a, b) {
+  return restRank(a.restaurantId) - restRank(b.restaurantId) || byKcal(a, b);
 }
 
 // ---------- Laden ----------
@@ -212,7 +221,7 @@ async function load() {
     }
     if (token !== state.loadToken) return; // inzwischen anderes Datum gewählt
     state.menu = menu;
-    state.allDishes = [...menu.dishes].sort(byKcal);
+    state.allDishes = [...menu.dishes].sort(byRestaurant);
     applyFilter();
     state.decisions = loadDecisions(date);
     render();
@@ -599,12 +608,11 @@ function renderSummary() {
     box.append(el('p', 'muted', 'Vielleicht morgen? Oder einfach nochmal swipen.'));
     list.append(box);
   } else {
-    // Gruppen nach Bistro; die Gruppe mit dem kalorienärmsten Gericht steht oben,
-    // innerhalb der Gruppe ebenfalls aufsteigend nach kcal.
+    // Gruppen nach Kantine (Kantine, Pavillon, Bistro), innerhalb der Gruppe aufsteigend nach kcal.
     const groups = state.menu.restaurants
       .map((r) => ({ r, dishes: liked.filter((d) => d.restaurantId === r.id).sort(byKcal) }))
       .filter((g) => g.dishes.length)
-      .sort((a, b) => byKcal(a.dishes[0], b.dishes[0]));
+      .sort((a, b) => restRank(a.r.id) - restRank(b.r.id));
     for (const { r, dishes } of groups) {
       const group = el('section', 'group');
       const head = el('h3', 'group-head');
@@ -764,7 +772,7 @@ function renderAllSheet() {
   const liked = state.allDishes.filter((d) => state.decisions[d.key] === 'like').length;
   sheet.sub.textContent = `${longDate.format(parseISO(state.date))} · ${n} ${n === 1 ? 'Gericht' : 'Gerichte'}${liked ? ` · ${liked} ♥` : ''}`;
   for (const c of CATEGORIES) {
-    const dishes = state.allDishes.filter((d) => categoryOf(d) === c); // bereits nach kcal sortiert
+    const dishes = state.allDishes.filter((d) => categoryOf(d) === c); // bereits nach Kantine, dann kcal sortiert
     if (!dishes.length) continue;
     const sec = el('section', 'tile-group');
     const head = el('h3', 'group-head');
