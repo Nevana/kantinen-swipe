@@ -13,8 +13,8 @@ const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'publ
 
 const RESTAURANTS = [
   { id: 'DE3B1998-C11A-47BF-9FFB-5BA5329DB44C', screenId: 57, name: 'Frankfurt Betriebsrestaurant', short: 'Betriebsrestaurant' },
-  { id: '3BD2154E-4F22-4909-954D-11DDE5277541', screenId: 66, name: 'Frankfurt Campus Bistro', short: 'Campus Bistro' },
   { id: '97F044E4-1472-4868-BB7A-8C7E832998BF', screenId: 67, name: 'Frankfurt Pavillon', short: 'Pavillon' },
+  { id: '3BD2154E-4F22-4909-954D-11DDE5277541', screenId: 66, name: 'Frankfurt Campus Bistro', short: 'Campus Bistro' },
 ];
 const RESTAURANT_IDS = new Set(RESTAURANTS.map((r) => r.id));
 
