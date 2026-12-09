@@ -532,11 +532,39 @@ function attachDrag(card, dish) {
 }
 
 // ---------- Übersicht ----------
+// Ansicht der Favoriten: Liste oder Kacheln (Raster), gespeichert in localStorage.
+const LAYOUT_KEY = 'swipe-summary-layout';
+const layoutSwitch = $('layout-switch');
+let summaryLayout = (() => {
+  try {
+    return localStorage.getItem(LAYOUT_KEY) === 'grid' ? 'grid' : 'list';
+  } catch {
+    return 'list';
+  }
+})();
+function applyLayout() {
+  els.summaryList.classList.toggle('grid', summaryLayout === 'grid');
+  for (const b of layoutSwitch.querySelectorAll('.seg-btn')) b.setAttribute('aria-pressed', String(b.dataset.layout === summaryLayout));
+}
+layoutSwitch.addEventListener('click', (e) => {
+  const b = e.target.closest('.seg-btn');
+  if (!b || b.dataset.layout === summaryLayout) return;
+  summaryLayout = b.dataset.layout;
+  try {
+    localStorage.setItem(LAYOUT_KEY, summaryLayout);
+  } catch {
+    /* ohne Speicher gilt die Wahl bis zum Neuladen */
+  }
+  applyLayout();
+});
+applyLayout();
+
 function renderSummary() {
   const list = els.summaryList;
   list.textContent = '';
   const liked = state.dishes.filter((d) => state.decisions[d.key] === 'like');
   const total = state.dishes.length;
+  layoutSwitch.hidden = liked.length === 0;
 
   if (liked.length === 0) {
     const box = el('div', 'summary-empty');
@@ -559,6 +587,8 @@ function renderSummary() {
       cnt.setAttribute('aria-label', `${dishes.length} Gerichte`);
       head.append(cnt);
       group.append(head);
+      const items = el('div', 'group-items');
+      group.append(items);
 
       for (const d of dishes) {
         const row = el('div', 'fav');
@@ -582,7 +612,7 @@ function renderSummary() {
           renderSummary();
         });
         row.append(rm);
-        group.append(row);
+        items.append(row);
       }
       list.append(group);
     }
