@@ -222,6 +222,16 @@ function renderCatStrip() {
   const counts = {};
   for (const d of state.allDishes) counts[categoryOf(d)] = (counts[categoryOf(d)] || 0) + 1;
   els.catStrip.textContent = '';
+  // „Alle“: öffnet die ungefilterte Tagesübersicht als Kacheln
+  const all = el('button', 'cat-btn all-btn');
+  all.type = 'button';
+  all.id = 'all-btn';
+  all.disabled = state.allDishes.length === 0;
+  all.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="7" height="7" rx="1.5"/><rect x="11" y="2" width="7" height="7" rx="1.5"/><rect x="2" y="11" width="7" height="7" rx="1.5"/><rect x="11" y="11" width="7" height="7" rx="1.5"/></svg>';
+  all.append(el('span', null, 'Alle'), el('span', 'cat-count', String(state.allDishes.length)));
+  all.setAttribute('aria-label', `Alle ${state.allDishes.length} Gerichte des Tages als Übersicht anzeigen`);
+  all.addEventListener('click', openAllSheet);
+  els.catStrip.append(all, el('span', 'cat-sep'));
   for (const c of CATEGORIES) {
     const active = state.filter.includes(c);
     const n = counts[c] || 0;
@@ -532,39 +542,11 @@ function attachDrag(card, dish) {
 }
 
 // ---------- Übersicht ----------
-// Ansicht der Favoriten: Liste oder Kacheln (Raster), gespeichert in localStorage.
-const LAYOUT_KEY = 'swipe-summary-layout';
-const layoutSwitch = $('layout-switch');
-let summaryLayout = (() => {
-  try {
-    return localStorage.getItem(LAYOUT_KEY) === 'grid' ? 'grid' : 'list';
-  } catch {
-    return 'list';
-  }
-})();
-function applyLayout() {
-  els.summaryList.classList.toggle('grid', summaryLayout === 'grid');
-  for (const b of layoutSwitch.querySelectorAll('.seg-btn')) b.setAttribute('aria-pressed', String(b.dataset.layout === summaryLayout));
-}
-layoutSwitch.addEventListener('click', (e) => {
-  const b = e.target.closest('.seg-btn');
-  if (!b || b.dataset.layout === summaryLayout) return;
-  summaryLayout = b.dataset.layout;
-  try {
-    localStorage.setItem(LAYOUT_KEY, summaryLayout);
-  } catch {
-    /* ohne Speicher gilt die Wahl bis zum Neuladen */
-  }
-  applyLayout();
-});
-applyLayout();
-
 function renderSummary() {
   const list = els.summaryList;
   list.textContent = '';
   const liked = state.dishes.filter((d) => state.decisions[d.key] === 'like');
   const total = state.dishes.length;
-  layoutSwitch.hidden = liked.length === 0;
 
   if (liked.length === 0) {
     const box = el('div', 'summary-empty');
@@ -621,6 +603,86 @@ function renderSummary() {
   els.summaryCount.textContent = `${liked.length} von ${total} ${what === 'Hauptgerichte' ? 'Hauptgerichten' : what} geliked`;
   els.undoSummary.hidden = decidedKeys().length === 0;
 }
+
+// ---------- Tagesübersicht: alle Gerichte ungefiltert als Kacheln ----------
+const sheet = {
+  root: $('all-sheet'),
+  body: $('all-body'),
+  sub: $('all-sub'),
+  close: $('all-close'),
+  prevFocus: null,
+};
+
+function buildTile(d) {
+  const decision = state.decisions[d.key];
+  const tile = el('article', 'tile' + (decision === 'dislike' ? ' is-nope' : decision === 'like' ? ' is-like' : ''));
+  const img = el('div', 'tile-img');
+  imageInto(img, d.image, d.name);
+  img.append(el('span', 'tile-badge', d.restaurantName.replace(/^Frankfurt /, '')));
+  if (decision) {
+    const mark = el('span', 'tile-mark', decision === 'like' ? '♥' : '✕');
+    mark.setAttribute('aria-label', decision === 'like' ? 'geliked' : 'abgelehnt');
+    img.append(mark);
+  }
+  tile.append(img);
+  const body = el('div', 'tile-body');
+  const name = el('h4', 'tile-name', d.name);
+  name.title = d.description ? `${d.name} – ${d.description}` : d.name;
+  body.append(name);
+  const meta = el('div', 'tile-meta');
+  if (d.priceIntern != null) meta.append(el('span', 'tile-price', priceText(d.priceIntern)));
+  for (const c of chips(d).children) if (!c.classList.contains('allergen')) meta.append(c.cloneNode(true));
+  body.append(meta);
+  tile.append(body);
+  return tile;
+}
+
+function renderAllSheet() {
+  const list = sheet.body;
+  list.textContent = '';
+  const n = state.allDishes.length;
+  const liked = state.allDishes.filter((d) => state.decisions[d.key] === 'like').length;
+  sheet.sub.textContent = `${longDate.format(parseISO(state.date))} · ${n} ${n === 1 ? 'Gericht' : 'Gerichte'}${liked ? ` · ${liked} ♥` : ''}`;
+  for (const c of CATEGORIES) {
+    const dishes = state.allDishes.filter((d) => categoryOf(d) === c); // bereits nach kcal sortiert
+    if (!dishes.length) continue;
+    const sec = el('section', 'tile-group');
+    const head = el('h3', 'group-head');
+    head.append(el('span', null, CATEGORY_PLURAL[c]), el('span', 'tile-group-count', String(dishes.length)));
+    sec.append(head);
+    const grid = el('div', 'tiles');
+    for (const d of dishes) grid.append(buildTile(d));
+    sec.append(grid);
+    list.append(sec);
+  }
+}
+
+function openAllSheet() {
+  if (!state.allDishes.length) return;
+  renderAllSheet();
+  sheet.prevFocus = document.activeElement;
+  sheet.root.hidden = false;
+  sheet.body.scrollTop = 0;
+  document.body.classList.add('sheet-open');
+  sheet.close.focus();
+}
+function closeAllSheet() {
+  if (sheet.root.hidden) return;
+  sheet.root.hidden = true;
+  document.body.classList.remove('sheet-open');
+  if (sheet.prevFocus && sheet.prevFocus.focus) sheet.prevFocus.focus();
+}
+sheet.close.addEventListener('click', closeAllSheet);
+document.addEventListener(
+  'keydown',
+  (e) => {
+    if (sheet.root.hidden) return;
+    if (e.key === 'Escape') closeAllSheet();
+    // solange die Übersicht offen ist, nicht im Hintergrund swipen/rückgängig machen
+    if (['ArrowLeft', 'ArrowRight', 'Escape', 'z', 'Backspace'].includes(e.key)) e.stopPropagation();
+  },
+  true
+);
 
 // ---------- Reset ----------
 // Eigener Dialog statt confirm(): confirm() ist in eingebetteten/sandboxed Seiten gesperrt.
