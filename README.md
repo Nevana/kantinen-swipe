@@ -1,6 +1,6 @@
 # Kantinen-Swipe
 
-Die Tagesgerichte der drei Frankfurter Kantinen-Bistros (Betriebsrestaurant, Campus Bistro, Pavillon) als Kartenstapel: rechts wischen ist Like, links wischen ist Nope. Am Ende siehst du alle gelikten Gerichte, gruppiert nach Bistro.
+Die Tagesgerichte der Kantinen-Bistros als Kartenstapel, wählbar nach Standort (Frankfurt: Betriebsrestaurant, Campus Bistro, Pavillon; Düsseldorf: Betriebsrestaurant): rechts wischen ist Like, links wischen ist Nope. Am Ende siehst du alle gelikten Gerichte, gruppiert nach Bistro.
 
 > Die App nutzt inoffiziell eine öffentliche, nicht dokumentierte API (Upstream/Upstream). Öffentlich gehostet wird nur die statische Version: Sie fragt die API nach festem Zeitplan ab (siehe unten), nie pro Besucher. Die Seite ist für Suchmaschinen gesperrt und als inoffiziell gekennzeichnet.
 
@@ -22,7 +22,7 @@ Den Port änderst du über `PORT=8080 npm start`.
 NODE_USE_ENV_PROXY=1 npm start
 ```
 
-Der Server muss `gw-dzbank.ventopay.cloud` erreichen können.
+Der Server muss `gw-dzbank.ventopay.cloud` erreichen können. `UPSTREAM_URL=…` ersetzt diesen Host (nur für Tests mit einer Fake-API, `test/location.test.js`).
 
 ## Statische Snapshot-Version (Hosting ohne Server)
 
@@ -31,7 +31,7 @@ npm start &              # Server muss laufen
 node build-static.js     # -> dist/
 ```
 
-Das Skript holt die Menüs für Mo–Fr dieser und der nächsten Woche und lädt alle Bilder. Mit ImageMagick (`convert`) werden die Bilder auf 800 px JPEG verkleinert (ca. 4 MB statt 45 MB). Ergebnis ist eine reine Dateisammlung, die überall als statische Seite läuft. Die Seite merkt das am `data-mode="static"` und liest `data/menu-YYYY-MM-DD.json` statt `/api/menu`. Oben steht der Stand des Snapshots. Neue Speisepläne erscheinen erst nach einem erneuten Build.
+Das Skript holt die Menüs für Mo–Fr dieser und der nächsten Woche und lädt alle Bilder. Mit ImageMagick (`convert`) werden die Bilder auf 800 px JPEG verkleinert (ca. 4 MB statt 45 MB). Ergebnis ist eine reine Dateisammlung, die überall als statische Seite läuft. Pro Standort gibt es eigene Dateien. Die Seite merkt das am `data-mode="static"` und liest `data/menu-<standort>-YYYY-MM-DD.json` (z. B. `menu-dus-2026-12-09.json`) statt `/api/menu`. Fehlt Frankfurt komplett, bricht der Build ab; ein einzelner ausgefallener Standort fehlt dann nur auf der Seite. Oben steht der Stand des Snapshots. Neue Speisepläne erscheinen erst nach einem erneuten Build.
 
 Weitere Optionen: `IMG_CACHE=.cache/img` hebt die verkleinerten Bilder auf, spätere Läufe laden nur neue Bilder. `PUBLIC=1` sperrt die Seite für Suchmaschinen (`noindex` und `robots.txt`). Kommt für keinen einzigen Tag ein Speiseplan zurück, bricht das Skript mit Fehler ab, damit keine leere Seite veröffentlicht wird.
 
@@ -59,6 +59,7 @@ Intervall oder Zeitfenster ändern: In `update.yml` die Zeile `cron:` (in UTC) u
 - Das Datum wählst du oben über die Wochenleiste (Mo–Fr dieser und nächster Woche) oder über die Datumsauswahl. Standard ist heute (Europe/Berlin). Das Datum steht zusätzlich in der URL (`#2026-12-08`).
 - Bewerten: Karte ziehen (Finger/Maus), die Buttons ✗ / ♥ oder die Tasten ← / →. Mit ↶ (bzw. `z`/Backspace) machst du beim Swipen die letzte Bewertung rückgängig. In der Übersicht am Ende gibt es nur „Nochmal swipen“.
 - Die Bewertungen liegen pro Tag in `localStorage` (`swipe:YYYY-MM-DD`). **Reset** löscht nach einer Rückfrage die Bewertungen des gewählten Tages. Die Rückfrage ist ein eigener Dialog statt `confirm()`, weil eingebettete Seiten `confirm()` blockieren.
+- **Standort:** Der Knopf „📍 Frankfurt ▾“ ganz vorn in der Filterleiste wechselt zwischen Frankfurt und Düsseldorf. Die Wahl wird auf dem Gerät gespeichert (`localStorage["swipe-location"]`, Standard Frankfurt) und gilt auch beim nächsten Besuch. Bewusst ein Schalter statt GPS: Wer zu Hause oder auf Dienstreise ist, will trotzdem seine Kantine sehen, und die Seite bräuchte sonst eine Standortfreigabe. Bewertungen sind pro Gericht gespeichert und bleiben beim Wechsel erhalten.
 - **Ernährung:** Der Knopf „🍽️ Ernährung ▾“ in der Filterleiste öffnet ein Menü mit Alles, Pescetarisch (vegetarisch oder Fisch), Vegetarisch und Vegan. Die Zahlen zeigen, wie viele Gerichte in den aktiven Kategorien übrig bleiben. Die Wahl wird gespeichert (`swipe-diet`) und wirkt auf Stapel, Kategorie-Zähler und Übersicht, nicht auf „Alle“.
 - **Alle Gerichte auf einen Blick:** Der Knopf „▦ Alle“ vorne in der Filterleiste öffnet eine Vollbild-Übersicht mit allen Gerichten des Tages als Kacheln, unabhängig vom Filter. Sie ist nach Kategorien gruppiert und nach Kalorien sortiert. Bereits bewertete Gerichte tragen ♥ oder ✕, abgelehnte sind ausgegraut. Schließen mit ✕ oder Esc.
 - **Sortierung nach Kalorien:** Der Stapel beginnt mit dem kalorienärmsten Gericht und wird nach oben hin gehaltvoller. Gerichte ohne Schätzung (Salatbar) kommen ans Ende. In der Übersicht ist jede Bistro-Gruppe ebenfalls aufsteigend sortiert, und die Gruppe mit dem kalorienärmsten Favoriten steht oben.
@@ -73,26 +74,32 @@ Intervall oder Zeitfenster ändern: In `update.yml` die Zeile `cron:` (in UTC) u
 
 | Endpunkt | Beschreibung |
 |---|---|
-| `GET /api/menu?date=YYYY-MM-DD` | Alle Gerichte des Tages aus allen drei Bistros, mit internem/externem Preis, Labels und Allergenen. Ein ausgefallenes Bistro landet in `errors[]`, die anderen kommen trotzdem. Ungültiges Datum: 400. Alle drei ausgefallen: 502. Cache: 10 min. |
-| `GET /api/image/:restaurantId/:detailId` | Gerichtsbild (PNG/JPEG, aus Base64 dekodiert) mit `Cache-Control: public, max-age=86400`. restaurantId ist auf die drei Bistros beschränkt (Whitelist), sonst 400. Kein Bild: 404. Server-Cache: 24 h. |
+| `GET /api/menu?date=YYYY-MM-DD&location=ffm` | Alle Gerichte des Tages aus allen Bistros des Standorts (`ffm` = Frankfurt, Standard; `dus` = Düsseldorf), mit internem/externem Preis, Labels und Allergenen. Ein ausgefallenes Bistro landet in `errors[]`, die anderen kommen trotzdem. Ungültiges Datum oder unbekannter Standort: 400. Alle Bistros des Standorts ausgefallen: 502. Cache: 10 min pro Standort und Tag. |
+| `GET /api/image/:restaurantId/:detailId` | Gerichtsbild (PNG/JPEG, aus Base64 dekodiert) mit `Cache-Control: public, max-age=86400`. restaurantId ist auf die Bistros der bekannten Standorte beschränkt (Whitelist), sonst 400. Kein Bild: 404. Server-Cache: 24 h. |
 | alles andere | statische Dateien aus `public/` |
+
+### Neuen Standort ergänzen
+
+1. Restaurant-ID: `GET https://gw-dzbank.ventopay.cloud/Restaurant/v1/restaurants` listet alle Restaurants (`restaurant_ID`, Name).
+2. Screen-ID: `GET /DigitalSignage/v1/screen/<n>/article?restaurantId=<id>&date=YYYY-MM-DD` für `n` durchprobieren. Der Screen mit allen Tagesgerichten ist der richtige. Es gibt keine Listen-Route dafür.
+3. Eintrag in `locations.js`, Name in `LOCATIONS` in `public/app.js` und Ort in `NEARBY_ORTE` in `public/nearby.js`. Steht in `name` nur ein Slot-Name statt des Gerichts, `dishFromDescription: true` setzen und fehlende Slot-Stichwörter in `CATEGORY_RULES` ergänzen.
 
 ### Aufbereitung der Upstream-Daten
 
 - Verworfen werden: Einträge ohne `articleDetail` (leere Slots), Einträge mit `isPageBreak` und Einträge mit `isRefund` (Recup-Pfand).
-- Angezeigt wird `articleDetail.name` (getrimmt). Wiederholt die Beschreibung den Namen, wird dieser Teil abgeschnitten.
+- Angezeigt wird `articleDetail.name` (getrimmt). Wiederholt die Beschreibung den Namen, wird dieser Teil abgeschnitten. **Düsseldorf** ist anders: Dort ist `name` nur der Kassen-Slot („Kochstudio Mittwoch KW50“), das eigentliche Gericht steht in `guestDescription`. Für Restaurants mit `dishFromDescription` (siehe `locations.js`) wird deshalb diese Beschreibung zum Namen. Dieselbe Suppe in zwei Größen („Suppe klein“/„Suppe Groß“) bekommt die Größe als Zusatz, z. B. „Tomatencreme Suppe (klein)“.
 - Preise kommen pro Bistro und Tag aus `POST /Articles/v1/price` (Preisstufe intern/extern) und werden auf Cent gerundet.
 - **Ruhetage:** Dauerartikel wie Salatbar, Obstsalat oder monatsweise eingetragene Pommes frites (Gültigkeit > 14 Tage; Tagesgerichte gelten höchstens etwa 7 Tage) liefert die API an *jedem* Tag, auch an Wochenenden und Feiertagen. Hat ein Bistro an einem Tag ausschließlich solche Dauerartikel, gilt es als geschlossen und liefert keine Gerichte.
 
 ### Kategorien & Filter
 
-Jedes Gericht bekommt ein Feld `category`: Hauptgericht, Suppe, Salat, Beilage, Dessert, Snack oder Getränk. Die API hat dafür kein eigenes Feld. Die Kategorie wird deshalb aus dem Kassen-Slot abgeleitet, an dem das Gericht hängt (`article.name`, z. B. „Pasta 1 BR / F“ → Hauptgericht, „Beilage 2 0,85 €“ → Beilage, „Tagessuppe“ → Suppe), siehe `CATEGORY_RULES` in `server.js`. Passt keine Regel, entscheidet die Artikelliste der Kasse (64 = warme Speise → Hauptgericht, 68 → Beilage).
+Jedes Gericht bekommt ein Feld `category`: Hauptgericht, Suppe, Salat, Beilage, Dessert, Snack oder Getränk. Die API hat dafür kein eigenes Feld. Die Kategorie wird deshalb aus dem Kassen-Slot abgeleitet, an dem das Gericht hängt (`article.name`, z. B. „Pasta 1 BR / F“ → Hauptgericht, „Beilage 2 0,85 €“ → Beilage, „Tagessuppe“ → Suppe; in Düsseldorf „Kochstudio“, „Manufaktur“ und „Klassiker“ → Hauptgericht), siehe `CATEGORY_RULES` in `server.js`. Passt keine Regel, entscheidet die Artikelliste der Kasse (64 = warme Speise → Hauptgericht, 68 → Beilage).
 
 In der App wählt eine Filterleiste die Kategorien. **Standard ist „nur Hauptgerichte“.** Die Auswahl wird gespeichert (`localStorage["swipe-filter"]`). Stapel, Fortschritt und Übersicht beziehen sich auf die gewählten Kategorien. Bewertungen ausgeblendeter Kategorien bleiben erhalten.
 
 ### Vorschläge aus der Umgebung
 
-Hat man am Ende nichts geliked, zeigt die Übersicht unter „Stattdessen in der Nähe“ eine Auswahl an Lokalen und Küchen rund um den Platz der Republik (Asiatisch, Döner, Pizza, Sushi, Burger, Salat, Bäcker). Konkrete Läden hängen in ihrer Kategorie, z. B. Mia Nudelhaus und Ortison unter „Asiatisch“. Jede Kategorie lässt sich aufklappen und enthält Läden, die jeweils direkt auf Google Maps verlinken (Suche nach Name und Adresse), es gibt bewusst keine festen Adressen, Entfernungen oder Öffnungszeiten. Die Liste steht in `public/nearby.js`, es wird nichts abgefragt oder gespeichert.
+Hat man am Ende nichts geliked, zeigt die Übersicht unter „Stattdessen in der Nähe“ eine Auswahl an Lokalen und Küchen rund um den Platz der Republik (nur Frankfurt; für Düsseldorf gibt es nur die Kategorien mit einer Kartensuche in „Düsseldorf“, solange dort keine genauere Adresse und keine Läden gepflegt sind) (Asiatisch, Döner, Pizza, Sushi, Burger, Salat, Bäcker). Konkrete Läden hängen in ihrer Kategorie, z. B. Mia Nudelhaus und Ortison unter „Asiatisch“. Jede Kategorie lässt sich aufklappen und enthält Läden, die jeweils direkt auf Google Maps verlinken (Suche nach Name und Adresse), es gibt bewusst keine festen Adressen, Entfernungen oder Öffnungszeiten. Die Liste steht in `public/nearby.js`, es wird nichts abgefragt oder gespeichert.
 
 ### Ernährungsform
 
@@ -122,6 +129,7 @@ Das Feld im Menü-JSON heißt `protein: number | null`.
 
 ```
 server.js          Server + Proxy + Cache (node:http, fetch)
+locations.js       Standorte und ihre Restaurants (IDs, Screens), von Server und Build genutzt
 kcal.js            Kalorien-Faustregeln
 protein.js         Protein-Faustregeln
 diet.js            Einordnung vegan / vegetarisch / Fisch / Fleisch
@@ -131,7 +139,7 @@ build-static.js    Erzeugt die statische Snapshot-Version in dist/
 public/index.html  Markup
 public/app.js      Swipe-Logik, State, Rendering (Vanilla JS)
 public/pull-refresh.js  Herunterziehen zum Neuladen (Pull-to-Refresh, nur Touch, nicht auf Karten und in Dialogen)
-public/nearby.js   Vorschläge aus der Umgebung (Platz der Republik), erscheinen wenn nichts geliked wurde
+public/nearby.js   Vorschläge aus der Umgebung (Platz der Republik, je Standort), erscheinen wenn nichts geliked wurde
 public/styles.css  Styles (mobile first, Hell/Dunkel)
 public/theme-init.js  setzt das gewählte Design vor dem ersten Zeichnen
 public/favicon.svg, public/icons/, public/manifest.webmanifest  App-Icon und Web-App-Manifest

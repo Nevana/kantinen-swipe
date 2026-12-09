@@ -1,7 +1,7 @@
 {
   "name": "Kantinen-Swipe",
   "short_name": "Kantine",
-  "description": "Tagesgerichte der Frankfurter Bistros per Swipe bewerten (inoffiziell).",
+  "description": "Tagesgerichte der Kantinen-Bistros per Swipe bewerten (inoffiziell).",
   "lang": "de",
   "start_url": "./",
   "scope": "./",

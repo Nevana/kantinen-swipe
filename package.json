@@ -2,7 +2,7 @@
   "name": "kantinen-swipe",
   "version": "1.0.0",
   "private": true,
-  "description": "Tagesgerichte der Frankfurter Kantinen-Bistros per Swipe bewerten",
+  "description": "Tagesgerichte der Kantinen-Bistros (Frankfurt, Düsseldorf) per Swipe bewerten",
   "type": "module",
   "engines": { "node": ">=18" },
   "scripts": { "start": "node server.js", "test": "node --test test/*.test.js" }
