@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { estimateKcal } from './kcal.js';
+import { classifyDiet } from './diet.js';
 
 const PORT = process.env.PORT || 3000;
 const UPSTREAM = 'https://gw-dzbank.ventopay.cloud';
@@ -183,6 +184,7 @@ async function loadRestaurant(r, date, allergens) {
       allergens: allergenList,
       image: d.hasImage ? `/api/image/${r.id}/${d.id}` : null,
       kcal: estimateKcal({ name, description, priceIntern }), // Faustregel-Schätzung, keine Herstellerangabe
+      ...classifyDiet({ name, description, labels, allergens: allergenList }), // diet + dietGuess
     });
   }
   return dishes;

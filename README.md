@@ -59,6 +59,7 @@ Intervall oder Zeitfenster ändern: In `update.yml` die Zeile `cron:` (in UTC) u
 - Das Datum wählst du oben über die Wochenleiste (Mo–Fr dieser und nächster Woche) oder über die Datumsauswahl. Standard ist heute (Europe/Berlin). Das Datum steht zusätzlich in der URL (`#2026-12-08`).
 - Bewerten: Karte ziehen (Finger/Maus), die Buttons ✗ / ♥ oder die Tasten ← / →. Mit ↶ (bzw. `z`/Backspace) machst du die letzte Bewertung rückgängig.
 - Die Bewertungen liegen pro Tag in `localStorage` (`swipe:YYYY-MM-DD`). **Reset** löscht nach einer Rückfrage die Bewertungen des gewählten Tages. Die Rückfrage ist ein eigener Dialog statt `confirm()`, weil eingebettete Seiten `confirm()` blockieren.
+- **Ernährung:** Der Knopf „🍽️ Ernährung ▾“ in der Filterleiste öffnet ein Menü mit Alles, Pescetarisch (vegetarisch oder Fisch), Vegetarisch und Vegan. Die Zahlen zeigen, wie viele Gerichte in den aktiven Kategorien übrig bleiben. Die Wahl wird gespeichert (`swipe-diet`) und wirkt auf Stapel, Kategorie-Zähler und Übersicht, nicht auf „Alle“.
 - **Alle Gerichte auf einen Blick:** Der Knopf „▦ Alle“ vorne in der Filterleiste öffnet eine Vollbild-Übersicht mit allen Gerichten des Tages als Kacheln, unabhängig vom Filter. Sie ist nach Kategorien gruppiert und nach Kalorien sortiert. Bereits bewertete Gerichte tragen ♥ oder ✕, abgelehnte sind ausgegraut. Schließen mit ✕ oder Esc.
 - **Sortierung nach Kalorien:** Der Stapel beginnt mit dem kalorienärmsten Gericht und wird nach oben hin gehaltvoller. Gerichte ohne Schätzung (Salatbar) kommen ans Ende. In der Übersicht ist jede Bistro-Gruppe ebenfalls aufsteigend sortiert, und die Gruppe mit dem kalorienärmsten Favoriten steht oben.
 - **Design:** Der Knopf neben dem Datum schaltet reihum zwischen 🖥️ System (folgt der Einstellung des Handys), ☀️ Hell und 🌙 Dunkel. Die Wahl wird in `localStorage` (`swipe-theme`) gespeichert. `theme-init.js` setzt das Design schon vor dem ersten Zeichnen, damit nichts aufblitzt.
@@ -86,6 +87,18 @@ Jedes Gericht bekommt ein Feld `category`: Hauptgericht, Suppe, Salat, Beilage, 
 
 In der App wählt eine Filterleiste die Kategorien. **Standard ist „nur Hauptgerichte“.** Die Auswahl wird gespeichert (`localStorage["swipe-filter"]`). Stapel, Fortschritt und Übersicht beziehen sich auf die gewählten Kategorien. Bewertungen ausgeblendeter Kategorien bleiben erhalten.
 
+### Ernährungsform
+
+Die Kantine markiert nur „Vegan“ und „Vegetarisch“, und auch das lückenhaft. `diet.js` ordnet jedes Gericht als `vegan`, `vegetarisch`, `fisch` oder `fleisch` ein:
+
+1. Label der Kantine (Vegan / Vegetarisch) hat Vorrang.
+2. „vegan“, „veggie“, „vegetarisch“ im Namen (damit z. B. eine vegane Currywurst nicht als Fleisch gilt).
+3. Fleisch-Stichwort in Name oder Beschreibung (Rind, Schwein, Hähnchen, Pute, Salami, Schinken, Hack, Bolognese …) → Fleisch.
+4. Fisch-Stichwort (Lachs, Zander, Garnelen …) oder Allergen Fisch, Krebstiere, Weichtiere → Fisch.
+5. Sonst „vermutlich vegetarisch“ (`dietGuess: true`). Auf der Karte steht dann ein grauer Hinweis, weil z. B. Gelatine im Dessert nicht erkennbar ist.
+
+Falsch eingeordnete Gerichte behebst du mit einem zusätzlichen Stichwort in `MEAT` oder `FISH`.
+
 ### Kalorien (Schätzung)
 
 Die API liefert keine Nährwerte (`nutrientValues` ist immer leer). `kcal.js` schätzt die Kalorien deshalb per Faustregel anhand von Stichworten im Namen, z. B. Pizza ≈ 900, Pasta ≈ 700, Curry ≈ 650, Bowl ≈ 600, Pommes ≈ 350, Dessert ≈ 250, Gemüsebeilage ≈ 100. Die Werte werden auf 50 gerundet. Passt kein Stichwort, entscheidet der Preis. Die Salatbar (Preis pro kg) bekommt keinen Wert. **Das sind grobe Richtwerte (±30 %), keine Herstellerangaben.** Neue Gerichte, die falsch eingeordnet werden, behebst du mit einer zusätzlichen Zeile in `RULES`, die Reihenfolge ist dabei wichtig.
@@ -97,6 +110,7 @@ Das Feld im Menü-JSON heißt `kcal: number | null`.
 ```
 server.js          Server + Proxy + Cache (node:http, fetch)
 kcal.js            Kalorien-Faustregeln
+diet.js            Einordnung vegan / vegetarisch / Fisch / Fleisch
 build-static.js    Erzeugt die statische Snapshot-Version in dist/
 .github/workflows/update.yml  Zeitgesteuerter Build + Veröffentlichung auf GitHub Pages
 public/index.html  Markup

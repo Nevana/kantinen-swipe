@@ -45,6 +45,25 @@ const els = {
 // Kategorien (vom Server je Gericht geliefert). Standardfilter: nur Hauptgerichte.
 const CATEGORIES = ['Hauptgericht', 'Suppe', 'Salat', 'Beilage', 'Dessert', 'Snack', 'Getränk'];
 const CATEGORY_PLURAL = { Hauptgericht: 'Hauptgerichte', Suppe: 'Suppen', Salat: 'Salate', Beilage: 'Beilagen', Dessert: 'Desserts', Snack: 'Snacks', Getränk: 'Getränke' };
+// Ernährung: jede Stufe schließt die strengeren ein (vegan ⊂ vegetarisch ⊂ pescetarisch ⊂ alles).
+// diet/dietGuess kommen vom Server (diet.js); fehlt diet (alter Snapshot), zählt das Gericht nur bei „Alles“.
+const DIETS = {
+  alles: { icon: '🍽️', label: 'Alles', hint: 'keine Einschränkung', adj: '', allow: null },
+  pescetarisch: { icon: '🐟', label: 'Pescetarisch', hint: 'vegetarisch oder mit Fisch', adj: 'pescetarischen', allow: ['vegan', 'vegetarisch', 'fisch'] },
+  vegetarisch: { icon: '🥕', label: 'Vegetarisch', hint: 'ohne Fleisch und Fisch', adj: 'vegetarischen', allow: ['vegan', 'vegetarisch'] },
+  vegan: { icon: '🌱', label: 'Vegan', hint: 'rein pflanzlich', adj: 'veganen', allow: ['vegan'] },
+};
+const DIET_KEY = 'swipe-diet';
+function loadDiet() {
+  try {
+    const d = localStorage.getItem(DIET_KEY);
+    return d && DIETS[d] ? d : 'alles';
+  } catch {
+    return 'alles';
+  }
+}
+const dietOk = (d) => !DIETS[state.diet].allow || DIETS[state.diet].allow.includes(d.diet);
+
 const DEFAULT_FILTER = ['Hauptgericht'];
 const FILTER_KEY = 'swipe-filter';
 const categoryOf = (d) => d.category || 'Hauptgericht';
@@ -66,9 +85,10 @@ let snapshot = null; // { generatedAt, dates: [] } im statischen Modus
 const state = {
   date: null,
   menu: null,
-  allDishes: [], // alle Gerichte des Tages, deterministisch gemischt
-  dishes: [], // davon die, die zum Filter passen (Stapel, Fortschritt und Übersicht beziehen sich darauf)
+  allDishes: [], // alle Gerichte des Tages, nach kcal sortiert
+  dishes: [], // davon die, die zu Kategorie- und Ernährungsfilter passen (Stapel, Fortschritt und Übersicht beziehen sich darauf)
   filter: loadFilter(),
+  diet: loadDiet(),
   decisions: {}, // key -> 'like' | 'dislike' (Einfügereihenfolge = Verlauf für Undo)
   view: null,
   loadToken: 0,
@@ -214,13 +234,13 @@ function showSnapshotNote(menu) {
 // ---------- Filter ----------
 function applyFilter() {
   const on = new Set(state.filter);
-  state.dishes = state.allDishes.filter((d) => on.has(categoryOf(d)));
+  state.dishes = state.allDishes.filter((d) => on.has(categoryOf(d)) && dietOk(d));
   renderCatStrip();
 }
 
 function renderCatStrip() {
   const counts = {};
-  for (const d of state.allDishes) counts[categoryOf(d)] = (counts[categoryOf(d)] || 0) + 1;
+  for (const d of state.allDishes) if (dietOk(d)) counts[categoryOf(d)] = (counts[categoryOf(d)] || 0) + 1;
   els.catStrip.textContent = '';
   // „Alle“: öffnet die ungefilterte Tagesübersicht als Kacheln
   const all = el('button', 'cat-btn all-btn');
@@ -231,7 +251,18 @@ function renderCatStrip() {
   all.append(el('span', null, 'Alle'), el('span', 'cat-count', String(state.allDishes.length)));
   all.setAttribute('aria-label', `Alle ${state.allDishes.length} Gerichte des Tages als Übersicht anzeigen`);
   all.addEventListener('click', openAllSheet);
-  els.catStrip.append(all, el('span', 'cat-sep'));
+  // Ernährung: öffnet ein kleines Auswahlmenü
+  const cur = DIETS[state.diet];
+  const diet = el('button', 'cat-btn diet-btn');
+  diet.type = 'button';
+  diet.id = 'diet-btn';
+  diet.setAttribute('aria-haspopup', 'menu');
+  diet.setAttribute('aria-expanded', 'false');
+  diet.setAttribute('aria-pressed', String(state.diet !== 'alles'));
+  diet.setAttribute('aria-label', `Ernährung: ${cur.label}. Ändern`);
+  diet.append(el('span', 'diet-icon', cur.icon), el('span', null, state.diet === 'alles' ? 'Ernährung' : cur.label), el('span', 'diet-caret', '▾'));
+  diet.addEventListener('click', () => (dietMenu.hidden ? openDietMenu(diet) : closeDietMenu()));
+  els.catStrip.append(all, el('span', 'cat-sep'), diet, el('span', 'cat-sep'));
   for (const c of CATEGORIES) {
     const active = state.filter.includes(c);
     const n = counts[c] || 0;
@@ -276,11 +307,12 @@ function render() {
   if (!state.menu) return;
   if (state.dishes.length === 0) {
     const others = state.allDishes.length > 0;
+    const adj = DIETS[state.diet].adj;
     els.emptyTitle.textContent = others
-      ? `Keine ${state.filter.map((c) => CATEGORY_PLURAL[c]).join(' / ')} an diesem Tag.`
+      ? `Keine ${adj ? adj + ' ' : ''}${state.filter.map((c) => CATEGORY_PLURAL[c]).join(' / ')} an diesem Tag.`
       : 'Für diesen Tag gibt es keine Gerichte.';
     els.emptyText.textContent = others
-      ? 'Oben weitere Kategorien einblenden, um den Rest zu sehen.'
+      ? `Oben ${adj ? 'die Ernährung oder ' : ''}weitere Kategorien ändern, um mehr zu sehen.`
       : 'Wochenende, Feiertag oder der Plan ist noch nicht veröffentlicht.';
     return show('empty');
   }
@@ -330,6 +362,16 @@ function chips(dish, { withLabels = true } = {}) {
   }
   if (withLabels) {
     for (const l of dish.labels) wrap.append(el('span', `chip label ${labelClass(l)}`.trim(), l));
+    // Ernährung, soweit nicht schon als Label der Kantine da
+    const labelled = dish.labels.some((l) => labelClass(l) === 'vegan' || labelClass(l) === 'veg');
+    if (dish.diet === 'fisch') wrap.append(el('span', 'chip label fish', 'Fisch'));
+    else if (!labelled && dish.diet === 'vegan') wrap.append(el('span', 'chip label vegan', 'Vegan'));
+    else if (!labelled && dish.diet === 'vegetarisch' && !dish.dietGuess) wrap.append(el('span', 'chip label veg', 'Vegetarisch'));
+    else if (!labelled && dish.diet === 'vegetarisch' && dish.dietGuess) {
+      const g = el('span', 'chip label guess', 'vermutl. vegetarisch');
+      g.title = 'Nicht von der Kantine markiert. Kein Fleisch oder Fisch im Namen gefunden, ohne Gewähr (z. B. Gelatine).';
+      wrap.append(g);
+    }
   }
   for (const a of dish.allergens) {
     const c = el('span', 'chip allergen', a.code);
@@ -600,9 +642,83 @@ function renderSummary() {
     }
   }
   const what = state.filter.length === 1 ? CATEGORY_PLURAL[state.filter[0]] : 'Gerichten';
-  els.summaryCount.textContent = `${liked.length} von ${total} ${what === 'Hauptgerichte' ? 'Hauptgerichten' : what} geliked`;
+  const adj = DIETS[state.diet].adj;
+  els.summaryCount.textContent = `${liked.length} von ${total} ${adj ? adj + ' ' : ''}${what === 'Hauptgerichte' ? 'Hauptgerichten' : what} geliked`;
   els.undoSummary.hidden = decidedKeys().length === 0;
 }
+
+// ---------- Ernährungs-Menü ----------
+const dietMenu = $('diet-menu');
+function setDiet(key) {
+  closeDietMenu();
+  if (key === state.diet) return;
+  state.diet = key;
+  try {
+    if (key === 'alles') localStorage.removeItem(DIET_KEY);
+    else localStorage.setItem(DIET_KEY, key);
+  } catch {
+    /* ohne Speicher gilt die Wahl bis zum Neuladen */
+  }
+  applyFilter();
+  if (state.menu) render();
+  $('diet-btn')?.focus();
+}
+function openDietMenu(btn) {
+  dietMenu.textContent = '';
+  for (const [key, d] of Object.entries(DIETS)) {
+    const item = el('button', 'diet-item');
+    item.type = 'button';
+    item.setAttribute('role', 'menuitemradio');
+    item.setAttribute('aria-checked', String(key === state.diet));
+    // Anzahl in den aktiven Kategorien, also genau so viele Karten, wie man dann im Stapel hätte
+    const inCats = state.allDishes.filter((x) => state.filter.includes(categoryOf(x)));
+    const n = d.allow ? inCats.filter((x) => d.allow.includes(x.diet)).length : inCats.length;
+    item.append(el('span', 'diet-item-icon', d.icon));
+    const txt = el('span', 'diet-item-text');
+    txt.append(el('span', 'diet-item-label', d.label), el('span', 'diet-item-hint', d.hint));
+    item.append(txt);
+    if (state.allDishes.length) item.append(el('span', 'cat-count', String(n)));
+    item.append(el('span', 'diet-check', key === state.diet ? '✓' : ''));
+    item.addEventListener('click', () => setDiet(key));
+    dietMenu.append(item);
+  }
+  dietMenu.append(el('p', 'diet-note', 'Kantinen-Labels sind lückenhaft. Fleisch und Fisch werden am Namen erkannt, ohne Gewähr.'));
+  dietMenu.hidden = false;
+  const r = btn.getBoundingClientRect();
+  const w = dietMenu.offsetWidth;
+  dietMenu.style.top = `${Math.round(r.bottom + 6)}px`;
+  dietMenu.style.left = `${Math.round(Math.max(8, Math.min(r.left, innerWidth - w - 8)))}px`;
+  btn.setAttribute('aria-expanded', 'true');
+  (dietMenu.querySelector('[aria-checked="true"]') || dietMenu.querySelector('.diet-item')).focus();
+}
+function closeDietMenu() {
+  if (dietMenu.hidden) return;
+  dietMenu.hidden = true;
+  $('diet-btn')?.setAttribute('aria-expanded', 'false');
+}
+document.addEventListener('pointerdown', (e) => {
+  if (!dietMenu.hidden && !dietMenu.contains(e.target) && !e.target.closest('#diet-btn')) closeDietMenu();
+});
+window.addEventListener('resize', closeDietMenu);
+els.catStrip.addEventListener('scroll', closeDietMenu, { passive: true });
+document.addEventListener(
+  'keydown',
+  (e) => {
+    if (dietMenu.hidden) return;
+    const items = [...dietMenu.querySelectorAll('.diet-item')];
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') {
+      closeDietMenu();
+      $('diet-btn')?.focus();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
+    }
+    // solange das Menü offen ist, nicht im Hintergrund swipen/rückgängig machen
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape', 'z', 'Backspace'].includes(e.key)) e.stopPropagation();
+  },
+  true
+);
 
 // ---------- Tagesübersicht: alle Gerichte ungefiltert als Kacheln ----------
 const sheet = {
