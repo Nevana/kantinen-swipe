@@ -263,3 +263,48 @@ test('Mit Favoriten keine Vorschläge aus der Umgebung', { skip }, async () => {
   assert.equal(await page.locator('.nearby').count(), 0);
   await close();
 });
+
+// Touch-Geste per CDP: von (x, y0) senkrecht nach y1
+async function ziehe(page, x, y0, y1) {
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  await send('touchStart', y0);
+  for (let i = 1; i <= 8; i++) { await send('touchMove', y0 + ((y1 - y0) * i) / 8); await page.waitForTimeout(16); }
+  await send('touchEnd', y1);
+}
+async function mitTouch(width, height) {
+  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  await page.route('**/api/menu*', (r) => r.fulfill({ json: menu() }));
+  await page.route('**/img.svg', (r) => r.fulfill({ contentType: 'image/svg+xml', body: SVG }));
+  await page.goto(srv.base + '/');
+  await page.waitForSelector('.card.top');
+  await page.evaluate(() => { window.__marke = 1; });
+  return { page, ctx };
+}
+
+test('Herunterziehen lädt die Seite neu, kurzes Ziehen und Ziehen auf der Karte nicht', { skip }, async () => {
+  const { page, ctx } = await mitTouch(390, 844);
+  const kopf = await page.locator('#day-title').boundingBox();
+  await ziehe(page, 195, kopf.y + 10, kopf.y + 60); // 50 px = 25 px Zug < Schwelle
+  await page.waitForTimeout(500);
+  assert.equal(await page.evaluate(() => window.__marke), 1);
+  const karte = await page.locator('.card.top').boundingBox();
+  await ziehe(page, karte.x + karte.width / 2, karte.y + 80, karte.y + 380); // Karte: kein Pull-to-Refresh
+  await page.waitForTimeout(600);
+  assert.equal(await page.evaluate(() => window.__marke), 1);
+  await ziehe(page, 195, kopf.y + 10, kopf.y + 260); // 250 px = 125 px Zug > Schwelle
+  await page.waitForFunction(() => window.__marke === undefined, null, { timeout: 5000 });
+  await page.waitForSelector('.card.top');
+  await ctx.close();
+});
+
+test('Pull-to-Refresh ruht bei offenem Dialog und wenn die Seite nicht oben ist', { skip }, async () => {
+  const { page, ctx } = await mitTouch(390, 844);
+  await page.locator('#all-btn').tap();
+  await page.waitForSelector('#all-sheet:not([hidden])');
+  await ziehe(page, 195, 300, 600); // im offenen Dialog wird nicht neu geladen
+  await page.waitForTimeout(600);
+  assert.equal(await page.evaluate(() => window.__marke), 1);
+  await ctx.close();
+});

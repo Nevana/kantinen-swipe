@@ -1,5 +1,6 @@
 // Kantinen-Swipe – Vanilla JS, kein Framework.
 import { NEARBY, nearbyUrl } from './nearby.js';
+import './pull-refresh.js';
 
 const SWIPE_THRESHOLD = 100; // px
 const VELOCITY_THRESHOLD = 0.5; // px/ms

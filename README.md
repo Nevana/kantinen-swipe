@@ -123,6 +123,7 @@ build-static.js    Erzeugt die statische Snapshot-Version in dist/
 .github/workflows/update.yml  Zeitgesteuerter Build + Veröffentlichung auf Cloudflare Pages
 public/index.html  Markup
 public/app.js      Swipe-Logik, State, Rendering (Vanilla JS)
+public/pull-refresh.js  Herunterziehen zum Neuladen (Pull-to-Refresh, nur Touch, nicht auf Karten und in Dialogen)
 public/nearby.js   Vorschläge aus der Umgebung (Platz der Republik), erscheinen wenn nichts geliked wurde
 public/styles.css  Styles (mobile first, Hell/Dunkel)
 public/theme-init.js  setzt das gewählte Design vor dem ersten Zeichnen

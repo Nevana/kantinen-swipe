@@ -526,3 +526,17 @@ body.fat .round-btn.nope { opacity: .45; }
 }
 .fat-rain.still .fat-drop { animation: fat-fade 2s ease-in-out var(--delay) both; }
 @keyframes fat-fade { 0%, 100% { opacity: 0; } 30%, 70% { opacity: 1; } }
+
+/* Pull-to-Refresh */
+.ptr {
+  position: fixed; top: 0; left: 50%; z-index: 60;
+  width: 40px; height: 40px; margin-left: -20px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 1.4rem; line-height: 1;
+  background: var(--surface); color: var(--muted); border: 1px solid var(--border); box-shadow: var(--shadow);
+  opacity: 0; pointer-events: none; transform: translateY(var(--ptr-y, -30px)) rotate(var(--ptr-rot, 0deg));
+}
+.ptr.bereit { color: var(--accent); }
+.ptr.zurueck { transition: transform .2s ease, opacity .2s ease; }
+.ptr.laedt { color: var(--accent); animation: ptr-spin .8s linear infinite; }
+@keyframes ptr-spin { to { transform: translateY(var(--ptr-y)) rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ptr.laedt { animation: none; } .ptr.zurueck { transition: none; } }
