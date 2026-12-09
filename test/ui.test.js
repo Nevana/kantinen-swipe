@@ -554,5 +554,35 @@ test('Kategorien: abgewählte Zeile ist nicht grau (nur der Haken zeigt den Zust
   assert.equal(await page.locator('#cat-menu .diet-item').nth(1).getAttribute('aria-checked'), 'false');
   assert.equal(await bg(1), clear, 'abgewählte Zeile bleibt grau');
   assert.equal(await bg(0), clear);
+
+test('Detail über der Übersicht: Esc schließt nur das Detail, Pfeiltasten swipen nicht im Hintergrund', { skip }, async () => {
+  const { page, close } = await open(390);
+  const progress = await page.locator('#progress').textContent();
+  await page.locator('.card.top .card-desc').click();
+  assert.ok(await page.locator('.detail').isVisible());
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Backspace');
+  assert.equal(await page.locator('#progress').textContent(), progress, 'Pfeil swipt hinter dem Detail');
+  await page.keyboard.press('Escape');
+  assert.ok(!(await page.locator('.detail').isVisible()));
+  await page.locator('#all-btn').click();
+  await page.locator('.tile-body').first().click();
+  assert.ok(await page.locator('.detail').isVisible());
+  await page.keyboard.press('Escape');
+  assert.ok(!(await page.locator('.detail').isVisible()));
+  assert.ok(await page.locator('#all-sheet').isVisible(), 'Esc schließt die Übersicht gleich mit');
+  await close();
+});
+
+test('Übersicht: Kachel-Text ist per Tastatur erreichbar und öffnet das Detail, Fokus kehrt zurück', { skip }, async () => {
+  const { page, close } = await open(390);
+  await page.locator('#all-btn').click();
+  const body = page.locator('.tile-body').first();
+  await body.focus();
+  await page.keyboard.press('Enter');
+  assert.ok(await page.locator('.detail').isVisible());
+  await page.keyboard.press('Escape');
+  assert.ok(!(await page.locator('.detail').isVisible()));
+  assert.equal(await page.evaluate(() => document.activeElement.classList.contains('tile-body')), true);
   await close();
 });

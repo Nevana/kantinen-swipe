@@ -535,6 +535,8 @@ body.sheet-open { overflow: hidden; }
 .detail-allergens dd { margin: 0; font-size: .95rem; }
 .card { cursor: pointer; }
 .tile-body.tappable { cursor: pointer; }
+.tile-body.tappable:focus-visible { outline: 3px solid var(--accent-text); outline-offset: -3px; }
+.detail-box:focus { outline: none; } /* Fokus nur programmatisch gesetzt, das Dialogfeld ist kein Bedienelement */
 
 /* ---------- Easter Egg: Fettsack-Modus ---------- */
 .fat-banner {
