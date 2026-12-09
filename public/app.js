@@ -634,7 +634,7 @@ function attachDrag(card, dish) {
 function nearbySection() {
   const sec = el('section', 'nearby');
   sec.append(el('h3', 'nearby-title', 'Stattdessen in der Nähe'));
-  sec.append(el('p', 'muted nearby-sub', 'Rund um den Platz der Republik. Tippen öffnet die Karte.'));
+  sec.append(el('p', 'muted nearby-sub', 'Rund um den Platz der Republik. Kategorie antippen zum Aufklappen.'));
   const items = el('div', 'nearby-list');
   const link = (cls, eintrag) => {
     const a = el('a', cls);
@@ -644,24 +644,27 @@ function nearbySection() {
     return a;
   };
   for (const n of NEARBY) {
-    const box = el('div', 'nearby-item');
-    const a = link('nearby-main', n);
-    a.append(el('span', 'nearby-icon', n.icon));
+    // Auf- und zuklappbar: <details> funktioniert per Touch, Maus und Tastatur ohne eigenen Code.
+    const box = el('details', 'nearby-item');
+    const head = el('summary', 'nearby-main');
+    head.append(el('span', 'nearby-icon', n.icon));
     const txt = el('span', 'nearby-text');
     txt.append(el('span', 'nearby-name', n.name), el('span', 'nearby-art muted', n.art));
-    a.append(txt, el('span', 'nearby-go', '↗'));
-    a.setAttribute('aria-label', `${n.name} (${n.art}) in der Karte öffnen`);
-    box.append(a);
-    if (n.lokale) {
-      const row = el('div', 'nearby-lokale');
-      for (const l of n.lokale) {
-        const c = link('nearby-lokal', l);
-        c.textContent = `${l.name} ↗`;
-        c.setAttribute('aria-label', `${l.name} in der Karte öffnen`);
-        row.append(c);
-      }
-      box.append(row);
+    head.append(txt, el('span', 'nearby-go', '▾'));
+    box.append(head);
+    const body = el('div', 'nearby-body');
+    for (const l of n.lokale || []) {
+      const row = el('div', 'nearby-lokal');
+      row.append(el('strong', null, l.name));
+      if (l.hinweis) row.append(el('span', 'muted', l.hinweis));
+      body.append(row);
     }
+    const a = el('a', 'nearby-map', 'In der Karte suchen ↗');
+    a.href = nearbyUrl(n);
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    body.append(a);
+    box.append(body);
     items.append(box);
   }
   sec.append(items);

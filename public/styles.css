@@ -295,15 +295,14 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 .nearby-item { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
 .nearby-main {
   display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 12px;
-  color: inherit; text-decoration: none;
+  cursor: pointer; list-style: none;
 }
+.nearby-main::-webkit-details-marker { display: none; }
 .nearby-main:hover, .nearby-main:focus-visible { background: var(--chip); }
-.nearby-lokale { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 12px 10px 64px; }
-.nearby-lokal {
-  display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 20px;
-  background: var(--chip); color: inherit; text-decoration: none; font-weight: 600; font-size: .95rem;
-}
-.nearby-lokal:hover, .nearby-lokal:focus-visible { outline: 2px solid var(--like); }
+.nearby-item[open] .nearby-go { transform: rotate(180deg); }
+.nearby-body { display: grid; gap: 8px; padding: 0 12px 12px 64px; }
+.nearby-lokal { display: flex; flex-direction: column; font-size: .95rem; }
+.nearby-map { display: inline-flex; align-items: center; min-height: 40px; color: var(--accent); font-weight: 600; text-decoration: none; }
 .nearby-icon { font-size: 1.6rem; width: 40px; text-align: center; flex: none; }
 .nearby-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .nearby-name { font-weight: 600; }

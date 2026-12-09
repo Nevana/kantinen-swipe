@@ -232,19 +232,23 @@ test('Nichts geliked: Vorschläge aus der Umgebung mit Kartenlinks', { skip }, a
   const { page, close } = await open(390);
   for (let i = 0; i < 9; i++) { await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(350); }
   await page.waitForSelector('#view-summary:not([hidden])');
-  const links = page.locator('.nearby-main');
-  assert.ok((await links.count()) >= 5);
+  const heads = page.locator('.nearby-main');
+  assert.ok((await heads.count()) >= 5);
   const names = await page.locator('.nearby-name').allTextContents();
   assert.ok(names.includes('Asiatisch') && names.includes('Döner Kebab'));
-  // Mia Nudelhaus und Ortison hängen in der Kategorie Asiatisch
-  const lokale = await page.locator('.nearby-item:has(.nearby-name:text-is("Asiatisch")) .nearby-lokal').allTextContents();
-  assert.deepEqual(lokale.map((t) => t.replace(' ↗', '')), ['Mia Nudelhaus', 'Ortison']);
-  assert.match(await page.locator('.nearby-lokal').first().getAttribute('href'), /Mia%20Nudelhaus/);
-  assert.ok((await page.locator('.nearby-lokal').first().boundingBox()).height >= 40);
-  const href = await links.first().getAttribute('href');
-  assert.match(href, /^https:\/\/www\.google\.com\/maps\/search\/.*Platz%20der%20Republik/);
-  assert.equal(await links.first().getAttribute('rel'), 'noopener noreferrer');
-  assert.ok((await links.first().boundingBox()).height >= 40);
+  assert.ok((await heads.first().boundingBox()).height >= 40);
+  // zugeklappt: Inhalt unsichtbar, nach Tippen sichtbar, nochmal Tippen klappt zu
+  const asia = page.locator('.nearby-item:has(.nearby-name:text-is("Asiatisch"))');
+  assert.equal(await asia.locator('.nearby-body').isVisible(), false);
+  await asia.locator('.nearby-main').click();
+  assert.ok(await asia.locator('.nearby-body').isVisible());
+  const lokale = await asia.locator('.nearby-lokal strong').allTextContents();
+  assert.deepEqual(lokale, ['Mia Nudelhaus', 'Ortison']);
+  const map = asia.locator('.nearby-map');
+  assert.match(await map.getAttribute('href'), /^https:\/\/www\.google\.com\/maps\/search\/.*Platz%20der%20Republik/);
+  assert.equal(await map.getAttribute('rel'), 'noopener noreferrer');
+  await asia.locator('.nearby-main').click();
+  assert.equal(await asia.locator('.nearby-body').isVisible(), false);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await close();
 });

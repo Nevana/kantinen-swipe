@@ -3,9 +3,9 @@
 // so bleiben Öffnungszeiten und Lage immer aktuell. Neue Vorschläge einfach hier ergänzen.
 export const NEARBY_ORT = 'Platz der Republik, Frankfurt am Main';
 
-// `lokale` sind konkrete Läden innerhalb der Kategorie, jeder öffnet seine eigene Kartensuche.
+// `lokale` sind konkrete Läden innerhalb der Kategorie, sichtbar nach dem Aufklappen. `hinweis` nur mit geprüfter Angabe (Straße, Entfernung).
 export const NEARBY = [
-  { icon: '🍜', name: 'Asiatisch', art: 'Asiatische Nudeln, Bowls, Wok', suche: 'Asiatisches Restaurant', lokale: [{ name: 'Mia Nudelhaus', suche: 'Mia Nudelhaus' }, { name: 'Ortison', suche: 'Ortison' }] },
+  { icon: '🍜', name: 'Asiatisch', art: 'Asiatische Nudeln, Bowls, Wok', suche: 'Asiatisches Restaurant', lokale: [{ name: 'Mia Nudelhaus' }, { name: 'Ortison' }] },
   { icon: '🥙', name: 'Döner Kebab', art: 'Döner & Orientalisch', suche: 'Döner Kebab' },
   { icon: '🍕', name: 'Pizza', art: 'Italienisch', suche: 'Pizzeria' },
   { icon: '🍣', name: 'Sushi', art: 'Japanisch', suche: 'Sushi' },
