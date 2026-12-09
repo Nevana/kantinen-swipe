@@ -600,6 +600,8 @@ function setStamps(card, dx) {
 }
 
 function flyOut(card, dish, verdict, dy = 0) {
+  // Flugrichtung folgt der Geste, auch im Fettsack-Modus: sonst springt die nach links gezogene Karte nach rechts.
+  const dir = verdict === 'like' ? 1 : -1;
   if (state.fat) {
     if (verdict !== 'like') fatToast(FAT_NOPE[Math.floor(Math.random() * FAT_NOPE.length)]);
     verdict = 'like'; // Ablehnen gibt es nicht
@@ -607,7 +609,6 @@ function flyOut(card, dish, verdict, dy = 0) {
   card.classList.add('flying', 'fly');
   card.classList.remove('top', 'dragging', 'animate');
   card.style.pointerEvents = 'none';
-  const dir = verdict === 'like' ? 1 : -1;
   setStamps(card, dir * SWIPE_THRESHOLD);
   // Reflow, damit die Transition sicher greift
   void card.offsetWidth;

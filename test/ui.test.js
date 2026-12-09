@@ -179,6 +179,20 @@ test('Fettsack-Modus: nur schwerste Gerichte, Nope zählt als Like, nichts im lo
   await close();
 });
 
+test('Fettsack-Modus: nach links gezogene Karte fliegt nach links, kein Sprung nach rechts', { skip }, async () => {
+  const { page, close } = await open(390);
+  await page.keyboard.type('fettsack');
+  await page.waitForSelector('#fat-banner:not([hidden])');
+  await page.waitForSelector('.card.top');
+  await page.keyboard.press('ArrowLeft');
+  const x = await page.evaluate(() => {
+    const c = document.querySelector('.card.flying');
+    return c ? c.style.transform : '';
+  });
+  assert.match(x, /translate\(-150vw/);
+  await close();
+});
+
 test('Fettsack-Modus per 5× Tippen auf das Datum', { skip }, async () => {
   const { page, close } = await open(390);
   for (let i = 0; i < 5; i++) await page.locator('#day-title').click();
