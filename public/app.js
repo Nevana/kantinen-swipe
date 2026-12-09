@@ -1,5 +1,5 @@
 // Kantinen-Swipe – Vanilla JS, kein Framework.
-import { NEARBY, nearbyUrl } from './nearby.js';
+import { NEARBY, nearbyUrl, lokalUrl } from './nearby.js';
 import './pull-refresh.js';
 
 const SWIPE_THRESHOLD = 100; // px
@@ -655,16 +655,22 @@ function nearbySection() {
     box.append(head);
     const body = el('div', 'nearby-body');
     for (const l of n.lokale || []) {
-      const row = el('div', 'nearby-lokal');
-      row.append(el('strong', null, l.name));
+      const row = el('a', 'nearby-lokal');
+      row.href = lokalUrl(l);
+      row.target = '_blank';
+      row.rel = 'noopener noreferrer';
+      row.append(el('strong', null, `${l.name} ↗`));
       if (l.hinweis) row.append(el('span', 'muted', l.hinweis));
+      row.setAttribute('aria-label', `${l.name}${l.hinweis ? ', ' + l.hinweis : ''}, in Google Maps öffnen`);
       body.append(row);
     }
-    const a = el('a', 'nearby-map', 'In der Karte suchen ↗');
-    a.href = nearbyUrl(n);
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    body.append(a);
+    if (!n.lokale?.length) {
+      const a = el('a', 'nearby-map', 'In der Karte suchen ↗');
+      a.href = nearbyUrl(n);
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      body.append(a);
+    }
     box.append(body);
     items.append(box);
   }

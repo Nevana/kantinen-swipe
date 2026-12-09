@@ -92,7 +92,7 @@ In der App wählt eine Filterleiste die Kategorien. **Standard ist „nur Hauptg
 
 ### Vorschläge aus der Umgebung
 
-Hat man am Ende nichts geliked, zeigt die Übersicht unter „Stattdessen in der Nähe“ eine Auswahl an Lokalen und Küchen rund um den Platz der Republik (Asiatisch, Döner, Pizza, Sushi, Burger, Salat, Bäcker). Konkrete Läden hängen in ihrer Kategorie, z. B. Mia Nudelhaus und Ortison unter „Asiatisch“. Jede Kategorie lässt sich aufklappen und enthält die Läden sowie einen Link auf eine Google-Maps-Suche, es gibt bewusst keine festen Adressen, Entfernungen oder Öffnungszeiten. Die Liste steht in `public/nearby.js`, es wird nichts abgefragt oder gespeichert.
+Hat man am Ende nichts geliked, zeigt die Übersicht unter „Stattdessen in der Nähe“ eine Auswahl an Lokalen und Küchen rund um den Platz der Republik (Asiatisch, Döner, Pizza, Sushi, Burger, Salat, Bäcker). Konkrete Läden hängen in ihrer Kategorie, z. B. Mia Nudelhaus und Ortison unter „Asiatisch“. Jede Kategorie lässt sich aufklappen und enthält Läden, die jeweils direkt auf Google Maps verlinken (Suche nach Name und Adresse), es gibt bewusst keine festen Adressen, Entfernungen oder Öffnungszeiten. Die Liste steht in `public/nearby.js`, es wird nichts abgefragt oder gespeichert.
 
 ### Ernährungsform
 

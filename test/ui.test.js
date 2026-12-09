@@ -243,15 +243,20 @@ test('Nichts geliked: Vorschläge aus der Umgebung mit Kartenlinks', { skip }, a
   await asia.locator('.nearby-main').click();
   assert.ok(await asia.locator('.nearby-body').isVisible());
   const lokale = await asia.locator('.nearby-lokal strong').allTextContents();
-  assert.deepEqual(lokale, ['Mia Nudelhaus', 'Ortison']);
-  const map = asia.locator('.nearby-map');
-  assert.match(await map.getAttribute('href'), /^https:\/\/www\.google\.com\/maps\/search\/.*Platz%20der%20Republik/);
-  assert.equal(await map.getAttribute('rel'), 'noopener noreferrer');
+  assert.deepEqual(lokale.map((t) => t.replace(' ↗', '')), ["Aunty Zhong's", 'Mia Nudelhaus', 'Ortison']);
+  const mia = asia.locator('.nearby-lokal', { hasText: 'Mia Nudelhaus' });
+  assert.match(await mia.getAttribute('href'), /^https:\/\/www\.google\.com\/maps\/search\/Mia%20Nudelhaus.*Platz%20der%20Republik/);
+  assert.equal(await mia.getAttribute('rel'), 'noopener noreferrer');
+  assert.ok((await mia.boundingBox()).height >= 40);
   await asia.locator('.nearby-main').click();
   assert.equal(await asia.locator('.nearby-body').isVisible(), false);
   const sushi = page.locator('.nearby-item:has(.nearby-name:text-is("Sushi"))');
   await sushi.locator('.nearby-main').click();
-  assert.match(await sushi.locator('.nearby-lokal').textContent(), /Yaomi.*Mainzer Landstr/);
+  const namiya = sushi.locator('.nearby-lokal');
+  assert.match(await namiya.textContent(), /Namiya Sushi & Bar.*Esslinger Str\. 8/);
+  assert.match(await namiya.getAttribute('href'), /Namiya%20Sushi%20%26%20Bar%20Esslinger%20Str\.%208%2C%20Frankfurt%20am%20Main$/);
+  // jede Kategorie hat jetzt mindestens einen Laden
+  assert.equal(await page.locator('.nearby-item:not(:has(.nearby-lokal))').count(), 0);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await close();
 });
