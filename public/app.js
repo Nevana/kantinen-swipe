@@ -1275,10 +1275,10 @@ applyTheme();
 // ---------- Farbthema (unabhängig von Hell/Dunkel) ----------
 const PALETTE_KEY = 'swipe-palette';
 const PALETTES = [
-  { id: 'classic', label: 'Klassisch', hint: 'Blau und Grün' },
-  { id: 'nordic', label: 'Nordic Earth & Sage', hint: 'Waldgrün, Salbei, Sand' },
-  { id: 'editorial', label: 'Warm Editorial', hint: 'Terrakotta, Olive, Creme' },
-  { id: 'ink', label: 'Architectural Ink', hint: 'Marine, Grün, Schiefer' },
+  { id: 'classic', label: 'Klassisch', hint: 'Blau auf Hellgrau' },
+  { id: 'nordic', label: 'Nordic Earth & Sage', hint: 'Waldgrün auf Sand' },
+  { id: 'editorial', label: 'Warm Editorial', hint: 'Terrakotta auf Creme' },
+  { id: 'ink', label: 'Architectural Ink', hint: 'Marine auf Schiefer' },
 ];
 const paletteMenu = $('palette-menu');
 const paletteBtn = $('palette-btn');

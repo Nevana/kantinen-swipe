@@ -572,13 +572,13 @@ test('Hell/Dunkel schaltet nur zwischen zwei Modi, Farbthema getrennt davon', { 
   const bgClassic = await bg();
   await page.click('#palette-btn');
   assert.equal(await page.locator('#palette-menu .diet-item').count(), 4);
-  // Vorschaupunkte zeigen die echten Farben der Palette (Akzent, Grün, Hintergrund) im aktuellen Hell/Dunkel
+  // Vorschaupunkte zeigen die echten Farben der Palette (Akzent, Akzenttext, Hintergrund) im aktuellen Hell/Dunkel
   const swatchColors = () => page.evaluate(() => {
     const px = (v) => { const d = document.createElement('i'); d.style.background = v; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; };
     return [...document.querySelectorAll('#palette-menu .palette-swatch')].map((sw) => ({
       id: sw.dataset.palette,
       got: [...sw.children].map((i) => getComputedStyle(i).backgroundColor),
-      want: ['--accent', '--like', '--bg'].map((v) => px(getComputedStyle(sw).getPropertyValue(v).trim())),
+      want: ['--accent', '--accent-text', '--bg'].map((v) => px(getComputedStyle(sw).getPropertyValue(v).trim())),
     }));
   });
   const sw1 = await swatchColors();

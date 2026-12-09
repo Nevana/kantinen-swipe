@@ -112,7 +112,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .palette-swatch { display: inline-flex; flex: 0 0 auto; width: 1.5rem; height: 1.5rem; border-radius: 50%; overflow: hidden; border: 1px solid var(--border); }
 .palette-swatch i { flex: 1; }
 .palette-swatch i:nth-child(1) { background: var(--accent); }
-.palette-swatch i:nth-child(2) { background: var(--like); }
+.palette-swatch i:nth-child(2) { background: var(--accent-text); }
 .palette-swatch i:nth-child(3) { background: var(--bg); }
 
 .day-row {
