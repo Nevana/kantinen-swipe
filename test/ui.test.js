@@ -249,6 +249,9 @@ test('Nichts geliked: Vorschläge aus der Umgebung mit Kartenlinks', { skip }, a
   assert.equal(await map.getAttribute('rel'), 'noopener noreferrer');
   await asia.locator('.nearby-main').click();
   assert.equal(await asia.locator('.nearby-body').isVisible(), false);
+  const sushi = page.locator('.nearby-item:has(.nearby-name:text-is("Sushi"))');
+  await sushi.locator('.nearby-main').click();
+  assert.match(await sushi.locator('.nearby-lokal').textContent(), /Yaomi.*Mainzer Landstr/);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await close();
 });
