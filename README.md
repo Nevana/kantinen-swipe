@@ -57,7 +57,7 @@ Intervall oder Zeitfenster ändern: In `update.yml` die Zeile `cron:` (in UTC) u
 ## Bedienung
 
 - Das Datum wählst du oben über die Wochenleiste (Mo–Fr dieser und nächster Woche) oder über die Datumsauswahl. Standard ist heute (Europe/Berlin). Das Datum steht zusätzlich in der URL (`#2026-12-08`).
-- Bewerten: Karte ziehen (Finger/Maus), die Buttons ✗ / ♥ oder die Tasten ← / →. Mit ↶ (bzw. `z`/Backspace) machst du die letzte Bewertung rückgängig.
+- Bewerten: Karte ziehen (Finger/Maus), die Buttons ✗ / ♥ oder die Tasten ← / →. Mit ↶ (bzw. `z`/Backspace) machst du beim Swipen die letzte Bewertung rückgängig. In der Übersicht am Ende gibt es nur „Nochmal swipen“.
 - Die Bewertungen liegen pro Tag in `localStorage` (`swipe:YYYY-MM-DD`). **Reset** löscht nach einer Rückfrage die Bewertungen des gewählten Tages. Die Rückfrage ist ein eigener Dialog statt `confirm()`, weil eingebettete Seiten `confirm()` blockieren.
 - **Ernährung:** Der Knopf „🍽️ Ernährung ▾“ in der Filterleiste öffnet ein Menü mit Alles, Pescetarisch (vegetarisch oder Fisch), Vegetarisch und Vegan. Die Zahlen zeigen, wie viele Gerichte in den aktiven Kategorien übrig bleiben. Die Wahl wird gespeichert (`swipe-diet`) und wirkt auf Stapel, Kategorie-Zähler und Übersicht, nicht auf „Alle“.
 - **Alle Gerichte auf einen Blick:** Der Knopf „▦ Alle“ vorne in der Filterleiste öffnet eine Vollbild-Übersicht mit allen Gerichten des Tages als Kacheln, unabhängig vom Filter. Sie ist nach Kategorien gruppiert und nach Kalorien sortiert. Bereits bewertete Gerichte tragen ♥ oder ✕, abgelehnte sind ausgegraut. Schließen mit ✕ oder Esc.
