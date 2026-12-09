@@ -66,9 +66,23 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .theme-btn:active { transform: scale(.94); }
 
+.day-row {
+  display: flex; align-items: flex-start; gap: 6px;
+  max-width: 720px; margin: 8px auto 0;
+}
+/* Standort: gleiche Form und Höhe wie eine Tages-Kachel, steht links neben den Tagen (Ort + Tag bestimmen, was angezeigt wird) */
+.loc-btn {
+  flex: 0 0 auto; min-width: 50px; min-height: 41px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 4px 6px; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--bg); color: var(--text); line-height: 1.15;
+}
+.loc-btn:active { transform: scale(.96); }
+.loc-pin { font-size: .7rem; line-height: 1.15; }
+.loc-name { font-size: .85rem; font-weight: 700; white-space: nowrap; }
 .day-strip {
-  display: flex; gap: 6px; overflow-x: auto;
-  max-width: 720px; margin: 8px auto 0; padding-bottom: 4px;
+  flex: 1 1 auto; min-width: 0;
+  display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;
   scrollbar-width: none;
 }
 .day-strip::-webkit-scrollbar { display: none; }
@@ -367,6 +381,7 @@ button, .day-btn, .round-btn { touch-action: manipulation; -webkit-user-select: 
   scrollbar-width: none;
 }
 .cat-strip::-webkit-scrollbar { display: none; }
+.cat-strip.more { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
 .cat-btn {
   flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px;
   border: 1px solid var(--border); border-radius: 999px;
@@ -461,7 +476,7 @@ body.sheet-open { overflow: hidden; }
 .tile-meta .chip { font-size: .66rem; padding: 2px 6px; }
 
 /* ---------- Ernährungs-Filter ---------- */
-.diet-btn, .loc-btn { color: var(--text); }
+.diet-btn { color: var(--text); }
 .diet-icon { font-size: .9rem; line-height: 1; }
 .diet-caret { font-size: .65rem; opacity: .7; margin-left: -2px; }
 .diet-btn[aria-pressed="true"] { background: var(--like); border-color: var(--like); color: #fff; }

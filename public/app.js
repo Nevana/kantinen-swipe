@@ -69,8 +69,8 @@ const dietOk = (d) => !DIETS[state.diet].allow || DIETS[state.diet].allow.includ
 // ---------- Standort ----------
 // Muss zu locations.js passen. Standort wählbar statt per GPS: wer zu Hause ist oder woanders arbeitet, will trotzdem „seine“ Kantine sehen.
 const LOCATIONS = [
-  { id: 'ffm', name: 'Frankfurt', lat: 50.1109, lon: 8.6821 },
-  { id: 'dus', name: 'Düsseldorf', lat: 51.2277, lon: 6.7735 },
+  { id: 'ffm', name: 'Frankfurt', short: 'FFM', lat: 50.1109, lon: 8.6821 },
+  { id: 'dus', name: 'Düsseldorf', short: 'DUS', lat: 51.2277, lon: 6.7735 },
 ];
 const LOCATION_KEY = 'swipe-location';
 // Gespeichert wird nur die manuelle Wahl. Ohne sie gilt Frankfurt, bis die Standorterkennung (unten) etwas anderes findet.
@@ -104,13 +104,15 @@ function detectLocation() {
       const id = nearestLocation(coords.latitude, coords.longitude);
       if (storedLocation() || id === state.location) return; // inzwischen manuell gewählt oder schon richtig
       state.location = id;
+      renderLocBtn();
       load();
     },
     () => {},
     { timeout: 8000, maximumAge: 60 * 60 * 1000, enableHighAccuracy: false }
   );
 }
-const locationName = (id) => (LOCATIONS.find((x) => x.id === id) || LOCATIONS[0]).name;
+const locationOf = (id) => LOCATIONS.find((x) => x.id === id) || LOCATIONS[0];
+const locationName = (id) => locationOf(id).name;
 // „Frankfurt Pavillon“ -> „Pavillon“: der Standort steht ohnehin im Standort-Chip
 const shortName = (n) => n.replace(/^(Frankfurt|Düsseldorf) /, '');
 
@@ -343,16 +345,7 @@ function renderCatStrip() {
   diet.setAttribute('aria-label', `Ernährung: ${cur.label}. Ändern`);
   diet.append(el('span', 'diet-icon', cur.icon), el('span', null, state.diet === 'alles' ? 'Ernährung' : cur.label), el('span', 'diet-caret', '▾'));
   diet.addEventListener('click', () => (dietMenu.hidden ? openDietMenu(diet) : closeDietMenu()));
-  // Standort: öffnet ein kleines Auswahlmenü, steht ganz vorn, weil er bestimmt, was überhaupt angezeigt wird
-  const loc = el('button', 'cat-btn loc-btn');
-  loc.type = 'button';
-  loc.id = 'loc-btn';
-  loc.setAttribute('aria-haspopup', 'menu');
-  loc.setAttribute('aria-expanded', 'false');
-  loc.setAttribute('aria-label', `Standort: ${locationName(state.location)}. Ändern`);
-  loc.append(el('span', 'diet-icon', '📍'), el('span', null, locationName(state.location)), el('span', 'diet-caret', '▾'));
-  loc.addEventListener('click', () => (locMenu.hidden ? openLocMenu(loc) : closeLocMenu()));
-  els.catStrip.append(loc, el('span', 'cat-sep'), all, el('span', 'cat-sep'), diet, el('span', 'cat-sep'));
+  els.catStrip.append(all, el('span', 'cat-sep'), diet, el('span', 'cat-sep'));
   for (const c of CATEGORIES) {
     const active = state.filter.includes(c);
     const n = counts[c] || 0;
@@ -365,7 +358,16 @@ function renderCatStrip() {
     b.addEventListener('click', () => toggleCategory(c));
     els.catStrip.append(b);
   }
+  updateStripFade();
 }
+
+// Verlauf am rechten Rand, solange die Filterleiste weiter nach rechts läuft: zeigt, dass es daneben noch mehr Filter gibt.
+function updateStripFade() {
+  const s = els.catStrip;
+  s.classList.toggle('more', s.scrollWidth - s.clientWidth - s.scrollLeft > 4);
+}
+els.catStrip.addEventListener('scroll', updateStripFade, { passive: true });
+window.addEventListener('resize', updateStripFade);
 
 function toggleCategory(c) {
   if (state.filter.includes(c)) {
@@ -889,16 +891,27 @@ document.addEventListener(
 
 // ---------- Standort-Menü ----------
 const locMenu = $('loc-menu');
+const locBtn = $('loc-btn');
+// Knopf links neben den Tagen: Kürzel (FFM/DUS) statt voller Name, damit er so schmal wie eine Tages-Kachel bleibt
+function renderLocBtn() {
+  const l = locationOf(state.location);
+  $('loc-name').textContent = `${l.short} ▾`;
+  locBtn.setAttribute('aria-label', `Standort: ${l.name}. Ändern`);
+  locBtn.title = l.name;
+}
+renderLocBtn();
+locBtn.addEventListener('click', () => (locMenu.hidden ? openLocMenu(locBtn) : closeLocMenu()));
 function setLocation(id) {
   closeLocMenu();
-  if (id === state.location) return $('loc-btn')?.focus();
+  if (id === state.location) return locBtn.focus();
   state.location = id;
+  renderLocBtn();
   try {
     localStorage.setItem(LOCATION_KEY, id);
   } catch {
     /* ohne Speicher gilt die Wahl bis zum Neuladen */
   }
-  load().then(() => $('loc-btn')?.focus());
+  load().then(() => locBtn.focus());
 }
 function openLocMenu(btn) {
   closeDietMenu();
@@ -927,7 +940,7 @@ function openLocMenu(btn) {
 function closeLocMenu() {
   if (locMenu.hidden) return;
   locMenu.hidden = true;
-  $('loc-btn')?.setAttribute('aria-expanded', 'false');
+  locBtn.setAttribute('aria-expanded', 'false');
 }
 document.addEventListener('pointerdown', (e) => {
   if (!locMenu.hidden && !locMenu.contains(e.target) && !e.target.closest('#loc-btn')) closeLocMenu();
@@ -942,7 +955,7 @@ document.addEventListener(
     const i = items.indexOf(document.activeElement);
     if (e.key === 'Escape') {
       closeLocMenu();
-      $('loc-btn')?.focus();
+      locBtn.focus();
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();

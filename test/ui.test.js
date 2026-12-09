@@ -345,11 +345,17 @@ test('Standort: Standard Frankfurt, Wechsel auf Düsseldorf lädt neu und merkt 
   const { page, requests, close } = await openLoc(390);
   assert.deepEqual(requests, ['ffm']);
   const chip = page.locator('#loc-btn');
-  assert.match(await chip.textContent(), /Frankfurt/);
-  // gleiche Größe wie die Nachbar-Chips in der Leiste (alle Chips dort sind 28 px hoch)
-  const [b, d] = [await chip.boundingBox(), await page.locator('#diet-btn').boundingBox()];
-  assert.equal(b.height, d.height);
-  assert.ok(b.width >= 40);
+  assert.match(await chip.textContent(), /FFM/);
+  assert.equal(await chip.getAttribute('aria-label'), 'Standort: Frankfurt. Ändern');
+  // steht links neben den Tagen (nicht in der Filterleiste), Tap-Ziel mindestens 40 px
+  const [b, day] = [await chip.boundingBox(), await page.locator('.day-btn').first().boundingBox()];
+  assert.ok(b.height >= 40 && b.width >= 40, 'Tap-Ziel zu klein');
+  assert.ok(b.x < day.x, 'Standort nicht links neben den Tagen');
+  assert.equal(await page.locator('#cat-strip #loc-btn').count(), 0);
+  // die Kategorien sind neben „Alle“ und „Ernährung“ schon sichtbar angeschnitten: man sieht, dass es mehr Filter gibt
+  const firstCat = await page.locator('#cat-strip .cat-btn:not(.all-btn):not(.diet-btn)').first().boundingBox();
+  assert.ok(firstCat.x < 390 - 80, `Kategorien kaum sichtbar (x=${firstCat.x})`);
+  assert.equal(await page.evaluate(() => document.querySelector('#cat-strip').classList.contains('more')), true, 'kein Verlauf-Hinweis');
   await chip.click();
   const items = page.locator('#loc-menu .diet-item');
   assert.deepEqual(await items.locator('.diet-item-label').allTextContents(), ['Frankfurt', 'Düsseldorf']);
@@ -360,7 +366,8 @@ test('Standort: Standard Frankfurt, Wechsel auf Düsseldorf lädt neu und merkt 
   await page.waitForFunction(() => document.querySelector('.card.top .card-name')?.textContent.includes('Düsseldorf'));
   assert.deepEqual(requests, ['ffm', 'dus']);
   assert.equal(await page.evaluate(() => localStorage.getItem('swipe-location')), 'dus');
-  assert.match(await page.locator('#loc-btn').textContent(), /Düsseldorf/);
+  assert.match(await page.locator('#loc-btn').textContent(), /DUS/);
+  assert.equal(await page.locator('#loc-btn').getAttribute('aria-label'), 'Standort: Düsseldorf. Ändern');
   assert.equal(await page.locator('#loc-menu').isHidden(), true);
   // Kantinenname ohne Standort-Präfix, kein seitliches Scrollen
   assert.equal((await page.locator('.card.top .badge').textContent()).trim(), 'Betriebsrestaurant');
@@ -369,7 +376,8 @@ test('Standort: Standard Frankfurt, Wechsel auf Düsseldorf lädt neu und merkt 
   await page.reload();
   await page.waitForSelector('.card.top');
   assert.equal(requests.at(-1), 'dus');
-  assert.match(await page.locator('#loc-btn').textContent(), /Düsseldorf/);
+  assert.match(await page.locator('#loc-btn').textContent(), /DUS/);
+  assert.equal(await page.locator('#loc-btn').getAttribute('aria-label'), 'Standort: Düsseldorf. Ändern');
   await close();
 });
 
@@ -418,7 +426,7 @@ test('Standort-Chip: kein Überlauf und Menü sichtbar von 320 bis 1024 px', { s
 test('Standort-Erkennung: nächste Kantine beim ersten Besuch, sonst Frankfurt, manuelle Wahl gewinnt', { skip }, async () => {
   // in Düsseldorf: erst Frankfurt, dann automatisch Düsseldorf, nichts gespeichert
   const a = await openLoc(390, { geo: { latitude: 51.23, longitude: 6.78 } });
-  await a.page.waitForFunction(() => document.querySelector('#loc-btn').textContent.includes('Düsseldorf'));
+  await a.page.waitForFunction(() => document.querySelector('#loc-btn').textContent.includes('DUS'));
   assert.equal(a.requests.at(-1), 'dus');
   assert.equal(await a.page.evaluate(() => localStorage.getItem('swipe-location')), null);
   await a.close();
@@ -431,12 +439,12 @@ test('Standort-Erkennung: nächste Kantine beim ersten Besuch, sonst Frankfurt, 
   assert.deepEqual(c.requests, ['ffm']);
   await c.page.locator('#loc-btn').click();
   await c.page.locator('#loc-menu .diet-item').nth(1).click();
-  await c.page.waitForFunction(() => document.querySelector('#loc-btn').textContent.includes('Düsseldorf'));
+  await c.page.waitForFunction(() => document.querySelector('#loc-btn').textContent.includes('DUS'));
   assert.equal(c.requests.at(-1), 'dus');
   await c.close();
   // gespeicherte manuelle Wahl (Frankfurt) schlägt die Erkennung in Düsseldorf
   const d = await openLoc(390, { stored: 'ffm', geo: { latitude: 51.23, longitude: 6.78 } });
   assert.deepEqual(d.requests, ['ffm']);
-  assert.match(await d.page.locator('#loc-btn').textContent(), /Frankfurt/);
+  assert.match(await d.page.locator('#loc-btn').textContent(), /FFM/);
   await d.close();
 });
