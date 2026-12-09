@@ -819,8 +819,11 @@ test('Kurzanleitung: kommt beim ersten Besuch genau einmal und blockiert das Swi
   assert.equal(await page.evaluate(() => localStorage.getItem('swipe-intro')), '1');
   await page.keyboard.press('ArrowRight');
   assert.equal(await page.textContent('#progress'), '1 / 9', 'Pfeiltaste hat im Hintergrund gewischt');
-  await page.keyboard.press('Escape');
+  await page.click('#intro-ok');
   assert.ok(!(await page.locator('#intro').isVisible()));
+  assert.ok((await page.locator('.burst .burst-item').count()) >= 20, 'keine Essens-Explosion nach „Los geht\'s“');
+  await page.waitForTimeout(2300);
+  assert.equal(await page.locator('.burst').count(), 0, 'Explosion bleibt im DOM');
   await page.reload();
   await page.waitForSelector('.card.top');
   assert.ok(!(await page.locator('#intro').isVisible()), 'Kurzanleitung kam ein zweites Mal');

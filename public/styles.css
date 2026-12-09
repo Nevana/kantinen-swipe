@@ -623,6 +623,20 @@ body.fat .round-btn.nope { opacity: .45; }
 .fat-rain.still .fat-drop { animation: fat-fade 2s ease-in-out var(--delay) both; }
 @keyframes fat-fade { 0%, 100% { opacity: 0; } 30%, 70% { opacity: 1; } }
 
+/* Essens-Explosion nach „Los geht's“ */
+.burst { position: fixed; inset: 0; z-index: 110; overflow: hidden; pointer-events: none; }
+.burst-item {
+  position: absolute; line-height: 1; margin: -.5em 0 0 -.5em; will-change: transform, opacity;
+  animation: burst-fly var(--dur) cubic-bezier(.1, .7, .3, 1) both;
+}
+@keyframes burst-fly {
+  from { transform: translate(0, 0) scale(.3); opacity: 1; }
+  70% { opacity: 1; }
+  to { transform: translate(var(--dx), var(--dy)) rotate(var(--spin)) scale(1); opacity: 0; }
+}
+.burst.still .burst-item { animation: burst-still 1.2s ease-in-out both; transform: translate(calc(var(--dx) * .3), calc(var(--dy) * .3)); }
+@keyframes burst-still { 0%, 100% { opacity: 0; } 30%, 70% { opacity: 1; } }
+
 /* Pull-to-Refresh */
 .ptr {
   position: fixed; top: 0; left: 50%; z-index: 60;

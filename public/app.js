@@ -1534,6 +1534,31 @@ $('day-title').addEventListener('click', () => {
   if (fatTaps >= 5) { fatTaps = 0; setFat(!state.fat); }
 });
 
+// ---------- Essens-Explosion beim Start ----------
+// Reine Dekoration, aus dem Knopf heraus. Bei „weniger Bewegung“ fliegt nichts, die Emojis blenden nur kurz ein und aus.
+const BURST_FOOD = ['🍕', '🍔', '🌭', '🍟', '🌮', '🌯', '🥗', '🍝', '🍜', '🍣', '🍛', '🥙', '🥨', '🥐', '🥪', '🍳', '🥩', '🍗', '🥕', '🍅', '🥦', '🍎', '🍌', '🍓', '🍰', '🍩', '🍪', '🧀', '🍞', '🥟'];
+function foodBurst(x, y) {
+  const still = !!matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const box = el('div', 'burst' + (still ? ' still' : ''));
+  box.setAttribute('aria-hidden', 'true');
+  const n = 36;
+  for (let i = 0; i < n; i++) {
+    const f = el('span', 'burst-item', BURST_FOOD[Math.floor(Math.random() * BURST_FOOD.length)]);
+    const ang = (i / n) * Math.PI * 2 + Math.random() * 0.4;
+    const dist = 90 + Math.random() * Math.max(140, Math.min(innerWidth, innerHeight) * 0.55);
+    f.style.left = `${x}px`;
+    f.style.top = `${y}px`;
+    f.style.fontSize = `${22 + Math.random() * 22}px`;
+    f.style.setProperty('--dx', `${Math.cos(ang) * dist}px`);
+    f.style.setProperty('--dy', `${Math.sin(ang) * dist + 40}px`); // etwas nach unten gezogen wie von Schwerkraft
+    f.style.setProperty('--spin', `${(Math.random() < 0.5 ? -1 : 1) * (120 + Math.random() * 420)}deg`);
+    f.style.setProperty('--dur', `${0.9 + Math.random() * 0.7}s`);
+    box.append(f);
+  }
+  document.body.append(box);
+  setTimeout(() => box.remove(), 2000);
+}
+
 // ---------- Kurzanleitung beim ersten Besuch ----------
 // Kommt genau einmal: der Schlüssel wird schon beim Anzeigen gesetzt, nicht erst beim Schließen.
 const INTRO_KEY = 'swipe-intro';
@@ -1559,7 +1584,11 @@ function showIntro() {
     if (e.key === 'Escape') { e.stopPropagation(); close(); }
     else if (['ArrowLeft', 'ArrowRight', 'z', 'Backspace'].includes(e.key)) e.stopPropagation(); // nicht im Hintergrund swipen
   };
-  ok.addEventListener('click', close);
+  ok.addEventListener('click', () => {
+    const r = ok.getBoundingClientRect();
+    foodBurst(r.left + r.width / 2, r.top + r.height / 2);
+    close();
+  });
   box.addEventListener('click', backdrop);
   document.addEventListener('keydown', key, true);
 }
