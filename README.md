@@ -88,7 +88,7 @@ Intervall oder Zeitfenster ändern: In `update.yml` die Zeile `cron:` (in UTC) u
 
 - Verworfen werden: Einträge ohne `articleDetail` (leere Slots), Einträge mit `isPageBreak` und Einträge mit `isRefund` (Recup-Pfand).
 - Angezeigt wird `articleDetail.name` (getrimmt). Wiederholt die Beschreibung den Namen, wird dieser Teil abgeschnitten. **Düsseldorf** ist anders: Dort ist `name` nur der Kassen-Slot („Kochstudio Mittwoch KW50“), das eigentliche Gericht steht in `guestDescription`. Für Restaurants mit `dishFromDescription` (siehe `locations.js`) wird deshalb diese Beschreibung zum Namen. Dieselbe Suppe in zwei Größen („Suppe klein“/„Suppe Groß“) bekommt die Größe als Zusatz, z. B. „Tomatencreme Suppe (klein)“.
-- Preise kommen pro Bistro und Tag aus `POST /Articles/v1/price` (Preisstufe intern/extern) und werden auf Cent gerundet.
+- Preise kommen pro Bistro und Tag aus `POST /Articles/v1/price` (Preisstufe intern/extern) und werden auf Cent gerundet. Die Preisstufe für extern ist je Standort verschieden: Frankfurt nutzt „Intern zuzüglich 100% Aufschlag Absolut“, in Düsseldorf liefert genau diese Stufe nur den internen Preis, dort gilt „Intern zuzüglich 67% Aufschlag absolut“ (`priceExternLevel` in `locations.js`). Die Stufen-IDs stehen unter `GET /Configuration/v1/priceLevels?restaurantId=…`.
 - **Ruhetage:** Dauerartikel wie Salatbar, Obstsalat oder monatsweise eingetragene Pommes frites (Gültigkeit > 14 Tage; Tagesgerichte gelten höchstens etwa 7 Tage) liefert die API an *jedem* Tag, auch an Wochenenden und Feiertagen. Hat ein Bistro an einem Tag ausschließlich solche Dauerartikel, gilt es als geschlossen und liefert keine Gerichte.
 
 ### Kategorien & Filter

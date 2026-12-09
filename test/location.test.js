@@ -26,6 +26,7 @@ const DUS_ENTRIES = [
 const FFM_ENTRIES = [entry('f1', 'Pasta 1 BR / F', detail(11, 'Linguine | Pesto', 'Linguine | Pesto | Pinienkerne'))];
 
 const upstreamCalls = [];
+const priceBodies = [];
 let fake, srv;
 before(async () => {
   fake = http.createServer((req, res) => {
@@ -34,7 +35,17 @@ before(async () => {
     const json = (o) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
     if (m) return json(m[2] === DUS.id ? (m[1] === String(DUS.screenId) ? DUS_ENTRIES : []) : m[2] === FFM.id ? FFM_ENTRIES : []);
     if (req.url.startsWith('/DigitalSignage/v1/allergens')) return json([{ id: 62, name: 'Vegetarisch', shortName: 'Veg' }]);
-    if (req.url.startsWith('/Articles/v1/price')) return json([]);
+    if (req.url.startsWith('/Articles/v1/price')) {
+      // wie die echte API: nur in Düsseldorf liefert die 100-%-absolut-Stufe den internen Preis, dort zählt die 67-%-absolut-Stufe
+      let body = '';
+      req.on('data', (c) => (body += c)).on('end', () => {
+        const { priceLevel_IDs: levels, article_IDs: ids } = JSON.parse(body);
+        priceBodies.push(levels);
+        const price = { 'b680b207-350a-4fec-9d52-d4dfae818161': 5, '5c59f946-72ba-4d12-8ab0-93be98457401': req.url.includes(DUS.id) ? 5 : 10, '46483977-5647-4cdc-bd23-d6b134f1972e': req.url.includes(DUS.id) ? 8.35 : 5 };
+        json(ids.flatMap((article_ID) => levels.map((priceLevel_ID) => ({ article_ID, priceLevel_ID, grossPrice: price[priceLevel_ID] }))));
+      });
+      return;
+    }
     res.writeHead(404).end();
   });
   await new Promise((r) => fake.listen(0, '127.0.0.1', r));
@@ -115,4 +126,13 @@ test('/api/image erlaubt auch das Düsseldorfer Restaurant (Whitelist), nicht fr
   const r = await fetch(`${srv.base}/api/image/${DUS.id}/1`);
   assert.equal(r.status, 404); // Whitelist ok, Fake-API liefert kein Bild
   assert.equal((await fetch(`${srv.base}/api/image/43AE11E4-755F-4334-B2A8-22BBE899F883/1`)).status, 400); // Hannover Kaffeeautomat: nicht freigegeben
+});
+
+test('Externe Preise: Düsseldorf nutzt die 67-%-Stufe, Frankfurt die 100-%-Stufe', async () => {
+  const dus = await menu('&location=dus');
+  assert.ok(dus.dishes.length > 0);
+  assert.ok(dus.dishes.every((d) => d.priceIntern === 5 && d.priceExtern === 8.35), JSON.stringify(dus.dishes.map((d) => [d.priceIntern, d.priceExtern])));
+  const ffm = await menu('&location=ffm');
+  assert.ok(ffm.dishes.every((d) => d.priceIntern === 5 && d.priceExtern === 10));
+  assert.ok(priceBodies.some((l) => l.includes('46483977-5647-4cdc-bd23-d6b134f1972e')));
 });

@@ -138,12 +138,13 @@ async function loadRestaurant(r, date, allergens) {
   if (items.length === 0) return [];
   if (items.every((e) => isPermanent(e.article.articleDetail))) return []; // kein Tagesangebot -> geschlossen
 
+  const externLevel = r.priceExternLevel || PRICE_EXTERN;
   const articleIds = [...new Set(items.map((e) => e.article_ID || e.article.id))];
   let prices = [];
   try {
     prices = await upstream(`/Articles/v1/price?restaurantId=${r.id}`, {
       method: 'POST',
-      body: { priceLevel_IDs: [PRICE_INTERN, PRICE_EXTERN], article_IDs: articleIds, date: `${date}T00:00:00` },
+      body: { priceLevel_IDs: [PRICE_INTERN, externLevel], article_IDs: articleIds, date: `${date}T00:00:00` },
     });
   } catch {
     // Preise fehlen dann einfach
@@ -153,7 +154,7 @@ async function loadRestaurant(r, date, allergens) {
     if (typeof p.grossPrice !== 'number') continue;
     const e = priceMap.get(p.article_ID) || {};
     if (p.priceLevel_ID === PRICE_INTERN) e.intern = round2(p.grossPrice);
-    if (p.priceLevel_ID === PRICE_EXTERN) e.extern = round2(p.grossPrice);
+    if (p.priceLevel_ID === externLevel) e.extern = round2(p.grossPrice);
     priceMap.set(p.article_ID, e);
   }
 
