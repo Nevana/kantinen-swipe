@@ -52,15 +52,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
   display: flex; align-items: center; gap: 8px;
   max-width: 720px; margin: 0 auto;
 }
-.title { font-size: .8rem; line-height: 1.05; margin: 0; flex: 0 0 auto; white-space: nowrap; letter-spacing: -.01em; display: flex; align-items: center; gap: 7px; }
-.title-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.title { margin: 0; flex: 1; white-space: nowrap; letter-spacing: -.01em; display: flex; align-items: center; gap: 7px; }
+.title-text { font-weight: 800; font-size: 1rem; letter-spacing: -.01em; }
 .logo { display: block; width: 30px; height: 30px; border-radius: 8px; flex: 0 0 auto; }
-#date-input {
-  flex: 1; font: inherit; font-size: .9rem;
-  padding: 6px 8px; border-radius: 10px;
-  border: 1px solid var(--border); background: var(--bg); color: var(--text);
-  min-width: 0; max-width: none;
-}
 .reset-btn {
   flex: 0 0 auto; width: 34px; height: 34px; padding: 0;
   border: 1px solid var(--border); border-radius: 10px;
@@ -334,10 +328,7 @@ button, .day-btn, .round-btn { touch-action: manipulation; -webkit-user-select: 
 @media (max-width: 360px) {
   .title { flex: 0 0 auto; }
   .logo { width: 28px; height: 28px; border-radius: 7px; }
-  #date-input { font-size: .8rem; padding: 6px 4px; }
-  .theme-btn { width: 30px; height: 30px; font-size: .9rem; }
-}
-
+  
 /* ---------- Kategorie-Filter ---------- */
 .cat-strip {
   display: flex; gap: 6px; overflow-x: auto;
