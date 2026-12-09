@@ -300,7 +300,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent-text
 .fav-meta .chip { font-size: .66rem; padding: 2px 6px; }
 .fav-remove {
   flex: 0 0 auto; border: none; background: none; color: var(--muted);
-  width: 36px; height: 36px; border-radius: 50%; font-size: 1.1rem;
+  width: 44px; height: 44px; border-radius: 50%; font-size: 1.1rem;
 }
 .fav-remove:hover { background: var(--chip); color: var(--nope); }
 .summary-empty {
@@ -422,7 +422,7 @@ body.sheet-open { overflow: hidden; }
 .sheet-title { margin: 0; font-size: 1.15rem; }
 .sheet-sub { margin: 2px 0 0; font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sheet-close {
-  flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%;
+  flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%;
   border: none; background: var(--chip); font-size: 1rem;
 }
 .sheet-close:active { transform: scale(.94); }
@@ -491,7 +491,7 @@ body.sheet-open { overflow: hidden; }
 .diet-item {
   display: flex; align-items: center; gap: 10px; width: 100%;
   border: none; background: none; text-align: left;
-  padding: 9px 10px; border-radius: 10px;
+  padding: 9px 10px; border-radius: 10px; min-height: 44px;
 }
 .diet-item:focus-visible { background: var(--chip); outline: 3px solid var(--accent-text); outline-offset: -3px; }
 /* Hover nur mit Maus: auf Touch bleibt :hover nach dem Tippen hängen und die abgewählte Zeile bliebe grau */
