@@ -6,7 +6,7 @@ name: Speiseplan aktualisieren
 on:
   schedule:
     # Nicht zur vollen Viertelstunde: GitHub lässt solche Läufe unter Last oft ausfallen.
-    - cron: '1,16,37,54 5-16 * * 1-5'
+    - cron: '7,22,37,52 7-18 * * 1-5'
   workflow_dispatch: # manuell: Actions → „Speiseplan aktualisieren“ → Run workflow
   push:
     branches: [main]
