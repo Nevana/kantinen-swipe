@@ -59,8 +59,8 @@ Intervall oder Zeitfenster ändern: In `update.yml` nur die Zeile `cron:` (in UT
 
 Der Zeitplan von GitHub (`schedule:`) startet verspätet oder gar nicht. Deshalb stößt ein Cloudflare Worker (kostenloser Tarif) den Workflow per API an (`workflow_dispatch`). Die `cron:`-Zeile in `update.yml` bleibt als Rückfall. Doppelte Läufe verhindert `concurrency`.
 
-- **Dateien:** `scheduler/worker.js` (ein `scheduled`-Handler, keine öffentliche URL) und `scheduler/wrangler.toml` (Cron, Repo, Workflow, Branch). Der Cron steht dort (UTC), Standard Mo–Fr 7–14 Uhr alle 15 Minuten.
-- **Secret `GITHUB_TOKEN`:** fine-grained Personal Access Token, nur für dieses Repository, Berechtigung *Actions: Read and write*, mit Ablaufdatum. Er liegt nur als Worker-Secret bei Cloudflare, nicht im Repo.
+- **Dateien:** `scheduler/worker.js` (ein `scheduled`-Handler, keine öffentliche URL) und `scheduler/wrangler.toml` (Cron, Repo, Workflow, Branch). Cloudflare-Cron kennt nur UTC. Der Cron läuft deshalb Mo–Fr 7–10 Uhr UTC (Minute 7, 22, 37, 52) und `worker.js` startet nur, wenn es in Berlin zwischen 9:00 und 11:59 Uhr ist (Sommer- und Winterzeit). Ergibt etwa 260 Läufe im Monat. Das Fenster ändern: `imZeitfenster` in `worker.js` (Stunden) und bei Bedarf `crons` in `wrangler.toml`.
+- **Secret `GITHUB_TOKEN`:** fine-grained Personal Access Token, nur für dieses Repository, Berechtigung *Actions: Read and write*, mit Ablaufdatum. Er liegt nur als Worker-Secret bei Cloudflare (nicht in GitHub-Secrets, nicht in `wrangler.toml`, nicht im Repo). Alternativ im Dashboard: Workers → `kantinen-swipe-scheduler` → Settings → Variables and Secrets → Typ „Secret“.
 - **Einrichtung (einmalig):**
   ```bash
   cd scheduler

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { dispatch } from '../scheduler/worker.js';
+import worker, { dispatch, imZeitfenster } from '../scheduler/worker.js';
 
 const env = { GITHUB_TOKEN: 'geheim123', GITHUB_REPO: 'nevana/kantinen-swipe', WORKFLOW_FILE: 'update.yml', BRANCH: 'main' };
 
@@ -41,4 +41,32 @@ test('Dispatch: fehlendes Secret oder fehlende Konfiguration wirft, ohne zu send
 test('Worker hat nur einen scheduled-Handler (keine öffentliche Oberfläche)', () => {
   assert.equal(typeof worker.scheduled, 'function');
   assert.equal(worker.fetch, undefined);
+});
+
+test('Zeitfenster: Berlin Mo–Fr 9:00–11:59, Winter und Sommer', () => {
+  const t = (iso) => imZeitfenster(new Date(iso));
+  // Winter (UTC+1): Do 10.12.2026
+  assert.equal(t('2026-12-10T07:52:00Z'), false); // 8:52 Berlin
+  assert.equal(t('2026-12-10T08:07:00Z'), true);  // 9:07
+  assert.equal(t('2026-12-10T10:52:00Z'), true);  // 11:52
+  assert.equal(t('2026-12-10T11:07:00Z'), false); // 12:07
+  // Sommer (UTC+2): Do 9.7.2026
+  assert.equal(t('2026-07-09T06:52:00Z'), false); // 8:52
+  assert.equal(t('2026-07-09T07:07:00Z'), true);  // 9:07
+  assert.equal(t('2026-07-09T09:52:00Z'), true);  // 11:52
+  assert.equal(t('2026-07-09T10:07:00Z'), false); // 12:07
+  // Wochenende
+  assert.equal(t('2026-12-12T09:07:00Z'), false); // Samstag
+});
+
+test('scheduled: außerhalb des Fensters kein Aufruf, innerhalb einer', async () => {
+  const echt = globalThis.fetch;
+  const f = mockFetch(204);
+  globalThis.fetch = f;
+  try {
+    await worker.scheduled({ scheduledTime: Date.parse('2026-12-10T07:07:00Z') }, env);
+    assert.equal(f.calls.length, 0);
+    await worker.scheduled({ scheduledTime: Date.parse('2026-12-10T09:07:00Z') }, env);
+    assert.equal(f.calls.length, 1);
+  } finally { globalThis.fetch = echt; }
 });

@@ -2,6 +2,17 @@
 // Ersetzt den unzuverlässigen GitHub-Zeitplan. Der Worker hat keine URL und reagiert nur auf den Cron.
 // Benötigt das Secret GITHUB_TOKEN (fine-grained PAT, nur dieses Repo, Berechtigung „Actions: Read and write“).
 
+// Cloudflare-Cron kennt nur UTC (keine Sommerzeit). Der Cron deckt Winter und Sommer ab,
+// ob wirklich gestartet wird, entscheidet die Berliner Uhrzeit: Mo–Fr, 9:00 bis 11:59 Uhr.
+export function imZeitfenster(date = new Date(), von = 9, bis = 12) {
+  const teile = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', weekday: 'short', hour: '2-digit', hourCycle: 'h23' })
+      .formatToParts(date).map((t) => [t.type, t.value]),
+  );
+  const stunde = Number(teile.hour);
+  return !['Sat', 'Sun'].includes(teile.weekday) && stunde >= von && stunde < bis;
+}
+
 export async function dispatch(env, fetchFn = fetch) {
   const { GITHUB_TOKEN: token, GITHUB_REPO: repo, WORKFLOW_FILE: workflow, BRANCH: ref } = env;
   if (!token) throw new Error('Secret GITHUB_TOKEN fehlt (npx wrangler secret put GITHUB_TOKEN)');
@@ -26,7 +37,8 @@ export async function dispatch(env, fetchFn = fetch) {
 }
 
 export default {
-  async scheduled(_event, env) {
+  async scheduled(event, env) {
+    if (!imZeitfenster(new Date(event.scheduledTime))) return;
     await dispatch(env);
   },
 };

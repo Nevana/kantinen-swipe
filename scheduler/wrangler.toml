@@ -6,8 +6,9 @@ account_id = "79fab7ba8281e9175f88dbd237449df9"
 workers_dev = false # keine öffentliche URL, der Worker reagiert nur auf den Cron
 
 [triggers]
-# UTC, Mo–Fr 7–14 Uhr, alle 15 Minuten. Nicht zur vollen Viertelstunde, damit es keine Lastspitzen gibt.
-crons = ["7,22,37,52 7-14 * * 1-5"]
+# UTC, Mo–Fr, alle 15 Minuten, nicht zur vollen Viertelstunde (Lastspitzen). 7–10 Uhr UTC deckt
+# Berlin 9–12 Uhr im Sommer (UTC+2) und im Winter (UTC+1) ab. Das genaue Fenster prüft worker.js.
+crons = ["7,22,37,52 7-10 * * 1-5"]
 
 [vars]
 GITHUB_REPO = "nevana/kantinen-swipe"
