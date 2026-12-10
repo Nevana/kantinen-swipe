@@ -33,7 +33,7 @@ node build-static.js     # -> dist/
 
 Das Skript holt die Menüs für Mo–Fr dieser und der nächsten Woche und lädt alle Bilder. Mit ImageMagick (`convert`) werden die Bilder auf 800 px JPEG verkleinert (ca. 4 MB statt 45 MB). Ergebnis ist eine reine Dateisammlung, die überall als statische Seite läuft. Pro Standort gibt es eigene Dateien. Die Seite merkt das am `data-mode="static"` und liest `data/menu-<standort>-YYYY-MM-DD.json` (z. B. `menu-dus-2026-12-09.json`) statt `/api/menu`. Fehlt Frankfurt komplett, bricht der Build ab. Tage, an denen die API nicht geantwortet hat (HTTP-Fehler oder alle Bistros in `errors[]`), stehen in `data/index.json` unter `unavailable`; die Seite zeigt dort „Der Server der Kantine antwortet nicht.“ statt „Für diesen Tag gibt es keine Gerichte“. Dasselbe zeigt die Server-Version, wenn `/api/menu` mit 502 antwortet. Oben steht der Stand des Snapshots. Neue Speisepläne erscheinen erst nach einem erneuten Build.
 
-Weitere Optionen: `IMG_CACHE=.cache/img` hebt die verkleinerten Bilder auf, spätere Läufe laden nur neue Bilder. `PUBLIC=1` sperrt die Seite für Suchmaschinen (`noindex` und `robots.txt`). `DIST=pfad` schreibt in einen anderen Ordner als `dist/` (für Tests, `test/build.test.js`). Ist die API für Frankfurt (Standard-Standort) gestört, bricht das Skript mit Fehler ab, damit die bestehende Seite online bleibt und nicht durch eine leere ersetzt wird: wenn kein Frankfurter Tag geladen wurde oder mehr Tage fehlschlagen als gelingen. Ein Tag, an dem jedes Bistro einen Fehler meldet, zählt dabei als fehlgeschlagen und landet nicht als leerer Tag auf der Seite.
+Weitere Optionen: `IMG_CACHE=.cache/img` hebt die verkleinerten Bilder auf, spätere Läufe laden nur neue Bilder. Weil die Kantine Fotos manchmal unter derselben ID austauscht, gilt ein Bild im Cache nur 24 Stunden als aktuell. Danach wird es neu geladen, pro Lauf aber höchstens 15 Bilder, die übrigen kommen weiter aus dem Cache. Scheitert das Neuladen, bleibt das alte Bild. Wann welches Bild geladen wurde, steht in `fetched.json` im Cache-Ordner. `PUBLIC=1` sperrt die Seite für Suchmaschinen (`noindex` und `robots.txt`). `DIST=pfad` schreibt in einen anderen Ordner als `dist/` (für Tests, `test/build.test.js`). Ist die API für Frankfurt (Standard-Standort) gestört, bricht das Skript mit Fehler ab, damit die bestehende Seite online bleibt und nicht durch eine leere ersetzt wird: wenn kein Frankfurter Tag geladen wurde oder mehr Tage fehlschlagen als gelingen. Ein Tag, an dem jedes Bistro einen Fehler meldet, zählt dabei als fehlgeschlagen und landet nicht als leerer Tag auf der Seite.
 
 ## Öffentliches Hosting: Cloudflare Pages mit automatischer Aktualisierung
 
@@ -43,7 +43,8 @@ Veröffentlicht wird auf Cloudflare Pages (kostenloser Tarif).
 
 - **Zeitplan:** Mo–Fr von 9:00 bis 12:00 Uhr (deutsche Zeit) alle 15 Minuten. Sonst läuft nichts, auch nicht am Wochenende. GitHub rechnet in UTC ohne Sommerzeit, deshalb startet der Plan von 7 bis 11 Uhr UTC (Sommer 9–13, Winter 8–12 Uhr Berlin) und der erste Schritt prüft die deutsche Uhrzeit selbst. Die Läufe liegen auf Minute 7, 22, 37 und 52, weil GitHub Läufe zur vollen Viertelstunde unter Last oft verspätet startet oder ganz auslässt.
 - **Außerdem:** bei jedem Push auf `main` und manuell unter *Actions → Speiseplan aktualisieren → Run workflow*.
-- **Bilder** werden zwischen den Läufen im Actions-Cache aufgehoben, pro Lauf werden nur neue Bilder geladen.
+- **Bilder** werden zwischen den Läufen im Actions-Cache aufgehoben. Pro Lauf werden neue Bilder geladen und höchstens 15 Bilder aufgefrischt, die älter als einen Tag sind (ausgetauschte Fotos). Neue Fotos zu Tagesgerichten stellt die Kantine oft erst im Lauf des Vormittags ein. Sie erscheinen beim nächsten Lauf.
+- **Läuft der Zeitplan nicht** (im Actions-Tab nur Läufe mit „push“ oder „workflow_dispatch“): GitHub startet geplante Läufe im Namen dessen, der die `cron:`-Zeile zuletzt geändert hat. War das ein Konto ohne Rechte am Repository (etwa ein Bot oder ein Agent wie `claude`), fallen die Läufe ohne Meldung aus. Abhilfe: Die `cron:`-Zeile als Besitzer selbst auf GitHub ändern und auf `main` committen.
 - **Fällt die API aus,** schlägt der Lauf fehl und die zuletzt veröffentlichte Seite bleibt online.
 
 Einrichtung (einmalig): Im Repository unter *Settings → Secrets and variables → Actions → New repository secret* das Secret `CLOUDFLARE_API_TOKEN` anlegen (`CLOUDFLAIR_TOKEN` wird ebenfalls akzeptiert). Der Token braucht nur die Berechtigung *Konto → Cloudflare Pages → Bearbeiten*. Die Konto-ID steht im Workflow.
@@ -52,7 +53,7 @@ Sicherheit: Das Repository ist öffentlich. Ändern kann es nur der Besitzer. De
 
 Kosten: Cloudflare Pages Free hat 500 Deployments pro Monat, der Zeitplan braucht etwa 290. Für private Repositories gibt es 2.000 freie Actions-Minuten im Monat, der Zeitplan braucht etwa 300 bis 600. Ohne hinterlegte Zahlungsart wird bei beiden nichts abgerechnet.
 
-Intervall oder Zeitfenster ändern: In `update.yml` die Zeile `cron:` (in UTC) und die Prüfung `>= 900 && <= 1214` anpassen.
+Intervall oder Zeitfenster ändern: In `update.yml` die Zeile `cron:` (in UTC) und die Prüfung `>= 900 && <= 1214` anpassen. Die `cron:`-Zeile muss der Besitzer selbst committen (siehe oben).
 
 ## Bedienung
 

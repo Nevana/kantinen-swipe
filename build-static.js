@@ -14,6 +14,7 @@
 //
 // Umgebungsvariablen:
 //   IMG_CACHE=.cache/img   fertig verkleinerte Bilder hier zwischenspeichern; spätere Läufe laden nur neue Bilder
+//                          und frischen ältere als 24 h nach (höchstens 15 pro Lauf, Liste in fetched.json)
 //   PUBLIC=1               öffentliche Variante: noindex für Suchmaschinen + robots.txt
 //   DIST=pfad              Zielordner statt dist/ (für Tests)
 // Beendet sich mit Fehler, wenn für Frankfurt (Standard-Standort) mehr Tage fehlschlagen als geladen werden
@@ -68,6 +69,53 @@ try {
 const images = new Map(); // server-URL -> relativer Pfad
 let fromCache = 0;
 let downloaded = 0;
+let refreshed = 0;
+
+// Die Kantine tauscht Fotos manchmal unter derselben ID aus, die API meldet das nicht. Deshalb gilt ein Bild im Cache
+// nur IMG_MAX_AGE lang als aktuell; danach wird es neu geladen, pro Lauf aber höchstens IMG_REFRESH_PER_RUN Bilder
+// (die übrigen kommen weiter aus dem Cache), damit die API nicht bei jedem Lauf alle Bilder liefern muss.
+const IMG_MAX_AGE = 24 * 60 * 60 * 1000;
+const IMG_REFRESH_PER_RUN = 15;
+const MANIFEST = IMG_CACHE ? path.join(IMG_CACHE, 'fetched.json') : null; // Dateiname -> Zeitpunkt des Ladens (ISO)
+const fetchedAt = MANIFEST ? await readFile(MANIFEST, 'utf8').then(JSON.parse, () => ({})) : {};
+
+// /api/image/<rid>/<id> -> relativer Pfad in dist/ oder null (kein Bild)
+async function loadImage(url) {
+  const [, , , rid, id] = url.split('/');
+  const name = `img/${rid.slice(0, 8).toLowerCase()}-${id}`;
+  const cachedFile = IMG_CACHE ? path.join(IMG_CACHE, path.basename(`${name}.small.jpg`)) : null;
+  const inCache = cachedFile ? await exists(cachedFile) : false;
+  const useCache = async () => {
+    await copyFile(cachedFile, path.join(DIST, `${name}.small.jpg`));
+    fromCache++;
+    return `${name}.small.jpg`;
+  };
+  if (inCache) {
+    const age = Date.now() - Date.parse(fetchedAt[path.basename(cachedFile)] || 0); // ohne Eintrag (alter Cache): veraltet
+    if (age < IMG_MAX_AGE || refreshed >= IMG_REFRESH_PER_RUN) return useCache();
+    refreshed++;
+  }
+  downloaded++;
+  const r = await fetch(BASE + url, { signal: AbortSignal.timeout(FETCH_TIMEOUT) }).catch(() => ({ ok: false }));
+  if (!r.ok) return inCache ? useCache() : null; // Neuladen gescheitert: altes Bild ist besser als keins
+  const ext = (r.headers.get('content-type') || '').includes('png') ? 'png' : 'jpg';
+  const orig = path.join(DIST, `${name}.${ext}`);
+  await writeFile(orig, Buffer.from(await r.arrayBuffer()));
+  if (!hasConvert) return `${name}.${ext}`;
+  try {
+    execFileSync('convert', [orig, '-background', 'white', '-flatten', '-resize', '800x800>', '-strip', '-quality', '78', path.join(DIST, `${name}.small.jpg`)]);
+  } catch (err) {
+    console.warn(`Verkleinern fehlgeschlagen (${name}.${ext}): ${err.message}`);
+    return `${name}.${ext}`;
+  }
+  await rm(orig);
+  if (IMG_CACHE) {
+    await copyFile(path.join(DIST, `${name}.small.jpg`), cachedFile);
+    fetchedAt[path.basename(cachedFile)] = new Date().toISOString();
+  }
+  return `${name}.small.jpg`;
+}
+
 const byLocation = {}; // Standort -> Tage mit Speiseplan
 const failed = {}; // Standort -> Tage, an denen die API nicht geantwortet hat (die App sagt das dann statt „keine Gerichte“)
 for (const loc of LOCATIONS) { byLocation[loc.id] = []; failed[loc.id] = []; }
@@ -93,40 +141,7 @@ for (const loc of LOCATIONS) for (const date of weekdays()) {
   }
   for (const dish of menu.dishes) {
     if (!dish.image) continue;
-    if (!images.has(dish.image) && IMG_CACHE) {
-      const [, , , rid, id] = dish.image.split('/');
-      const name = `${rid.slice(0, 8).toLowerCase()}-${id}.small.jpg`;
-      if (await exists(path.join(IMG_CACHE, name))) {
-        await copyFile(path.join(IMG_CACHE, name), path.join(DIST, 'img', name));
-        images.set(dish.image, `img/${name}`);
-        fromCache++;
-      }
-    }
-    if (!images.has(dish.image)) {
-      downloaded++;
-      const r = await fetch(BASE + dish.image, { signal: AbortSignal.timeout(FETCH_TIMEOUT) }).catch(() => ({ ok: false }));
-      if (!r.ok) {
-        images.set(dish.image, null);
-      } else {
-        const ext = (r.headers.get('content-type') || '').includes('png') ? 'png' : 'jpg';
-        const [, , , rid, id] = dish.image.split('/'); // /api/image/<rid>/<id>
-        const name = `img/${rid.slice(0, 8).toLowerCase()}-${id}`;
-        const orig = path.join(DIST, `${name}.${ext}`);
-        await writeFile(orig, Buffer.from(await r.arrayBuffer()));
-        let rel = `${name}.${ext}`;
-        if (hasConvert) {
-          try {
-            execFileSync('convert', [orig, '-background', 'white', '-flatten', '-resize', '800x800>', '-strip', '-quality', '78', path.join(DIST, `${name}.small.jpg`)]);
-            await rm(orig);
-            rel = `${name}.small.jpg`;
-            if (IMG_CACHE) await copyFile(path.join(DIST, rel), path.join(IMG_CACHE, path.basename(rel)));
-          } catch (err) {
-            console.warn(`Verkleinern fehlgeschlagen (${rel}): ${err.message}`);
-          }
-        }
-        images.set(dish.image, rel);
-      }
-    }
+    if (!images.has(dish.image)) images.set(dish.image, await loadImage(dish.image));
     dish.image = images.get(dish.image);
   }
   await writeFile(path.join(DIST, 'data', `menu-${loc.id}-${date}.json`), JSON.stringify(menu));
@@ -141,6 +156,7 @@ if (byLocation[main].length === 0 || failed[main].length > byLocation[main].leng
   console.error(`${main}: ${byLocation[main].length} Tage geladen, ${failed[main].length} fehlgeschlagen – Abbruch, damit die bestehende Seite nicht durch eine leere ersetzt wird.`);
   process.exit(1);
 }
+if (MANIFEST) await writeFile(MANIFEST, JSON.stringify(fetchedAt));
 await writeFile(path.join(DIST, 'data', 'index.json'), JSON.stringify({ generatedAt: new Date().toISOString(), dates, locations: byLocation, unavailable: failed }));
 
 let html = (await readFile(path.join(ROOT, 'public', 'index.html'), 'utf8')).replace('<html lang="de">', '<html lang="de" data-mode="static">');
@@ -154,4 +170,4 @@ for (const f of ['app.js', 'nearby.js', 'pull-refresh.js', 'styles.css', 'theme-
 // App-Icons (Homescreen, Browser-Tab)
 await mkdir(path.join(DIST, 'icons'), { recursive: true });
 for (const f of await readdir(path.join(ROOT, 'public', 'icons'))) await copyFile(path.join(ROOT, 'public', 'icons', f), path.join(DIST, 'icons', f));
-console.log(`Fertig: ${LOCATIONS.map((l) => `${l.id} ${byLocation[l.id].length} Tage`).join(', ')}, ${[...images.values()].filter(Boolean).length} Bilder (${downloaded} geladen, ${fromCache} aus Cache) -> dist/`);
+console.log(`Fertig: ${LOCATIONS.map((l) => `${l.id} ${byLocation[l.id].length} Tage`).join(', ')}, ${[...images.values()].filter(Boolean).length} Bilder (${downloaded} geladen, davon ${refreshed} aufgefrischt, ${fromCache} aus Cache) -> dist/`);
