@@ -55,6 +55,22 @@ Kosten: Cloudflare Pages Free hat 500 Deployments pro Monat, der Zeitplan brauch
 
 Intervall oder Zeitfenster ändern: In `update.yml` nur die Zeile `cron:` (in UTC) anpassen. Die `cron:`-Zeile muss der Besitzer selbst committen (siehe oben).
 
+## Zuverlässiger Zeitgeber: Cloudflare Worker
+
+Der Zeitplan von GitHub (`schedule:`) startet verspätet oder gar nicht. Deshalb stößt ein Cloudflare Worker (kostenloser Tarif) den Workflow per API an (`workflow_dispatch`). Die `cron:`-Zeile in `update.yml` bleibt als Rückfall. Doppelte Läufe verhindert `concurrency`.
+
+- **Dateien:** `scheduler/worker.js` (ein `scheduled`-Handler, keine öffentliche URL) und `scheduler/wrangler.toml` (Cron, Repo, Workflow, Branch). Der Cron steht dort (UTC), Standard Mo–Fr 7–14 Uhr alle 15 Minuten.
+- **Secret `GITHUB_TOKEN`:** fine-grained Personal Access Token, nur für dieses Repository, Berechtigung *Actions: Read and write*, mit Ablaufdatum. Er liegt nur als Worker-Secret bei Cloudflare, nicht im Repo.
+- **Einrichtung (einmalig):**
+  ```bash
+  cd scheduler
+  npx wrangler secret put GITHUB_TOKEN
+  npx wrangler deploy
+  ```
+  Danach im Actions-Tab prüfen, ob Läufe mit „workflow_dispatch“ ankommen.
+- **Der Token läuft ab:** Dann antwortet GitHub mit 401 und es startet nichts mehr. Neuen Token anlegen und `wrangler secret put GITHUB_TOKEN` wiederholen. Fehler stehen im Cloudflare-Dashboard unter Workers → `kantinen-swipe-scheduler` → Logs.
+- **Der Worker wird nicht durch den Workflow deployt,** sondern von Hand. Änderungen an `scheduler/` brauchen ein erneutes `wrangler deploy`.
+
 ## Bedienung
 
 - Das Datum wählst du oben über die Wochenleiste (Mo–Fr dieser und nächster Woche) oder über die Datumsauswahl. Standard ist heute (Europe/Berlin). Das Datum steht zusätzlich in der URL (`#2026-12-08`).
@@ -157,7 +173,8 @@ kcal.js            Schätzung von Kalorien, Protein und Fett (Baukasten aus Begr
 diet.js            Einordnung vegan / vegetarisch / Fisch / Fleisch
 test/              Tests (`npm test`, node:test; UI-Tests mit Playwright, API gemockt)
 build-static.js    Erzeugt die statische Snapshot-Version in dist/
-.github/workflows/update.yml  Zeitgesteuerter Build + Veröffentlichung auf Cloudflare Pages
+.github/workflows/update.yml  Build + Veröffentlichung auf Cloudflare Pages (Zeitplan, manuell, Push)
+scheduler/         Cloudflare Worker, der den Workflow per Cron zuverlässig anstößt (worker.js, wrangler.toml)
 public/index.html  Markup
 public/app.js      Swipe-Logik, State, Rendering (Vanilla JS)
 public/pull-refresh.js  Herunterziehen zum Neuladen (Pull-to-Refresh, nur Touch, nicht auf Karten und in Dialogen)

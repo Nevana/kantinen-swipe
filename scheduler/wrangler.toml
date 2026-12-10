@@ -1,0 +1,15 @@
+# Zeitgeber für den Build. Deploy: cd scheduler && npx wrangler secret put GITHUB_TOKEN && npx wrangler deploy
+name = "kantinen-swipe-scheduler"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+account_id = "79fab7ba8281e9175f88dbd237449df9"
+workers_dev = false # keine öffentliche URL, der Worker reagiert nur auf den Cron
+
+[triggers]
+# UTC, Mo–Fr 7–14 Uhr, alle 15 Minuten. Nicht zur vollen Viertelstunde, damit es keine Lastspitzen gibt.
+crons = ["7,22,37,52 7-14 * * 1-5"]
+
+[vars]
+GITHUB_REPO = "nevana/kantinen-swipe"
+WORKFLOW_FILE = "update.yml"
+BRANCH = "main"
