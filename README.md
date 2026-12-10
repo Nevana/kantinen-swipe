@@ -41,7 +41,7 @@ Veröffentlicht wird auf Cloudflare Pages (kostenloser Tarif).
 
 `.github/workflows/update.yml` baut die statische Version und lädt sie per `wrangler pages deploy` zu Cloudflare Pages hoch:
 
-- **Zeitplan:** Mo–Fr von 9:00 bis 12:00 Uhr (deutsche Zeit) alle 15 Minuten. Sonst läuft nichts, auch nicht am Wochenende. GitHub rechnet in UTC ohne Sommerzeit, deshalb startet der Plan von 7 bis 11 Uhr UTC (Sommer 9–13, Winter 8–12 Uhr Berlin) und der erste Schritt prüft die deutsche Uhrzeit selbst. Die Läufe liegen auf Minute 7, 22, 37 und 52, weil GitHub Läufe zur vollen Viertelstunde unter Last oft verspätet startet oder ganz auslässt.
+- **Zeitplan:** Mo–Fr von 7 bis 14 Uhr UTC alle 15 Minuten (Winter 8–15, Sommer 9–16 Uhr deutsche Zeit). Sonst läuft nichts, auch nicht am Wochenende. Es gibt keine eigene Uhrzeitprüfung, nur die `cron:`-Zeile. Die Läufe liegen auf Minute 7, 22, 37 und 52, weil GitHub Läufe zur vollen Viertelstunde unter Last oft verspätet startet oder ganz auslässt.
 - **Außerdem:** bei jedem Push auf `main` und manuell unter *Actions → Speiseplan aktualisieren → Run workflow*.
 - **Bilder** werden zwischen den Läufen im Actions-Cache aufgehoben. Pro Lauf werden neue Bilder geladen und höchstens 15 Bilder aufgefrischt, die älter als einen Tag sind (ausgetauschte Fotos). Neue Fotos zu Tagesgerichten stellt die Kantine oft erst im Lauf des Vormittags ein. Sie erscheinen beim nächsten Lauf.
 - **Läuft der Zeitplan nicht** (im Actions-Tab nur Läufe mit „push“ oder „workflow_dispatch“): GitHub startet geplante Läufe im Namen dessen, der die `cron:`-Zeile zuletzt geändert hat. War das ein Konto ohne Rechte am Repository (etwa ein Bot oder ein Agent wie `claude`), fallen die Läufe ohne Meldung aus. Abhilfe: Die `cron:`-Zeile als Besitzer selbst auf GitHub ändern und auf `main` committen.
@@ -53,7 +53,7 @@ Sicherheit: Das Repository ist öffentlich. Ändern kann es nur der Besitzer. De
 
 Kosten: Cloudflare Pages Free hat 500 Deployments pro Monat, der Zeitplan braucht etwa 290. Für private Repositories gibt es 2.000 freie Actions-Minuten im Monat, der Zeitplan braucht etwa 300 bis 600. Ohne hinterlegte Zahlungsart wird bei beiden nichts abgerechnet.
 
-Intervall oder Zeitfenster ändern: In `update.yml` die Zeile `cron:` (in UTC) und die Prüfung `>= 900 && <= 1214` anpassen. Die `cron:`-Zeile muss der Besitzer selbst committen (siehe oben).
+Intervall oder Zeitfenster ändern: In `update.yml` nur die Zeile `cron:` (in UTC) anpassen. Die `cron:`-Zeile muss der Besitzer selbst committen (siehe oben).
 
 ## Bedienung
 
