@@ -41,7 +41,7 @@ Veröffentlicht wird auf Cloudflare Pages (kostenloser Tarif).
 
 `.github/workflows/update.yml` baut die statische Version und lädt sie per `wrangler pages deploy` zu Cloudflare Pages hoch:
 
-- **Zeitplan:** Mo–Fr von 9:00 bis 12:00 Uhr (deutsche Zeit) alle 15 Minuten. Sonst läuft nichts, auch nicht am Wochenende. GitHub rechnet in UTC ohne Sommerzeit, deshalb startet der Plan von 7 bis 11 Uhr UTC (Sommer 9–13, Winter 8–12 Uhr Berlin) und der erste Schritt prüft die deutsche Uhrzeit selbst. Geplante Läufe startet GitHub oft ein paar Minuten verspätet.
+- **Zeitplan:** Mo–Fr von 9:00 bis 12:00 Uhr (deutsche Zeit) alle 15 Minuten. Sonst läuft nichts, auch nicht am Wochenende. GitHub rechnet in UTC ohne Sommerzeit, deshalb startet der Plan von 7 bis 11 Uhr UTC (Sommer 9–13, Winter 8–12 Uhr Berlin) und der erste Schritt prüft die deutsche Uhrzeit selbst. Die Läufe liegen auf Minute 7, 22, 37 und 52, weil GitHub Läufe zur vollen Viertelstunde unter Last oft verspätet startet oder ganz auslässt.
 - **Außerdem:** bei jedem Push auf `main` und manuell unter *Actions → Speiseplan aktualisieren → Run workflow*.
 - **Bilder** werden zwischen den Läufen im Actions-Cache aufgehoben, pro Lauf werden nur neue Bilder geladen.
 - **Fällt die API aus,** schlägt der Lauf fehl und die zuletzt veröffentlichte Seite bleibt online.
