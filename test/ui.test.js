@@ -55,9 +55,11 @@ after(async () => {
   srv?.stop();
 });
 
-async function open(width, height = 800, data = menu) {
+async function open(width, height = 800, data = menu, today = '2026-12-09') {
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: false });
   const page = await ctx.newPage();
+  // „Heute“ fest auf das Datum der Testdaten, sonst hängen Titel und localStorage-Schlüssel vom Testtag ab
+  await page.clock.setFixedTime(new Date(`${today}T10:00:00+01:00`));
   await page.route('**/api/menu*', (r) => r.fulfill({ json: data() }));
   await page.route('**/img.svg', (r) => r.fulfill({ contentType: 'image/svg+xml', body: SVG }));
   await page.goto(srv.base + '/');
@@ -684,11 +686,16 @@ test('Design schaltet System → Hell → Dunkel reihum, Farbthema getrennt davo
 });
 
 test('Datumstitel ist nirgends abgeschnitten (320 bis 430 px)', { skip }, async () => {
-  for (const w of [320, 360, 390, 430]) {
-    const { page, close } = await open(w);
-    const cut = await page.evaluate(() => { const t = document.getElementById('day-title'); return t.scrollWidth > t.clientWidth; });
-    assert.equal(cut, false, `Titel abgeschnitten bei ${w}px: ${await page.locator('#day-title').textContent()}`);
-    await close();
+  // Längste Titel: zweistelliger Tag mit „Sept.“ bzw. Do./Mi. mit zweistelligem Tag
+  for (const day of ['2026-09-30', '2026-12-10', '2026-02-25']) {
+    for (const w of [320, 360, 390, 430]) {
+      const { page, close } = await open(w, 800, menu, day);
+      const title = await page.locator('#day-title').textContent();
+      assert.match(title, /^Heute · /);
+      const cut = await page.evaluate(() => { const t = document.getElementById('day-title'); return t.scrollWidth > t.clientWidth; });
+      assert.equal(cut, false, `Titel abgeschnitten bei ${w}px: ${title}`);
+      await close();
+    }
   }
 });
 

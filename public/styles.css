@@ -95,6 +95,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
   display: flex; align-items: center; gap: 8px;
   max-width: 720px; margin: 0 auto;
 }
+/* Schmale Handys: längster Titel „Heute · Mi., 30. Sept.“ passt sonst nicht neben die drei Knöpfe */
+@media (max-width: 359px) {
+  .title { font-size: .95rem; }
+  .topbar-row { gap: 6px; }
+}
 .reset-btn {
   flex: 0 0 auto; width: 40px; height: 40px; padding: 0;
   border: 1px solid var(--border); border-radius: 10px;
