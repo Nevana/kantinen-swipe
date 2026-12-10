@@ -41,7 +41,7 @@ jobs:
           if [ "${{ github.event_name }}" != "schedule" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           dow=$(TZ=Europe/Berlin date +%u); now=$(TZ=Europe/Berlin date +%H%M)
           # bis 12:14, weil GitHub geplante Läufe oft ein paar Minuten verspätet startet
-          if [ "$dow" -le 5 ] && (( 10#$now >= 900 && 10#$now <= 1214 )); then
+          if [ "$dow" -le 5 ] && (( 10#$now >= 700 && 10#$now <= 1814 )); then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "Außerhalb des Zeitfensters ($now Uhr Berlin) – nichts zu tun."
