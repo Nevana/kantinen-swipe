@@ -46,6 +46,7 @@ Kantinen-Swipe: Vanilla JS, Node ≥ 18, **keine Dependencies**. Sprache von UI,
 - Fremde Actions bleiben auf Commit-SHAs festgenagelt, `wrangler` auf fester Version. Der Token darf nur im Upload-Schritt stehen.
 - Nie auf Pull Requests oder Issues von Fremden reagieren lassen.
 - Zeitfenster (Mo–Fr 9–12 Uhr Berlin): `cron:` (UTC) und die Prüfung `>= 900 && <= 1214` immer zusammen ändern. Aktionskontingente beachten (500 Cloudflare-Deployments/Monat).
+- **Die `cron:`-Zeile nie selbst ändern oder committen.** GitHub startet geplante Läufe im Namen dessen, der sie zuletzt geändert hat. Ein Agent-Commit (Autor `claude`) legt den Zeitplan still, ohne Fehlermeldung (Dezember 2026: seit dem Anlegen des Repositorys kein einziger geplanter Lauf). Nötige Änderungen am Zeitplan dem Besitzer als fertige Zeile vorschlagen; er committet sie selbst auf GitHub. Die Prüfung `>= 900 && <= 1214` darf ein Agent ändern, aber nur zusammen mit dem Vorschlag für die `cron:`-Zeile.
 
 ## Dokumentation
 
