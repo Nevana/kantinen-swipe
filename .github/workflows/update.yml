@@ -9,7 +9,7 @@ on:
   schedule:
     # Minuten 7/22/37/52 statt 0/15/30/45: GitHub lässt geplante Läufe zur vollen Viertelstunde
     # unter Last oft ausfallen (Empfehlung der GitHub-Doku).
-    - cron: '8,23,38,53 7-11 * * 1-5'
+    - cron: '1,16,37,54 5-16 * * 1-5'
   workflow_dispatch: # manuell: Actions → „Speiseplan aktualisieren“ → Run workflow
   push:
     branches: [main]
