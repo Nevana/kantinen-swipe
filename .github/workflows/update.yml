@@ -1,19 +1,16 @@
 # Baut die statische Seite neu und veröffentlicht sie auf Cloudflare Pages
 # (Projekt „kantinen-swipe“ → Cloudflare-Pages-Seite).
-# Zeitplan: allein über die cron:-Zeile (UTC, ohne Sommerzeit). Keine weitere Uhrzeitprüfung.
+# Zeitplan: kein eigener (GitHub-Cron war unzuverlässig). Der Cloudflare Worker in scheduler/ startet den Lauf per workflow_dispatch.
 name: Speiseplan aktualisieren
 
 on:
-  schedule:
-    # Nicht zur vollen Viertelstunde: GitHub lässt solche Läufe unter Last oft ausfallen.
-    - cron: '7,22,37,52 7-18 * * 1-5'
-  workflow_dispatch: # manuell: Actions → „Speiseplan aktualisieren“ → Run workflow
+  workflow_dispatch: # Cloudflare Worker (scheduler/) und manuell: Actions → „Speiseplan aktualisieren“ → Run workflow
   push:
     branches: [main]
 
 # Benötigtes Repository-Secret: CLOUDFLARE_API_TOKEN oder CLOUDFLAIR_TOKEN (Berechtigung: Konto → Cloudflare Pages → Bearbeiten)
 #
-# Sicherheit (öffentliches Repository): Der Workflow reagiert nur auf Zeitplan, manuellen Start
+# Sicherheit (öffentliches Repository): Der Workflow reagiert nur auf workflow_dispatch (Worker, manuell)
 # und Push auf main – nie auf Pull Requests oder Issues von Fremden. Fremde Actions sind auf
 # Commit-SHAs festgenagelt, wrangler auf eine feste Version, der Token liegt nur im Upload-Schritt.
 env:

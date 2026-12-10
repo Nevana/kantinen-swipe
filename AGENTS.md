@@ -45,8 +45,8 @@ Kantinen-Swipe: Vanilla JS, Node ≥ 18, **keine Dependencies**. Sprache von UI,
 
 - Fremde Actions bleiben auf Commit-SHAs festgenagelt, `wrangler` auf fester Version. Der Token darf nur im Upload-Schritt stehen.
 - Nie auf Pull Requests oder Issues von Fremden reagieren lassen.
-- Zeitfenster (Mo–Fr 7–14 Uhr UTC) steht nur in der `cron:`-Zeile, es gibt keine eigene Uhrzeitprüfung. Aktionskontingente beachten (500 Cloudflare-Deployments/Monat).
-- **Die `cron:`-Zeile nie selbst ändern oder committen.** GitHub startet geplante Läufe im Namen dessen, der sie zuletzt geändert hat. Ein Agent-Commit (Autor `claude`) legt den Zeitplan still, ohne Fehlermeldung (Dezember 2026: seit dem Anlegen des Repositorys kein einziger geplanter Lauf). Nötige Änderungen am Zeitplan dem Besitzer als fertige Zeile vorschlagen; er committet sie selbst auf GitHub.
+- Der Workflow hat keinen `schedule:`. Den Zeitplan (Mo–Fr 9–12 Uhr Berliner Zeit, alle 15 Minuten) liefert der Cloudflare Worker in `scheduler/` per `workflow_dispatch`. `workflow_dispatch` im Workflow nicht entfernen. Änderungen an `scheduler/` wirken erst nach `wrangler deploy` durch den Besitzer. Aktionskontingente beachten (500 Cloudflare-Deployments/Monat).
+- **Keinen `schedule:`/`cron:` in `update.yml` wieder einführen.** GitHub startet geplante Läufe im Namen dessen, der sie zuletzt geändert hat. Ein Agent-Commit (Autor `claude`) legte den Zeitplan still (Dezember 2026), und GitHub-Cron ist ohnehin unzuverlässig. Dafür gibt es den Worker.
 
 ## Dokumentation
 

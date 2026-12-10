@@ -41,23 +41,23 @@ Veröffentlicht wird auf Cloudflare Pages (kostenloser Tarif).
 
 `.github/workflows/update.yml` baut die statische Version und lädt sie per `wrangler pages deploy` zu Cloudflare Pages hoch:
 
-- **Zeitplan:** Mo–Fr von 7 bis 14 Uhr UTC alle 15 Minuten (Winter 8–15, Sommer 9–16 Uhr deutsche Zeit). Sonst läuft nichts, auch nicht am Wochenende. Es gibt keine eigene Uhrzeitprüfung, nur die `cron:`-Zeile. Die Läufe liegen auf Minute 7, 22, 37 und 52, weil GitHub Läufe zur vollen Viertelstunde unter Last oft verspätet startet oder ganz auslässt.
+- **Zeitplan:** Der Workflow hat keinen eigenen Zeitplan (GitHub-Cron war unzuverlässig). Ein Cloudflare Worker startet ihn Mo–Fr von 9:00 bis 11:59 Uhr Berliner Zeit alle 15 Minuten, siehe „Zuverlässiger Zeitgeber“ unten. Sonst läuft nichts, auch nicht am Wochenende.
 - **Außerdem:** bei jedem Push auf `main` und manuell unter *Actions → Speiseplan aktualisieren → Run workflow*.
 - **Bilder** werden zwischen den Läufen im Actions-Cache aufgehoben. Pro Lauf werden neue Bilder geladen und höchstens 15 Bilder aufgefrischt, die älter als einen Tag sind (ausgetauschte Fotos). Neue Fotos zu Tagesgerichten stellt die Kantine oft erst im Lauf des Vormittags ein. Sie erscheinen beim nächsten Lauf.
-- **Läuft der Zeitplan nicht** (im Actions-Tab nur Läufe mit „push“ oder „workflow_dispatch“): GitHub startet geplante Läufe im Namen dessen, der die `cron:`-Zeile zuletzt geändert hat. War das ein Konto ohne Rechte am Repository (etwa ein Bot oder ein Agent wie `claude`), fallen die Läufe ohne Meldung aus. Abhilfe: Die `cron:`-Zeile als Besitzer selbst auf GitHub ändern und auf `main` committen.
+- **Läuft der Zeitplan nicht** (im Actions-Tab keine Läufe mit „workflow_dispatch“ zwischen 9 und 12 Uhr): Worker-Logs in Cloudflare prüfen, meist ist der GitHub-Token abgelaufen (siehe unten).
 - **Fällt die API aus,** schlägt der Lauf fehl und die zuletzt veröffentlichte Seite bleibt online.
 
 Einrichtung (einmalig): Im Repository unter *Settings → Secrets and variables → Actions → New repository secret* das Secret `CLOUDFLARE_API_TOKEN` anlegen (`CLOUDFLAIR_TOKEN` wird ebenfalls akzeptiert). Der Token braucht nur die Berechtigung *Konto → Cloudflare Pages → Bearbeiten*. Die Konto-ID steht im Workflow.
 
-Sicherheit: Das Repository ist öffentlich. Ändern kann es nur der Besitzer. Der Workflow startet nur per Zeitplan, von Hand oder bei Push auf `main`, nie durch Pull Requests oder Issues von Fremden. Alle fremden Actions sind auf Commit-SHAs festgelegt, `wrangler` auf eine feste Version. Dependabot hält die Actions aktuell. Sicherheitslücken bitte privat melden, siehe `SECURITY.md`. Fehler und Wünsche bitte als Issue, Pull Requests werden nicht übernommen.
+Sicherheit: Das Repository ist öffentlich. Ändern kann es nur der Besitzer. Der Workflow startet nur per `workflow_dispatch` (Worker oder von Hand) oder bei Push auf `main`, nie durch Pull Requests oder Issues von Fremden. Alle fremden Actions sind auf Commit-SHAs festgelegt, `wrangler` auf eine feste Version. Dependabot hält die Actions aktuell. Sicherheitslücken bitte privat melden, siehe `SECURITY.md`. Fehler und Wünsche bitte als Issue, Pull Requests werden nicht übernommen.
 
-Kosten: Cloudflare Pages Free hat 500 Deployments pro Monat, der Zeitplan braucht etwa 290. Für private Repositories gibt es 2.000 freie Actions-Minuten im Monat, der Zeitplan braucht etwa 300 bis 600. Ohne hinterlegte Zahlungsart wird bei beiden nichts abgerechnet.
+Kosten: Cloudflare Pages Free hat 500 Deployments pro Monat, der Zeitplan braucht etwa 260. Für private Repositories gibt es 2.000 freie Actions-Minuten im Monat, der Zeitplan braucht deutlich weniger. Ohne hinterlegte Zahlungsart wird bei beiden nichts abgerechnet.
 
-Intervall oder Zeitfenster ändern: In `update.yml` nur die Zeile `cron:` (in UTC) anpassen. Die `cron:`-Zeile muss der Besitzer selbst committen (siehe oben).
+Intervall oder Zeitfenster ändern: in `scheduler/wrangler.toml` (Cron, UTC) und `scheduler/worker.js` (Berliner Stunden), danach `wrangler deploy` (siehe unten).
 
 ## Zuverlässiger Zeitgeber: Cloudflare Worker
 
-Der Zeitplan von GitHub (`schedule:`) startet verspätet oder gar nicht. Deshalb stößt ein Cloudflare Worker (kostenloser Tarif) den Workflow per API an (`workflow_dispatch`). Die `cron:`-Zeile in `update.yml` bleibt als Rückfall. Doppelte Läufe verhindert `concurrency`.
+Der Zeitplan von GitHub (`schedule:`) startet verspätet oder gar nicht. Deshalb stößt ein Cloudflare Worker (kostenloser Tarif) den Workflow per API an (`workflow_dispatch`). Einen `schedule:` in `update.yml` gibt es nicht mehr. Läufe überlappen sich nicht, dafür sorgt `concurrency`.
 
 - **Dateien:** `scheduler/worker.js` (ein `scheduled`-Handler, keine öffentliche URL) und `scheduler/wrangler.toml` (Cron, Repo, Workflow, Branch). Cloudflare-Cron kennt nur UTC. Der Cron läuft deshalb Mo–Fr 7–10 Uhr UTC (Minute 7, 22, 37, 52) und `worker.js` startet nur, wenn es in Berlin zwischen 9:00 und 11:59 Uhr ist (Sommer- und Winterzeit). Ergibt etwa 260 Läufe im Monat. Das Fenster ändern: `imZeitfenster` in `worker.js` (Stunden) und bei Bedarf `crons` in `wrangler.toml`.
 - **Secret `GITHUB_TOKEN`:** fine-grained Personal Access Token, nur für dieses Repository, Berechtigung *Actions: Read and write*, mit Ablaufdatum. Er liegt nur als Worker-Secret bei Cloudflare (nicht in GitHub-Secrets, nicht in `wrangler.toml`, nicht im Repo). Alternativ im Dashboard: Workers → `kantinen-swipe-scheduler` → Settings → Variables and Secrets → Typ „Secret“.
@@ -173,7 +173,7 @@ kcal.js            Schätzung von Kalorien, Protein und Fett (Baukasten aus Begr
 diet.js            Einordnung vegan / vegetarisch / Fisch / Fleisch
 test/              Tests (`npm test`, node:test; UI-Tests mit Playwright, API gemockt)
 build-static.js    Erzeugt die statische Snapshot-Version in dist/
-.github/workflows/update.yml  Build + Veröffentlichung auf Cloudflare Pages (Zeitplan, manuell, Push)
+.github/workflows/update.yml  Build + Veröffentlichung auf Cloudflare Pages (manuell/Worker, Push)
 scheduler/         Cloudflare Worker, der den Workflow per Cron zuverlässig anstößt (worker.js, wrangler.toml)
 public/index.html  Markup
 public/app.js      Swipe-Logik, State, Rendering (Vanilla JS)
