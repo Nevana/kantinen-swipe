@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { enrichWithLlm, vergleicheMitLlm, formatVergleich, MAX_VERGLEICH_REQUESTS, validate, cacheKey, MAX_BATCH, MAX_REQUESTS, RETRY_AFTER } from '../llm-nutrition.js';
+import { ersetzeBeiAbweichung, leseSchwelle, STANDARD_SCHWELLE, enrichWithLlm, vergleicheMitLlm, formatVergleich, MAX_VERGLEICH_REQUESTS, validate, cacheKey, MAX_BATCH, MAX_REQUESTS, RETRY_AFTER } from '../llm-nutrition.js';
 
 const dish = (name, extra = {}) => ({ name, description: '', kcal: null, protein: null, fat: null, ...extra });
 const opts = (fetchImpl, more = {}) => ({ apiKey: 'k', model: 'x/y:free', fetchImpl, log: { warn() {} }, ...more });
@@ -163,4 +163,50 @@ test('formatVergleich: Median und größte Abweichung zuerst', () => {
   assert.match(lines[1], /groß .*kcal \+60 %/);
   assert.match(lines[3], /klein/);
   assert.deepEqual(formatVergleich([]), ['KI-Vergleich: keine Daten']);
+});
+
+test('Schwelle: KI_SCHWELLE lesen (leer/ungültig = Standard, „aus“ = nie)', () => {
+  assert.equal(leseSchwelle(undefined), STANDARD_SCHWELLE);
+  assert.equal(leseSchwelle(''), STANDARD_SCHWELLE);
+  assert.equal(leseSchwelle('quatsch'), STANDARD_SCHWELLE);
+  assert.equal(leseSchwelle('0'), STANDARD_SCHWELLE);
+  assert.equal(leseSchwelle('25'), 25);
+  assert.equal(leseSchwelle('22,5'), 22.5);
+  assert.equal(leseSchwelle('aus'), null);
+  assert.equal(leseSchwelle(' AUS '), null);
+});
+
+test('Abweichung: KI ersetzt Baukasten nur über der Schwelle, alle drei Werte zusammen', () => {
+  const mk = (name, kcal) => dish(name, { category: 'Hauptgericht', kcal, protein: 20, fat: 20 });
+  const [klar, knapp, gleich] = [mk('Klar', 500), mk('Knapp', 500), mk('Gleich', 500)];
+  const cache = {};
+  const ki = (d, kcal) => { cache['v:' + cacheKey(d)] = { kcal, protein: 33, fat: 11 }; };
+  ki(klar, 700); // +40 %
+  ki(knapp, 640); // +28 %
+  ki(gleich, 500);
+  const ersetzt = ersetzeBeiAbweichung([klar, knapp, gleich], cache, 30);
+  assert.deepEqual(ersetzt, [{ name: 'Klar', von: '500/20/20', zu: '700/33/11', prozent: 40 }]);
+  assert.deepEqual([klar.kcal, klar.protein, klar.fat, klar.nutritionSource], [700, 33, 11, 'ki']);
+  assert.deepEqual([knapp.kcal, knapp.protein, knapp.nutritionSource], [500, 20, undefined]);
+  assert.equal(gleich.nutritionSource, undefined);
+});
+
+test('Abweichung: Abwärts zählt auch, Schwelle null/fehlender Cache/Fehleintrag ändert nichts', () => {
+  const d = dish('Eintopf', { kcal: 450, protein: 20, fat: 20 });
+  const cache = { ['v:' + cacheKey(d)]: { kcal: 200, protein: 8, fat: 5 } };
+  assert.deepEqual(ersetzeBeiAbweichung([d], cache, null), []);
+  assert.deepEqual(ersetzeBeiAbweichung([d], {}, 30), []);
+  assert.deepEqual(ersetzeBeiAbweichung([d], { ['v:' + cacheKey(d)]: { bad: 1 } }, 30), []);
+  assert.equal(d.kcal, 450);
+  assert.equal(ersetzeBeiAbweichung([d], cache, 30).length, 1); // -56 %
+  assert.equal(d.kcal, 200);
+});
+
+test('Kategorie geht in Prompt und Cache-Schlüssel ein (Suppe ist nicht Hauptgericht)', async () => {
+  assert.notEqual(cacheKey(dish('Weihnachtsmenü', { category: 'Suppe' })), cacheKey(dish('Weihnachtsmenü', { category: 'Hauptgericht' })));
+  let body;
+  const f = async (url, init) => { body = JSON.parse(init.body); return reply([])(); };
+  await enrichWithLlm([dish('Weihnachtsmenü (klein)', { category: 'Suppe' })], {}, opts(f));
+  assert.match(body.messages[1].content, /Weihnachtsmenü \(klein\) \[Suppe\]/);
+  assert.match(body.messages[0].content, /kleine Portionen/);
 });

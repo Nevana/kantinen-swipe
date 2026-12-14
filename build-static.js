@@ -18,6 +18,7 @@
 //   PUBLIC=1               öffentliche Variante: noindex für Suchmaschinen + robots.txt
 //   OPENROUTER_API_KEY, OPENROUTER_MODEL   optional: Gerichte ohne Baukasten-Schätzung per KI ergänzen (llm-nutrition.js,
 //                          Modell-ID mit :free), Ergebnisse in NUTRITION_CACHE (Standard .cache/nutrition.json)
+//   KI_SCHWELLE=30         Abweichung in Prozent (kcal), ab der der KI-Wert den Baukasten ersetzt; „aus“ = nie (Standard 30)
 //   DIST=pfad              Zielordner statt dist/ (für Tests)
 // Beendet sich mit Fehler, wenn für Frankfurt (Standard-Standort) mehr Tage fehlschlagen als geladen werden
 // (dann bleibt die alte Seite online). Ein Tag, an dem jedes Bistro einen Fehler meldet, zählt als fehlgeschlagen.
@@ -27,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { LOCATIONS } from './locations.js';
 import { SECURITY_HEADERS } from './headers.js';
-import { enrichWithLlm, vergleicheMitLlm, formatVergleich } from './llm-nutrition.js';
+import { enrichWithLlm, vergleicheMitLlm, formatVergleich, ersetzeBeiAbweichung, leseSchwelle } from './llm-nutrition.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DIST = process.env.DIST ? path.resolve(process.env.DIST) : path.join(ROOT, 'dist');
@@ -174,6 +175,9 @@ if (llm.requests || vergleich.requests) {
   await writeFile(NUTRITION_CACHE, JSON.stringify(nutrition));
 }
 if (vergleich.rows.length) console.log(formatVergleich(vergleich.rows).join('\n'));
+// Starke Abweichung: dem KI-Wert vertrauen (Schwelle in Prozent über KI_SCHWELLE, „aus“ schaltet es ab). Nutzt den Cache der Gegenprobe.
+const ersetzt = ersetzeBeiAbweichung(loaded.flatMap((x) => x.menu.dishes), nutrition, leseSchwelle(process.env.KI_SCHWELLE));
+if (ersetzt.length) console.log(`KI ersetzt Baukasten bei ${ersetzt.length} Gerichten (Abweichung über ${leseSchwelle(process.env.KI_SCHWELLE)} %):\n${[...new Map(ersetzt.map((r) => [r.name, r])).values()].map((r) => `  ${r.name.slice(0, 60)} | ${r.von} -> ${r.zu} (${r.prozent} %)`).join('\n')}`);
 console.log(`KI-Nährwerte: ${llm.filled} Gerichte ergänzt, ${llm.requests} Anfragen${llm.skipped ? ` (${llm.skipped})` : ''}, Gegenprobe ${vergleich.requests} Anfragen`);
 for (const { loc, date, menu } of loaded) await writeFile(path.join(DIST, 'data', `menu-${loc.id}-${date}.json`), JSON.stringify(menu));
 if (MANIFEST) await writeFile(MANIFEST, JSON.stringify(fetchedAt));

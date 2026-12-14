@@ -181,6 +181,8 @@ Einrichten: bei OpenRouter einen API-Key erzeugen, in GitHub unter Settings → 
 
 **Gegenprobe (nur Log):** Zusätzlich lässt der Build die KI auch die Gerichte schätzen, die der Baukasten schon kennt (höchstens 4 Anfragen je Lauf, danach Cache, Präfix `v:`). Diese Werte werden nie angezeigt oder in die Menüs geschrieben. Im Build-Log stehen die mediane Abweichung und die 30 größten kcal-Ausreißer (Baukasten gegenüber KI). Damit lässt sich `TERMS` in `kcal.js` gezielt verbessern. Ausschalten mit `KI_VERGLEICH=0`; sie wird übersprungen, wenn die KI-Anfrage davor fehlgeschlagen ist.
 
+**KI vertrauen bei starker Abweichung:** Weicht die KI-Schätzung der Gegenprobe bei den kcal um mehr als `KI_SCHWELLE` Prozent (Standard 30, auch nach unten) vom Baukasten ab, gelten kcal, Protein und Fett der KI, und das Gericht trägt `nutritionSource: "ki"` samt „KI“-Chip. Darunter bleibt der Baukasten, weil beide Werte bei ±30 % Streuung gleich gut sind. Die Schwelle ändern: Repository-Variable `KI_SCHWELLE` (z. B. `20` für enger, `aus` zum Abschalten), lokal `KI_SCHWELLE=…`. Damit „Suppe“ und „Hauptgericht“ nicht verwechselt werden, steht die Kategorie im Prompt und im Cache-Schlüssel. Der Build-Log listet jedes ersetzte Gericht mit Baukasten- und KI-Wert (kcal/Protein/Fett).
+
 Das Feld im Menü-JSON: `nutritionSource: "ki"` (nur bei ergänzten Gerichten, sonst fehlt es).
 
 ## Dateien
