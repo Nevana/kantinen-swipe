@@ -672,15 +672,21 @@ body.fat .round-btn.nope { opacity: .45; }
 body.game-open { overflow: hidden; }
 /* Kennzahlen liegen auf voller Fläche (--surface), damit der bewegte Hintergrund die Lesbarkeit nie stört */
 .game-hud { align-self: center; width: min(100%, 62dvh); box-sizing: border-box; padding: 8px 12px 0; display: flex; flex-direction: column; gap: 6px; }
-.game-row { display: flex; align-items: center; gap: 8px; }
-.game-row2 { flex-wrap: wrap; gap: 5px; }
+.game-row { display: flex; align-items: center; gap: 8px; height: 44px; }
+/* Feste Höhe und keine Umbrüche: wechselnde Texte (Combo, Stufe, Rekord) dürfen die Leiste nie wachsen lassen, sonst springt das Spielfeld */
+.game-row2 { gap: 5px; height: 28px; flex-wrap: nowrap; }
+.game-row2 .game-chip { flex: 0 0 auto; min-width: 0; font-variant-numeric: tabular-nums; }
+.game-row2 .game-level { flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 24px; }
+@media (max-width: 359px) { .game-lvname { display: none; } }
+.game-row2 .game-combo { min-width: 8.6em; justify-content: center; }
+.game-row2 .game-best { min-width: 4.6em; justify-content: center; }
 .game-spacer { flex: 1; }
 .game-chip {
   display: inline-flex; align-items: center; min-height: 28px; padding: 2px 9px; border-radius: 999px;
   background: var(--surface); color: var(--text); border: 1px solid var(--border); font-weight: 700; font-size: .78rem; white-space: nowrap;
 }
-.game-score { min-height: 40px; padding: 0 16px; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
-.game-lives { min-height: 40px; letter-spacing: .1em; font-size: 1rem; }
+.game-score { min-height: 40px; padding: 0 16px; font-size: 1.5rem; font-variant-numeric: tabular-nums; min-width: 2.2em; justify-content: center; flex: 0 0 auto; }
+.game-lives { min-height: 40px; letter-spacing: .1em; font-size: 1rem; flex: 0 0 auto; }
 .game-combo.hot { color: var(--accent-text); border-color: var(--accent-text); }
 .game-icon {
   flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border);

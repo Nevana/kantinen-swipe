@@ -276,7 +276,10 @@ export function startGame({ onClose, lives = LIVES, rng = Math.random, countdown
     scoreEl.setAttribute('aria-label', `${s ? s.score : 0} Punkte`);
     livesEl.textContent = '❤️'.repeat(n) + '🖤'.repeat(max - n);
     const lv = s ? s.lv : 0;
-    levelEl.textContent = `Stufe ${lv + 1} · ${levelName(lv)}`;
+    const nm = document.createElement('span');
+    nm.className = 'game-lvname';
+    nm.textContent = ` · ${levelName(lv)}`;
+    levelEl.replaceChildren(`Stufe ${lv + 1}`, nm); // auf ganz schmalen Handys entfällt der Name per CSS
     const m = s ? mult(s.combo) : 1;
     comboEl.textContent = s && s.combo >= 2 ? `Combo ${s.combo} · ×${m}` : 'Combo ×1';
     comboEl.classList.toggle('hot', m > 1);
@@ -284,7 +287,9 @@ export function startGame({ onClose, lives = LIVES, rng = Math.random, countdown
   }
   function resize() {
     const r = canvas.getBoundingClientRect();
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    if (s && ratio === dpr && Math.abs(r.width - s.w) < 1 && Math.abs(r.height - s.h) < 1) return; // nichts geändert: kein Neuaufbau, kein Ruck
+    dpr = ratio;
     canvas.width = Math.round(r.width * dpr);
     canvas.height = Math.round(r.height * dpr);
     sprites.clear();

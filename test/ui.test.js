@@ -1015,6 +1015,29 @@ for (const run of GAME_RUNS) {
   });
 }
 
+test('Tablett-Rush: wechselnde Kennzahlen lassen die Leiste nicht wachsen, das Spielfeld springt nicht', { skip }, async () => {
+  for (const width of [320, 360, 390, 1280]) {
+    const { page, close } = await open(width, 740);
+    await page.click('#game-btn');
+    await page.waitForSelector('.game');
+    const m = () => page.evaluate(() => {
+      const c = document.querySelector('.game-canvas').getBoundingClientRect(), h = document.querySelector('.game-hud').getBoundingClientRect();
+      return JSON.stringify({ top: Math.round(c.top), h: Math.round(c.height), w: Math.round(c.width), hud: Math.round(h.height) });
+    });
+    const before = await m();
+    await page.evaluate(() => {
+      const q = (s) => document.querySelector(s);
+      q('.game-score').textContent = '99999'; q('.game-combo').textContent = 'Combo 99 · ×4'; q('.game-combo').classList.add('hot');
+      q('.game-best').textContent = '🏆 99999'; q('.game-lives').textContent = '🖤🖤🖤';
+      const nm = document.createElement('span'); nm.className = 'game-lvname'; nm.textContent = ' · Michelin-Wahnsinn';
+      q('.game-level').replaceChildren('Stufe 6', nm);
+    });
+    assert.equal(await m(), before, `Leiste oder Spielfeld verschiebt sich bei ${width}px`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
+    await close();
+  }
+});
+
 test('Tablett-Rush: Wischen nach unten im Spiel löst kein Neuladen (Pull-to-Refresh) aus', { skip }, async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await ctx.addInitScript(() => localStorage.setItem('swipe-intro', '1'));
