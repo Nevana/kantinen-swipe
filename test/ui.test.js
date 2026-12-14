@@ -84,7 +84,7 @@ test('kein seitliches Scrollen von 320 bis 1440 px, Buttons rechts', { skip }, a
 
 test('Tap-Ziele der Kopfzeile sind mindestens 40 px groß', { skip }, async () => {
   const { page, close } = await open(390);
-  for (const sel of ['.theme-btn', '.palette-btn', '.reset-btn']) {
+  for (const sel of ['.theme-btn', '.palette-btn', '.game-btn', '.reset-btn']) {
     const b = await page.locator(sel).boundingBox();
     assert.ok(b.width >= 40 && b.height >= 40, sel);
   }

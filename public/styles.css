@@ -95,10 +95,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
   display: flex; align-items: center; gap: 8px;
   max-width: 720px; margin: 0 auto;
 }
-/* Schmale Handys: längster Titel „Heute · Mi., 30. Sept.“ passt sonst nicht neben die drei Knöpfe */
+/* Schmale Handys: längster Titel „Heute · Mi., 30. Sept.“ passt sonst nicht neben die vier Knöpfe */
+@media (max-width: 400px) {
+  .title { font-size: .9rem; white-space: normal; line-height: 1.15; } /* notfalls zweizeilig statt abgeschnitten */
+}
 @media (max-width: 359px) {
-  .title { font-size: .95rem; }
-  .topbar-row { gap: 6px; }
+  .topbar-row { gap: 4px; }
 }
 .reset-btn {
   flex: 0 0 auto; width: 40px; height: 40px; padding: 0;
@@ -112,6 +114,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background: var(--bg); font-size: 1rem; line-height: 1;
 }
 .theme-btn:active { transform: scale(.94); }
+.game-btn { flex: 0 0 auto; width: 40px; height: 40px; padding: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); font-size: 1rem; line-height: 1; }
+.game-btn:active { transform: scale(.94); }
 .palette-btn { flex: 0 0 auto; width: 40px; height: 40px; padding: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); font-size: 1rem; line-height: 1; }
 .palette-btn:active { transform: scale(.94); }
 .palette-swatch { display: inline-flex; flex: 0 0 auto; width: 1.5rem; height: 1.5rem; border-radius: 50%; overflow: hidden; border: 1px solid color-mix(in srgb, currentColor 45%, transparent); }

@@ -1554,7 +1554,7 @@ $('day-title').addEventListener('click', () => {
 });
 
 // ---------- Easter Egg: Tablett-Rush (Minispiel) ----------
-// Starten: „mahlzeit“ tippen (Tastatur) oder 5× schnell auf den Fortschrittszähler („3 / 12“), den Titel „Deine Favoriten“
+// Starten: 🎮-Knopf oben neben dem Farbthema, „mahlzeit“ tippen (Tastatur) oder 5× schnell auf den Fortschrittszähler („3 / 12“), den Titel „Deine Favoriten“
 // bzw. das Teller-Symbol der Leer-Ansicht tippen (Handy). Der Code liegt in game.js und wird erst dann geladen.
 let gameOpen = false;
 async function openGame() {
@@ -1565,6 +1565,7 @@ async function openGame() {
     startGame({ onClose: () => { gameOpen = false; } });
   } catch { gameOpen = false; }
 }
+$('game-btn').addEventListener('click', openGame);
 let gameKeys = '';
 document.addEventListener('keydown', (e) => {
   if (e.altKey || e.ctrlKey || e.metaKey || e.key.length !== 1) return;
