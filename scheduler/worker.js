@@ -36,8 +36,66 @@ export async function dispatch(env, fetchFn = fetch) {
   }
 }
 
+// --- Wächter: Mail, wenn werktags bis mittags kein Build angekommen ist -------------------------------------------
+// Fragt data/index.json der Seite ab (generatedAt = Zeitpunkt des letzten Builds). Der Build läuft nur Mo–Fr 9–12 Uhr,
+// deshalb prüft der Wächter einmal um 12:30 Berliner Zeit, ob generatedAt von heute ist. Das findet fehlgeschlagene
+// Läufe, einen ausgefallenen Worker und einen abgelaufenen Token. Die Mail geht über Resend (Secret RESEND_API_KEY).
+export const WAECHTER_CRON = '30 10,11 * * 1-5'; // UTC, muss mit wrangler.toml übereinstimmen
+
+const berlin = (date) => Object.fromEntries(
+  new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' })
+    .formatToParts(date).map((t) => [t.type, t.value]),
+);
+const berlinTag = (date) => { const t = berlin(date); return `${t.year}-${t.month}-${t.day}`; };
+
+export function waechterZeit(date = new Date()) {
+  return !['Sat', 'Sun'].includes(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', weekday: 'short' }).format(date)) && Number(berlin(date).hour) === 12;
+}
+
+/** Gibt null zurück, wenn alles in Ordnung ist, sonst den Grund als Text. */
+export async function pruefeAktualitaet(env, jetzt = new Date(), fetchFn = fetch) {
+  const url = `${(env.SITE_URL || '').replace(/\/$/, '')}/data/index.json?pruefung=${jetzt.getTime()}`;
+  if (!env.SITE_URL) throw new Error('SITE_URL fehlt in wrangler.toml');
+  let res;
+  try {
+    res = await fetchFn(url, { headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'kantinen-swipe-scheduler' } });
+  } catch (err) {
+    return `Die Seite ist nicht erreichbar (${err.message}).`;
+  }
+  if (!res.ok) return `data/index.json antwortet mit HTTP ${res.status}.`;
+  const data = await res.json().catch(() => null);
+  const gebaut = new Date(data?.generatedAt);
+  if (Number.isNaN(gebaut.getTime())) return 'data/index.json enthält kein gültiges generatedAt.';
+  if (berlinTag(gebaut) !== berlinTag(jetzt)) {
+    return `Heute wurde noch nicht gebaut. Letzter Build: ${gebaut.toLocaleString('de-DE', { timeZone: 'Europe/Berlin' })} Uhr.`;
+  }
+  return null;
+}
+
+export async function sendeMail(env, betreff, text, fetchFn = fetch) {
+  const { RESEND_API_KEY: key, MAIL_TO: to } = env;
+  if (!key || !to) throw new Error('Secret RESEND_API_KEY oder MAIL_TO fehlt');
+  const res = await fetchFn('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: env.MAIL_FROM || 'Kantinen-Swipe <onboarding@resend.dev>', to: [to], subject: betreff, text }),
+  });
+  if (!res.ok) throw new Error(`Resend antwortete ${res.status}: ${(await res.text()).replaceAll(key, '***').slice(0, 300)}`);
+}
+
+export async function waechter(env, jetzt = new Date(), fetchFn = fetch) {
+  const problem = await pruefeAktualitaet(env, jetzt, fetchFn);
+  if (!problem) return false;
+  await sendeMail(env, 'Kantinen-Swipe: Speiseplan nicht aktuell', `${problem}\n\nSeite: ${env.SITE_URL}\nPrüfen: GitHub → Actions → „Speiseplan aktualisieren“, danach Worker-Logs bei Cloudflare und das Ablaufdatum des GITHUB_TOKEN.`, fetchFn);
+  return true;
+}
+
 export default {
   async scheduled(event, env) {
+    if (event.cron === WAECHTER_CRON) {
+      if (waechterZeit(new Date(event.scheduledTime))) await waechter(env, new Date(event.scheduledTime));
+      return;
+    }
     if (!imZeitfenster(new Date(event.scheduledTime))) return;
     await dispatch(env);
   },
