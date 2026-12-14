@@ -27,7 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { LOCATIONS } from './locations.js';
 import { SECURITY_HEADERS } from './headers.js';
-import { enrichWithLlm } from './llm-nutrition.js';
+import { enrichWithLlm, vergleicheMitLlm, formatVergleich } from './llm-nutrition.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DIST = process.env.DIST ? path.resolve(process.env.DIST) : path.join(ROOT, 'dist');
@@ -164,11 +164,17 @@ if (byLocation[main].length === 0 || failed[main].length > byLocation[main].leng
 const NUTRITION_CACHE = path.resolve(process.env.NUTRITION_CACHE || path.join(ROOT, '.cache', 'nutrition.json'));
 const nutrition = await readFile(NUTRITION_CACHE, 'utf8').then(JSON.parse, () => ({}));
 const llm = await enrichWithLlm(loaded.flatMap((x) => x.menu.dishes), nutrition, { apiKey: process.env.OPENROUTER_API_KEY, model: process.env.OPENROUTER_MODEL });
-if (llm.requests) {
+// Gegenprobe (nur Log): KI-Schätzung auch für bekannte Gerichte, zum Verbessern von TERMS. Aus mit KI_VERGLEICH=0; wird übersprungen,
+// wenn die KI eben gescheitert ist (schont das Tageslimit).
+const vergleich = process.env.KI_VERGLEICH === '0' || llm.skipped
+  ? { requests: 0, rows: [] }
+  : await vergleicheMitLlm(loaded.flatMap((x) => x.menu.dishes), nutrition, { apiKey: process.env.OPENROUTER_API_KEY, model: process.env.OPENROUTER_MODEL });
+if (llm.requests || vergleich.requests) {
   await mkdir(path.dirname(NUTRITION_CACHE), { recursive: true });
   await writeFile(NUTRITION_CACHE, JSON.stringify(nutrition));
 }
-console.log(`KI-Nährwerte: ${llm.filled} Gerichte ergänzt, ${llm.requests} Anfragen${llm.skipped ? ` (${llm.skipped})` : ''}`);
+if (vergleich.rows.length) console.log(formatVergleich(vergleich.rows).join('\n'));
+console.log(`KI-Nährwerte: ${llm.filled} Gerichte ergänzt, ${llm.requests} Anfragen${llm.skipped ? ` (${llm.skipped})` : ''}, Gegenprobe ${vergleich.requests} Anfragen`);
 for (const { loc, date, menu } of loaded) await writeFile(path.join(DIST, 'data', `menu-${loc.id}-${date}.json`), JSON.stringify(menu));
 if (MANIFEST) await writeFile(MANIFEST, JSON.stringify(fetchedAt));
 await writeFile(path.join(DIST, 'data', 'index.json'), JSON.stringify({ generatedAt: new Date().toISOString(), dates, locations: byLocation, unavailable: failed }));

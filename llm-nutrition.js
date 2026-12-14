@@ -96,24 +96,79 @@ export async function enrichWithLlm(dishes, cache, { apiKey, model, fetchImpl = 
     if (hit && !hit.bad) apply(d, hit);
     else if (!hit || now - hit.bad >= RETRY_AFTER) open.set(k, [...(open.get(k) || []), d]);
   }
-  const queue = [...open.entries()];
   try {
-    while (queue.length && stat.requests < MAX_REQUESTS) {
-      const batch = queue.splice(0, MAX_BATCH);
-      stat.requests++;
-      const answers = await ask(batch.map(([, ds]) => ds[0]), { apiKey, model, fetchImpl });
-      const byId = new Map(answers.map((a) => [Number(a?.id), validate(a)]));
-      batch.forEach(([k, ds], i) => {
-        const v = byId.get(i);
-        if (v) {
-          cache[k] = v;
-          for (const d of ds) apply(d, v);
-        } else cache[k] = { bad: now };
-      });
-    }
+    await frageInBatches([...open.entries()], cache, { apiKey, model, fetchImpl, now }, stat, MAX_REQUESTS, (ds, v) => ds.forEach((d) => apply(d, v)));
   } catch (err) {
     log.warn(`KI-Nährwerte: ${err.message}, übersprungen`);
     stat.skipped = err.message;
   }
   return stat;
+}
+
+// Fragt die offenen Gerichte (Schlüssel -> Gerichte) gebündelt ab, trägt Antworten in den Cache ein und ruft für jede gültige `onValue`.
+async function frageInBatches(queue, cache, { apiKey, model, fetchImpl, now }, stat, maxRequests, onValue) {
+  while (queue.length && stat.requests < maxRequests) {
+    const batch = queue.splice(0, MAX_BATCH);
+    stat.requests++;
+    const answers = await ask(batch.map(([, ds]) => ds[0]), { apiKey, model, fetchImpl });
+    const byId = new Map(answers.map((a) => [Number(a?.id), validate(a)]));
+    batch.forEach(([k, ds], i) => {
+      const v = byId.get(i);
+      if (v) {
+        cache[k] = v;
+        onValue(ds, v);
+      } else cache[k] = { bad: now };
+    });
+  }
+}
+
+export const MAX_VERGLEICH_REQUESTS = 4;
+const VERGLEICH = 'v:'; // Cache-Präfix: Gegenprobe, getrennt von den Werten, die angezeigt werden
+
+/**
+ * Gegenprobe: lässt die KI auch die Gerichte schätzen, die der Baukasten schon kennt, und stellt beide Werte gegenüber.
+ * Die KI-Werte werden nur verglichen und geloggt, nie angezeigt oder in die Menüs geschrieben. Ziel: Ausreißer finden und
+ * den Baukasten (TERMS in kcal.js) dort verbessern. Gibt { requests, skipped, rows } zurück, rows für alle Gerichte mit Cache-Eintrag.
+ */
+export async function vergleicheMitLlm(dishes, cache, { apiKey, model, fetchImpl = fetch, now = Date.now(), log = console } = {}) {
+  const stat = { requests: 0, skipped: '', rows: [] };
+  if (!apiKey || !model) {
+    stat.skipped = 'OPENROUTER_API_KEY oder OPENROUTER_MODEL fehlt';
+    return stat;
+  }
+  const byKey = new Map(); // Schlüssel -> Gerichte
+  for (const d of dishes) {
+    if (d.nutritionSource === 'ki' || d.kcal == null || d.protein == null || d.fat == null) continue;
+    const k = VERGLEICH + cacheKey(d);
+    byKey.set(k, [...(byKey.get(k) || []), d]);
+  }
+  const open = [...byKey].filter(([k]) => !cache[k] || (cache[k].bad && now - cache[k].bad >= RETRY_AFTER));
+  try {
+    await frageInBatches(open, cache, { apiKey, model, fetchImpl, now }, stat, MAX_VERGLEICH_REQUESTS, () => {});
+  } catch (err) {
+    log.warn(`KI-Vergleich: ${err.message}, übersprungen`);
+    stat.skipped = err.message;
+  }
+  for (const [k, [d]] of byKey) {
+    const v = cache[k];
+    if (v && !v.bad) stat.rows.push({ name: d.name, baukasten: { kcal: d.kcal, protein: d.protein, fat: d.fat }, ki: v });
+  }
+  return stat;
+}
+
+const prozent = (bau, ki) => (bau ? Math.round(((ki - bau) / bau) * 100) : 0);
+const median = (xs) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] : 0);
+
+/** Zeilen fürs Build-Log: Median der Abweichung (KI gegenüber Baukasten) und die größten kcal-Ausreißer. */
+export function formatVergleich(rows, max = 30) {
+  if (!rows.length) return ['KI-Vergleich: keine Daten'];
+  const abw = (f) => rows.map((r) => Math.abs(prozent(r.baukasten[f], r.ki[f])));
+  const lines = [`KI-Vergleich: ${rows.length} Gerichte, mediane Abweichung kcal ${median(abw('kcal'))} %, Protein ${median(abw('protein'))} %, Fett ${median(abw('fat'))} %`];
+  const sorted = [...rows].sort((a, b) => Math.abs(prozent(b.baukasten.kcal, b.ki.kcal)) - Math.abs(prozent(a.baukasten.kcal, a.ki.kcal)));
+  for (const r of sorted.slice(0, max)) {
+    const { baukasten: b, ki: k } = r;
+    const p = prozent(b.kcal, k.kcal);
+    lines.push(`  ${r.name.slice(0, 70)} | Baukasten ${b.kcal}/${b.protein}/${b.fat} | KI ${k.kcal}/${k.protein}/${k.fat} | kcal ${p > 0 ? '+' : ''}${p} %`);
+  }
+  return lines;
 }

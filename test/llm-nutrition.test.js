@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { enrichWithLlm, validate, cacheKey, MAX_BATCH, MAX_REQUESTS, RETRY_AFTER } from '../llm-nutrition.js';
+import { enrichWithLlm, vergleicheMitLlm, formatVergleich, MAX_VERGLEICH_REQUESTS, validate, cacheKey, MAX_BATCH, MAX_REQUESTS, RETRY_AFTER } from '../llm-nutrition.js';
 
 const dish = (name, extra = {}) => ({ name, description: '', kcal: null, protein: null, fat: null, ...extra });
 const opts = (fetchImpl, more = {}) => ({ apiKey: 'k', model: 'x/y:free', fetchImpl, log: { warn() {} }, ...more });
@@ -126,4 +126,41 @@ test('Build: Key nur im Schritt „Seite bauen“, Cache-Schritte vorhanden', as
   assert.match(wf, /OPENROUTER_API_KEY: \$\{\{ secrets\.OPENROUTER_API_KEY \}\}/);
   assert.equal((wf.match(/secrets\.OPENROUTER_API_KEY/g) || []).length, 1);
   assert.match(wf, /nutrition\.json/);
+});
+
+test('Gegenprobe: KI schätzt bekannte Gerichte, Anzeige-Werte bleiben unberührt, Ergebnis nur im Vergleich', async () => {
+  const bekannt = dish('Pizza', { kcal: 850, protein: 32, fat: 35 });
+  const f = reply([{ id: 0, kcal: 700, protein: 28, fett: 30 }]);
+  const cache = {};
+  const s = await vergleicheMitLlm([bekannt, dish('Tagesüberraschung')], cache, opts(f));
+  assert.equal(s.requests, 1);
+  assert.deepEqual([bekannt.kcal, bekannt.protein, bekannt.fat, bekannt.nutritionSource], [850, 32, 35, undefined]);
+  assert.deepEqual(s.rows, [{ name: 'Pizza', baukasten: { kcal: 850, protein: 32, fat: 35 }, ki: { kcal: 700, protein: 28, fat: 30 } }]);
+  // zweiter Lauf: aus dem Cache, keine Anfrage, trotzdem Zeilen
+  let calls = 0;
+  const s2 = await vergleicheMitLlm([bekannt], cache, opts(async () => { calls++; }));
+  assert.equal(calls, 0);
+  assert.equal(s2.rows.length, 1);
+});
+
+test('Gegenprobe: ohne Key keine Anfrage, Fehler werden nicht gecacht, höchstens MAX_VERGLEICH_REQUESTS', async () => {
+  const d = [dish('Pizza', { kcal: 850, protein: 32, fat: 35 })];
+  assert.equal((await vergleicheMitLlm(d, {}, opts(async () => {}, { apiKey: '' }))).requests, 0);
+  const cache = {};
+  const s = await vergleicheMitLlm(d, cache, opts(async () => ({ ok: false, status: 429, text: async () => 'limit' })));
+  assert.ok(s.skipped);
+  assert.deepEqual(cache, {});
+  let calls = 0;
+  const viele = Array.from({ length: MAX_BATCH * (MAX_VERGLEICH_REQUESTS + 1) }, (_, i) => dish(`G${i}`, { kcal: 500, protein: 20, fat: 20 }));
+  await vergleicheMitLlm(viele, {}, opts(async (...a) => { calls++; return reply([])(...a); }));
+  assert.equal(calls, MAX_VERGLEICH_REQUESTS);
+});
+
+test('formatVergleich: Median und größte Abweichung zuerst', () => {
+  const row = (name, b, k) => ({ name, baukasten: { kcal: b, protein: 20, fat: 20 }, ki: { kcal: k, protein: 20, fat: 20 } });
+  const lines = formatVergleich([row('klein', 500, 510), row('groß', 500, 800), row('mittel', 500, 600)]);
+  assert.match(lines[0], /3 Gerichte, mediane Abweichung kcal 20 %/);
+  assert.match(lines[1], /groß .*kcal \+60 %/);
+  assert.match(lines[3], /klein/);
+  assert.deepEqual(formatVergleich([]), ['KI-Vergleich: keine Daten']);
 });

@@ -177,6 +177,8 @@ Findet der Baukasten nichts („Nährwerte unbekannt“), kann `llm-nutrition.js
 
 Einrichten: bei OpenRouter einen API-Key erzeugen, in GitHub unter Settings → Secrets and variables → Actions als Secret `OPENROUTER_API_KEY` und als Variable `OPENROUTER_MODEL` (z. B. ein Modell mit Endung `:free`; die Liste ändert sich, deshalb nicht fest im Code; mehrere kommagetrennt als Fallback, wenn das erste gedrosselt ist, z. B. `google/gemma-4-31b-it:free,z-ai/glm-5.3:free`) eintragen. Fehlt eines von beiden, läuft alles wie bisher. Lokal: `OPENROUTER_API_KEY=… OPENROUTER_MODEL=… node build-static.js` (Cache-Ort per `NUTRITION_CACHE`). Der Dev-Server (`npm start`) nutzt die KI nicht.
 
+**Gegenprobe (nur Log):** Zusätzlich lässt der Build die KI auch die Gerichte schätzen, die der Baukasten schon kennt (höchstens 4 Anfragen je Lauf, danach Cache, Präfix `v:`). Diese Werte werden nie angezeigt oder in die Menüs geschrieben. Im Build-Log stehen die mediane Abweichung und die 30 größten kcal-Ausreißer (Baukasten gegenüber KI). Damit lässt sich `TERMS` in `kcal.js` gezielt verbessern. Ausschalten mit `KI_VERGLEICH=0`; sie wird übersprungen, wenn die KI-Anfrage davor fehlgeschlagen ist.
+
 Das Feld im Menü-JSON: `nutritionSource: "ki"` (nur bei ergänzten Gerichten, sonst fehlt es).
 
 ## Dateien
