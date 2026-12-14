@@ -73,6 +73,15 @@ test('Fehler (429, kaputtes JSON, Netz) ändern nichts und werden nicht gecacht'
   }
 });
 
+test('HTTP-Fehler nennt den Grund von OpenRouter, ohne den Key', async () => {
+  const d = [dish('Tagesüberraschung')];
+  const f = async () => ({ ok: false, status: 429, text: async () => '{"error":{"message":"Rate limit exceeded: free-models-per-day k"}}' });
+  const s = await enrichWithLlm(d, {}, opts(f));
+  assert.match(s.skipped, /^HTTP 429: .*free-models-per-day/);
+  const leak = await enrichWithLlm(d, {}, opts(async () => ({ ok: false, status: 401, text: async () => 'bad key k' })));
+  assert.ok(!leak.skipped.includes('bad key k'));
+});
+
 test('unbrauchbare Antwort für ein Gericht: erst nach 24 h erneut fragen', async () => {
   let calls = 0;
   const f = async (...a) => { calls++; return reply([{ id: 0, kcal: 5, protein: 1, fett: 1 }])(...a); };
