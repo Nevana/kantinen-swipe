@@ -1,7 +1,7 @@
 // Logik des Minispiels „Tablett-Rush“ (Easter Egg), ohne Browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newState, step, level, levelName, mult, rank, addScore, cleanTop, LIVES } from '../public/game.js';
+import { newState, step, level, levelName, mult, rank, addScore, cleanTop, tempo, LIVES } from '../public/game.js';
 
 const rng = (v) => () => v;
 const item = (s, kind, over = {}) => s.items.push({ kind, emoji: '🍎', size: 36, x: s.x, y: s.h - 64 - 26 - 5, vy: 100, rot: 0, vr: 0, ...over });
@@ -43,20 +43,54 @@ test('Spiel: Angebranntes fangen und Essen fallen lassen kosten Leben, Angebrann
   assert.equal(s.items.length, 0);
 });
 
-test('Spiel: ❤️ gibt ein Leben zurück (nie über das Maximum), ☕ bringt Zeitlupe', () => {
+test('Spiel: ❤️ gibt ein Leben zurück (nie über das Maximum)', () => {
   const s = newState(400, 800, { lives: 3 });
   s.spawn = 99; s.lives = 2;
   item(s, 'heart'); item(s, 'heart');
   assert.deepEqual(step(s, 0.016, rng(0.5)), ['heart', 'heart']);
   assert.equal(s.lives, 3);
-  item(s, 'slow');
-  assert.deepEqual(step(s, 0.016, rng(0.5)), ['slow']);
-  assert.ok(s.slow > 5);
+});
+
+test('Spiel: ☕ macht schneller und gibt Extrapunkte, Effekt läuft nach sechs Sekunden aus', () => {
+  const s = newState(400, 800);
+  s.spawn = 99;
+  item(s, 'coffee', { emoji: '☕' });
+  assert.deepEqual(step(s, 0.016, rng(0.5)), ['coffee']);
+  assert.equal(s.coffee, 6);
+  assert.equal(tempo(s), 1.3);
+  item(s, 'good');
+  step(s, 0.016, rng(0.5));
+  assert.equal(s.score, 2); // 1 Punkt + 1 Koffein-Bonus
   const a = newState(400, 800), b = newState(400, 800);
-  a.spawn = b.spawn = 99; b.slow = 3;
+  a.spawn = b.spawn = 99; b.coffee = 3;
   item(a, 'good', { y: 100, x: 5 }); item(b, 'good', { y: 100, x: 5 });
   step(a, 0.05, rng(0.5)); step(b, 0.05, rng(0.5));
-  assert.ok(b.items[0].y < a.items[0].y); // in Zeitlupe fällt es langsamer
+  assert.ok(b.items[0].y > a.items[0].y); // fällt schneller
+  for (let i = 0; i < 200; i++) step(s, 0.05, rng(0.5));
+  assert.equal(s.coffee, 0);
+  assert.equal(tempo(s), 1);
+});
+
+test('Spiel: Deftiges bremst kurz, Leichtes nicht, beides zusammen hebt sich fast auf', () => {
+  const s = newState(400, 800);
+  s.spawn = 99;
+  item(s, 'good', { emoji: '🥗' });
+  step(s, 0.016, rng(0.5));
+  assert.equal(s.heavy, 0);
+  assert.equal(tempo(s), 1);
+  item(s, 'good', { emoji: '🍔' });
+  assert.deepEqual(step(s, 0.016, rng(0.5)), ['good', 'heavy']);
+  assert.ok(s.heavy > 2.9);
+  assert.equal(tempo(s), 0.8);
+  item(s, 'good', { emoji: '🍟' }); // zweites Deftiges direkt danach: Effekt verlängert sich, ohne neues Popup
+  assert.deepEqual(step(s, 0.016, rng(0.5)), ['good']);
+  s.coffee = 5;
+  assert.ok(Math.abs(tempo(s) - 1.04) < 1e-9);
+  const a = newState(400, 800), b = newState(400, 800);
+  a.spawn = b.spawn = 99; b.heavy = 3;
+  item(a, 'good', { y: 100, x: 5 }); item(b, 'good', { y: 100, x: 5 });
+  step(a, 0.05, rng(0.5)); step(b, 0.05, rng(0.5));
+  assert.ok(b.items[0].y < a.items[0].y);
 });
 
 test('Spiel: ❤️ erscheint nur, wenn ein Leben fehlt', () => {

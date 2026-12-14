@@ -6,7 +6,11 @@ export const GOOD = ['🥗', '🍎', '🥕', '🍕', '🍔', '🌮', '🍝', '�
 export const BONUS = ['🍰', '🍩']; // selten, 3 Punkte
 export const BAD = ['🔥', '🦠', '🪰', '🪳']; // Angebranntes und Verdorbenes (Keime, Fliegen, Kakerlaken): fangen kostet ein Leben
 export const HEART = '❤️'; // selten: ein Leben zurück
-export const SLOW = '☕'; // selten: sechs Sekunden Zeitlupe
+export const COFFEE = '☕'; // selten: Koffein-Kick, sechs Sekunden schneller (×1,3), dafür +1 Punkt je Treffer
+export const HEARTY = ['🍕', '🍔', '🍟', '🌮', '🍝']; // deftig: „schwer im Magen“, drei Sekunden langsamer (×0,8)
+export const BOOST = 1.3, HEAVY = 0.8;
+// Tempo des Spiels aus den laufenden Effekten (Kaffee und Deftiges heben sich teilweise auf)
+export function tempo(s) { return (s.coffee > 0 ? BOOST : 1) * (s.heavy > 0 ? HEAVY : 1); }
 export const LIVES = 3;
 export const BEST_KEY = 'swipe-game-best'; // Rekord (Zahl), unverändert seit der ersten Version
 export const TOP_KEY = 'swipe-game-top'; // Bestenliste (JSON-Array, höchstens 5 Zahlen)
@@ -32,18 +36,19 @@ export function newState(w, h, { lives = LIVES } = {}) {
   const trayW = Math.max(84, Math.min(130, w * 0.28));
   return {
     w, h, trayW, trayH: 26, x: w / 2, items: [], log: [], score: 0, lives, maxLives: lives, spawn: 0.4, over: false,
-    caught: 0, combo: 0, maxCombo: 0, slow: 0, lv: 0,
+    caught: 0, combo: 0, maxCombo: 0, coffee: 0, heavy: 0, lv: 0,
   };
 }
 
 // Ein Zeitschritt (dt in Sekunden). rng liefert Zahlen in [0, 1). Gibt Ereignisse zurück:
-// 'good', 'bonus', 'bad', 'miss', 'heart', 'slow', 'level', 'over'. Zusätzlich landen sie mit Ort und Text in s.log (für Effekte).
+// 'good', 'bonus', 'bad', 'miss', 'heart', 'coffee', 'heavy', 'level', 'over'. Zusätzlich landen sie mit Ort und Text in s.log (für Effekte).
 export function step(s, dt, rng = Math.random) {
   const ev = [];
   const note = (name, x, y, text) => { ev.push(name); s.log.push({ ev: name, x, y, text }); };
   if (s.over) return ev;
   dt = Math.min(dt, 0.05); // nach Tab-Wechsel nicht springen
-  if (s.slow > 0) { s.slow = Math.max(0, s.slow - dt); dt *= 0.55; }
+  s.coffee = Math.max(0, s.coffee - dt); s.heavy = Math.max(0, s.heavy - dt); // Effekte laufen in echter Zeit ab
+  dt *= tempo(s);
   const lv = level(s.score);
   s.spawn -= dt;
   if (s.spawn <= 0) {
@@ -54,9 +59,9 @@ export function step(s, dt, rng = Math.random) {
     let kind = 'good';
     if (r < badP) kind = 'bad';
     else if (r < badP + heartP) kind = 'heart';
-    else if (r < badP + heartP + 0.03) kind = 'slow';
+    else if (r < badP + heartP + 0.03) kind = 'coffee';
     else if (r < badP + heartP + 0.03 + 0.07) kind = 'bonus';
-    const list = { bad: BAD, bonus: BONUS, heart: [HEART], slow: [SLOW], good: GOOD }[kind];
+    const list = { bad: BAD, bonus: BONUS, heart: [HEART], coffee: [COFFEE], good: GOOD }[kind];
     const size = 34 + rng() * 8;
     s.items.push({
       kind, emoji: list[Math.floor(rng() * list.length)], size,
@@ -74,11 +79,12 @@ export function step(s, dt, rng = Math.random) {
     if (bottom >= trayTop && it.y <= trayTop + s.trayH && over) {
       if (it.kind === 'bad') { s.lives--; s.combo = 0; note('bad', it.x, trayTop, 'Autsch!'); }
       else if (it.kind === 'heart') { s.lives = Math.min(s.maxLives, s.lives + 1); note('heart', it.x, trayTop, '+❤️'); }
-      else if (it.kind === 'slow') { s.slow = 6; note('slow', it.x, trayTop, 'Zeitlupe'); }
+      else if (it.kind === 'coffee') { s.coffee = 6; note('coffee', it.x, trayTop, 'Koffein-Kick!'); }
       else {
-        const p = (it.kind === 'bonus' ? 3 : 1) * mult(s.combo);
+        const p = (it.kind === 'bonus' ? 3 : 1) * mult(s.combo) + (s.coffee > 0 ? 1 : 0);
         s.score += p; s.caught++; s.combo++; s.maxCombo = Math.max(s.maxCombo, s.combo);
         note(it.kind === 'bonus' ? 'bonus' : 'good', it.x, trayTop, `+${p}`);
+        if (HEARTY.includes(it.emoji)) { if (s.heavy <= 0) note('heavy', it.x, trayTop - 26, 'Schwer im Magen'); s.heavy = 3; }
       }
       continue;
     }
@@ -245,6 +251,14 @@ export function startGame({ onClose, lives = LIVES, rng = Math.random, countdown
       ctx.fillText(String(Math.ceil(count)), w / 2, h * 0.4);
     }
     ctx.restore();
+    if (!count && (s.coffee > 0 || s.heavy > 0)) { // laufende Effekte als Beschriftung oben im Spielfeld
+      const label = [s.coffee > 0 ? `☕ Koffein ×${BOOST}` : '', s.heavy > 0 ? '😴 Schwer im Magen' : ''].filter(Boolean).join('  ');
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '800 15px system-ui, sans-serif';
+      ctx.lineWidth = 4; ctx.strokeStyle = C.bg; ctx.fillStyle = C.accentText;
+      ctx.strokeText(label, w / 2, 18);
+      ctx.fillText(label, w / 2, 18);
+    }
     if (toast && toast.life > 0) { // Stufenhinweis, ohne Bewegung
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.globalAlpha = Math.min(1, toast.life);
@@ -287,7 +301,7 @@ export function startGame({ onClose, lives = LIVES, rng = Math.random, countdown
       } else if (l.ev === 'bad' || l.ev === 'miss') {
         pops.push({ x: l.x, y: l.y - 20, text: l.text, color: C.nope, life: 0.9 });
         if (l.ev === 'bad') { flash = 1; shake = 1; navigator.vibrate?.(40); }
-      } else if (l.ev === 'heart' || l.ev === 'slow') {
+      } else if (l.ev === 'heart' || l.ev === 'coffee' || l.ev === 'heavy') {
         pops.push({ x: l.x, y: l.y - 20, text: l.text, color: C.accentText, life: 1, big: true });
       } else if (l.ev === 'level') {
         toast = { text: l.text, life: 2.2 };
@@ -454,7 +468,7 @@ export function startGame({ onClose, lives = LIVES, rng = Math.random, countdown
   pauseBtn.disabled = true;
   showPanel('start', {
     title: '🍽️ Tablett-Rush',
-    body: 'Fang das Essen mit dem Teller: mit dem Finger ziehen oder ←/→. Angebranntes und Verdorbenes (🔥 🦠 🪰 🪳) meiden, nichts fallen lassen. Viele Treffer in Folge geben Combo-Punkte, ☕ verlangsamt, ❤️ gibt ein Leben zurück.',
+    body: 'Fang das Essen mit dem Teller: mit dem Finger ziehen oder ←/→. Angebranntes und Verdorbenes (🔥 🦠 🪰 🪳) meiden, nichts fallen lassen. Viele Treffer in Folge geben Combo-Punkte, ☕ gibt Koffein-Tempo mit Extrapunkten, Deftiges (🍔 🍕 🍟) bremst kurz, ❤️ gibt ein Leben zurück.',
     topList: top.length ? top.map((n, i) => [n, false]) : null,
   });
   go.textContent = 'Los';
