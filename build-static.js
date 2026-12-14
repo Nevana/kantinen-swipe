@@ -18,7 +18,7 @@
 //   PUBLIC=1               öffentliche Variante: noindex für Suchmaschinen + robots.txt
 //   OPENROUTER_API_KEY, OPENROUTER_MODEL   optional: Gerichte ohne Baukasten-Schätzung per KI ergänzen (llm-nutrition.js,
 //                          Modell-ID mit :free), Ergebnisse in NUTRITION_CACHE (Standard .cache/nutrition.json)
-//   KI_SCHWELLE=30         Abweichung in Prozent (kcal), ab der der KI-Wert den Baukasten ersetzt; „aus“ = nie (Standard 30)
+//   KI_SCHWELLE=10         Abweichung in Prozent (kcal), ab der der KI-Wert den Baukasten ersetzt; „aus“ = nie (Standard 10)
 //   DIST=pfad              Zielordner statt dist/ (für Tests)
 // Beendet sich mit Fehler, wenn für Frankfurt (Standard-Standort) mehr Tage fehlschlagen als geladen werden
 // (dann bleibt die alte Seite online). Ein Tag, an dem jedes Bistro einen Fehler meldet, zählt als fehlgeschlagen.

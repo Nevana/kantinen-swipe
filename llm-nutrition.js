@@ -175,7 +175,7 @@ export function formatVergleich(rows, max = 30) {
   return lines;
 }
 
-export const STANDARD_SCHWELLE = 30; // Prozent
+export const STANDARD_SCHWELLE = 10; // Prozent
 
 /** Liest die Schwelle (Prozent) aus KI_SCHWELLE; leer oder ungültig = Standard, „aus“ = null (nie ersetzen). */
 export function leseSchwelle(wert) {

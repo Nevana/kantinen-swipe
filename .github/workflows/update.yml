@@ -63,7 +63,7 @@ jobs:
           PORT: 3000
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }} # optional: KI-Nährwerte, ohne Secret/Variable aus
           OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }} # Modell-ID mit :free, als Repository-Variable
-          KI_SCHWELLE: ${{ vars.KI_SCHWELLE }} # optional: Prozent Abweichung, ab der die KI den Baukasten ersetzt (Standard 30, „aus“ = nie)
+          KI_SCHWELLE: ${{ vars.KI_SCHWELLE }} # optional: Prozent Abweichung, ab der die KI den Baukasten ersetzt (Standard 10, „aus“ = nie)
 
       - name: Server-Log bei Fehler
         if: failure()
