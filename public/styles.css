@@ -667,16 +667,20 @@ body.fat .round-btn.nope { opacity: .45; }
 }
 body.game-open { overflow: hidden; }
 .game-hud {
+  align-self: center; width: min(100%, 62dvh); box-sizing: border-box;
   display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; font-weight: 700; font-size: 1.1rem;
 }
 .game-lives { letter-spacing: .15em; flex: 1; text-align: center; }
 .game-close { flex: none; color: var(--text); }
 .game .pill-btn { min-height: 44px; }
 .progress, .summary-title, .message-icon { touch-action: manipulation; }
-.game-canvas { flex: 1; width: 100%; min-height: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
+.game-canvas { flex: 1; align-self: center; width: min(100%, 62dvh); min-height: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
 .game-panel { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; background: color-mix(in srgb, var(--bg) 82%, transparent); }
 .game-panel[hidden] { display: none; }
 .game-panel-box { max-width: 360px; width: 100%; padding: 20px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }
 .game-title { margin: 0 0 8px; font-size: 1.3rem; }
 .game-text { margin: 0 0 18px; line-height: 1.4; }
 .game .pill-btn:focus-visible, .game-close:focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; }
+/* Immer Hochformat: auf breiten Bildschirmen eine schmale Spalte, am Handy im Querformat Pause mit Hinweis */
+.game-rotate { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; padding: 24px; text-align: center; font-weight: 600; line-height: 1.4; background: var(--bg); z-index: 1; }
+@media (orientation: landscape) and (pointer: coarse) { .game-rotate { display: flex; } }

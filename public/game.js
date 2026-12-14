@@ -70,6 +70,7 @@ export function startGame({ onClose } = {}) {
       <button type="button" class="game-close sheet-close" aria-label="Spiel schließen">✕</button>
     </div>
     <canvas class="game-canvas" aria-hidden="true"></canvas>
+    <div class="game-rotate" role="status">📱 Das Spiel läuft nur hochkant. Bitte Handy drehen.</div>
     <div class="game-panel">
       <div class="game-panel-box">
         <h2 class="game-title">🍽️ Tablett-Rush</h2>
@@ -91,6 +92,7 @@ export function startGame({ onClose } = {}) {
   let best = 0;
   try { best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch {}
 
+  const sideways = () => !!matchMedia?.('(orientation: landscape) and (pointer: coarse)').matches;
   function resize() {
     const r = canvas.getBoundingClientRect();
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -121,6 +123,7 @@ export function startGame({ onClose } = {}) {
   }
   function frame(t) {
     if (!running) return;
+    if (sideways()) { last = 0; draw(); raf = requestAnimationFrame(frame); return; } // Querformat am Handy: Pause, bis es wieder hochkant ist
     const dt = last ? (t - last) / 1000 : 0;
     last = t;
     const dir = (right ? 1 : 0) - (left ? 1 : 0);

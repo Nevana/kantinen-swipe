@@ -913,7 +913,7 @@ test('Tablett-Rush: „mahlzeit“ startet das Spiel, Esc schließt, Pfeiltasten
 });
 
 test('Tablett-Rush auf dem Handy: 5× Tippen, Ziehen, Spielende, kein seitliches Scrollen', { skip }, async () => {
-  for (const [width, height] of [[390, 844], [360, 740], [844, 390]]) {
+  for (const [width, height] of [[390, 844], [360, 740]]) {
     const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true });
     await ctx.addInitScript(() => localStorage.setItem('swipe-intro', '1'));
     const page = await ctx.newPage();
@@ -944,4 +944,28 @@ test('Tablett-Rush auf dem Handy: 5× Tippen, Ziehen, Spielende, kein seitliches
     await page.waitForSelector('.game', { state: 'detached' });
     await ctx.close();
   }
+});
+
+test('Tablett-Rush ist hochkant: schmale Spalte am Desktop, Pause mit Hinweis am Handy im Querformat', { skip }, async () => {
+  const { page, close } = await open(1280, 800);
+  await page.keyboard.type('mahlzeit');
+  await page.waitForSelector('.game');
+  const box = await page.locator('.game-canvas').boundingBox();
+  assert.ok(box.height > box.width, `Spielfeld nicht hochkant: ${box.width}x${box.height}`);
+  await close();
+  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+  await ctx.addInitScript(() => localStorage.setItem('swipe-intro', '1'));
+  const p = await ctx.newPage();
+  await p.route('**/api/menu*', (r) => r.fulfill({ json: menu() }));
+  await p.route('**/img.svg', (r) => r.fulfill({ contentType: 'image/svg+xml', body: SVG }));
+  await p.goto(srv.base + '/');
+  await p.waitForSelector('.card.top');
+  await p.keyboard.type('mahlzeit');
+  await p.waitForSelector('.game');
+  await p.evaluate(() => document.querySelector('.game-go').click()); // der Hinweis verdeckt den Knopf bewusst
+  await p.waitForTimeout(500);
+  assert.ok(await p.locator('.game-rotate').isVisible());
+  await p.waitForTimeout(3000); // es fällt nichts, kein Leben geht verloren
+  assert.equal((await p.locator('.game-lives').textContent()).includes('🖤'), false);
+  await ctx.close();
 });
