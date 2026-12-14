@@ -602,9 +602,9 @@ body.sheet-open { overflow: hidden; }
 .detail-rest { margin: 4px 0 12px; font-size: .85rem; }
 .detail-desc { font-size: 1rem; line-height: 1.5; margin: 0 0 14px; white-space: pre-line; }
 .detail-allergens-title { font-size: .85rem; font-weight: 600; margin: 16px 0 8px; color: var(--muted); }
-.detail-allergens { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; margin: 0; }
-.detail-allergens dt { cursor: default; justify-self: start; min-width: 2.2em; text-align: center; }
-.detail-allergens dd { margin: 0; font-size: .95rem; }
+.detail-allergens, .detail-ki { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; margin: 0; }
+.detail-allergens dt, .detail-ki dt { cursor: default; justify-self: start; min-width: 2.2em; text-align: center; }
+.detail-allergens dd, .detail-ki dd { margin: 0; font-size: .95rem; }
 .card { cursor: pointer; }
 .tile-body.tappable { cursor: pointer; }
 .tile-body.tappable:focus-visible { outline: 3px solid var(--accent-text); outline-offset: -3px; }

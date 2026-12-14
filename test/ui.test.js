@@ -913,6 +913,25 @@ test('Nährwerte: KI-Schätzung ist im Tooltip als KI gekennzeichnet', { skip },
   await close();
 });
 
+test('Tipp auf die Chips erklärt das KI-Zeichen, bei Baukasten-Gerichten gibt es die Erklärung nicht', { skip }, async () => {
+  const ki = () => {
+    const m = menu();
+    m.dishes = m.dishes.slice(0, 1);
+    Object.assign(m.dishes[0], { kcal: 620, protein: 28, fat: 22, nutritionSource: 'ki' });
+    return m;
+  };
+  const a = await open(390, 800, ki);
+  await a.page.locator('.card.top .chips').click();
+  assert.equal(await a.page.locator('.detail-ki dt').textContent(), 'KI');
+  assert.match(await a.page.locator('.detail-ki dd').textContent(), /KI-generierte Schätzung/);
+  assert.deepEqual(await a.page.locator('.detail-allergens dd').allTextContents(), ['Gluten', 'x', 'F']); // Allergene bleiben
+  await a.close();
+  const b = await open(390);
+  await b.page.locator('.card.top .chips').click();
+  assert.equal(await b.page.locator('.detail-ki').count(), 0);
+  await b.close();
+});
+
 test('Nährwerte: Baukasten-Gericht hat kein KI-Zeichen', { skip }, async () => {
   const { page, close } = await open(390);
   assert.equal(await page.locator('.card.top .chip.ki').count(), 0);

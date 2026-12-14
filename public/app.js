@@ -1468,6 +1468,17 @@ function openDetail(dish) {
   detailBox.append(el('p', 'detail-rest muted', shortName(dish.restaurantName)));
   if (dish.description) detailBox.append(el('p', 'detail-desc', dish.description));
   detailBox.append(chips(dish));
+  if (dish.nutritionSource === 'ki') {
+    // Wie bei den Allergenen: Kürzel und Erklärung, damit klar ist, woher die Zahlen kommen
+    detailBox.append(el('h3', 'detail-allergens-title', 'Nährwerte'));
+    const dl = el('dl', 'detail-ki');
+    dl.append(
+      el('dt', 'chip ki', 'KI'),
+      el('dd', '', 'KI-generierte Schätzung: kcal, Protein und Fett hat ein KI-Modell anhand von Gerichtname und Kategorie geschätzt. ' +
+        'Das ist keine Angabe der Kantine und kann deutlich danebenliegen (±30 % oder mehr).')
+    );
+    detailBox.append(dl);
+  }
   if (dish.allergens.length) {
     // Kürzel ausgeschrieben, damit man weiß, was was ist
     detailBox.append(el('h3', 'detail-allergens-title', 'Allergene & Zusatzstoffe'));
