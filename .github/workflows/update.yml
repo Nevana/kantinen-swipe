@@ -44,6 +44,13 @@ jobs:
           key: img-${{ github.run_id }}
           restore-keys: img-
 
+      - name: KI-Nährwerte-Cache holen
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/nutrition.json
+          key: nutrition-${{ github.run_id }}
+          restore-keys: nutrition-
+
       - name: ImageMagick bereitstellen
         run: command -v convert || (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick)
 
@@ -54,6 +61,8 @@ jobs:
           IMG_CACHE=.cache/img PUBLIC=1 node build-static.js
         env:
           PORT: 3000
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }} # optional: KI-Nährwerte, ohne Secret/Variable aus
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }} # Modell-ID mit :free, als Repository-Variable
 
       - name: Server-Log bei Fehler
         if: failure()
@@ -64,6 +73,13 @@ jobs:
         with:
           path: .cache/img
           key: img-${{ hashFiles('.cache/img/**') }}
+        continue-on-error: true # Cache mit gleichem Inhalt existiert schon
+
+      - name: KI-Nährwerte-Cache speichern
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/nutrition.json
+          key: nutrition-${{ hashFiles('.cache/nutrition.json') }}
         continue-on-error: true # Cache mit gleichem Inhalt existiert schon
 
       - name: Zu Cloudflare Pages hochladen

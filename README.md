@@ -68,6 +68,7 @@ Der Zeitplan von GitHub (`schedule:`) startet verspätet oder gar nicht. Deshalb
   npx wrangler deploy
   ```
   Danach im Actions-Tab prüfen, ob Läufe mit „workflow_dispatch“ ankommen.
+- **Wächter (Mail bei veralteter Seite):** Ein zweiter Cron (`30 10,11 * * 1-5` UTC, `worker.js` prüft die Berliner Stunde) läuft einmal um 12:30 Uhr Berliner Zeit. Er liest `SITE_URL/data/index.json` (das Feld `generatedAt` ist der Zeitpunkt des letzten Builds, einen eigenen Endpunkt braucht es nicht) und schickt eine Mail, wenn der Build nicht von heute ist, die Datei fehlt oder die Seite nicht antwortet. Das deckt fehlgeschlagene Läufe, einen ausgefallenen Worker und einen abgelaufenen Token ab. Der Build läuft nur Mo–Fr 9–12 Uhr, deshalb gilt „von heute“ statt „jünger als 24 Stunden“ (am Montagmorgen wäre der Freitags-Build sonst schon alt). Die Mail geht über Cloudflare Email Routing (Bindung `MAIL` in `wrangler.toml`). Einrichtung: Im Cloudflare-Dashboard bei deiner Domain Email Routing aktivieren und deine Mailadresse als Ziel hinzufügen und bestätigen. Dann `npx wrangler secret put MAIL_FROM` (Absender, eine Adresse auf dieser Domain, z. B. `wacht@deine-domain.de`) und `npx wrangler secret put MAIL_TO` (deine bestätigte Adresse) und `npx wrangler deploy`. Die Adressen liegen nur als Worker-Secrets, nicht im öffentlichen Repo. Fehlt etwas, steht der Fehler in den Worker-Logs. Ohne Secrets passiert sonst nichts.
 - **Der Token läuft ab:** Dann antwortet GitHub mit 401 und es startet nichts mehr. Neuen Token anlegen und `wrangler secret put GITHUB_TOKEN` wiederholen. Fehler stehen im Cloudflare-Dashboard unter Workers → `kantinen-swipe-scheduler` → Logs.
 - **Der Worker wird nicht durch den Workflow deployt,** sondern von Hand. Änderungen an `scheduler/` brauchen ein erneutes `wrangler deploy`.
 
@@ -164,6 +165,20 @@ Auch Fett läuft über dieselbe Begriffsliste und Rechnung (`estimateFat` in `kc
 
 Das Feld im Menü-JSON heißt `fat: number | null`.
 
+### KI-Nährwerte (optional, OpenRouter)
+
+Findet der Baukasten nichts („Nährwerte unbekannt“), kann `llm-nutrition.js` kcal, Protein und Fett von einem KI-Modell schätzen lassen. Das läuft nur im Build der statischen Seite (`build-static.js`), nie pro Besucher, und nutzt ein Free-Modell von [OpenRouter](https://openrouter.ai/collections/free-models) (Modell-ID mit `:free`). Salatbar und Gerichte nach Gewicht bleiben ohne Wert.
+
+- Alle neuen Gerichte eines Laufs gehen gebündelt in eine Anfrage (höchstens 40 je Anfrage, 2 Anfragen je Lauf).
+- Ergebnisse stehen in `.cache/nutrition.json` (Schlüssel = Hash aus Name und Beschreibung; im Workflow per `actions/cache`). Ein Gericht wird so nur einmal gefragt. Eine unbrauchbare Antwort wird erst nach 24 h wiederholt.
+- Fehler (Limit, Netz, kaputte Antwort) werden nicht gecacht und stoppen den Build nicht: das Gericht bleibt dann bei „Nährwerte unbekannt“.
+- Zahlen werden geprüft (kcal 30–2000, Protein und Fett ≤ 150 g, Fett nicht mehr Energie als die kcal) und gerundet; sonst gelten sie als Fehlantwort.
+- Das Gericht bekommt `nutritionSource: "ki"`; die Chips zeigen dann im Tooltip „Schätzung eines KI-Modells“. Es bleibt eine grobe Schätzung ohne Gewähr.
+
+Einrichten: bei OpenRouter einen API-Key erzeugen, in GitHub unter Settings → Secrets and variables → Actions als Secret `OPENROUTER_API_KEY` und als Variable `OPENROUTER_MODEL` (z. B. ein Modell mit Endung `:free`; die Liste ändert sich, deshalb nicht fest im Code) eintragen. Fehlt eines von beiden, läuft alles wie bisher. Lokal: `OPENROUTER_API_KEY=… OPENROUTER_MODEL=… node build-static.js` (Cache-Ort per `NUTRITION_CACHE`). Der Dev-Server (`npm start`) nutzt die KI nicht.
+
+Das Feld im Menü-JSON: `nutritionSource: "ki"` (nur bei ergänzten Gerichten, sonst fehlt es).
+
 ## Dateien
 
 ```
@@ -171,6 +186,7 @@ server.js          Server + Proxy + Cache (node:http, fetch)
 headers.js         Sicherheits-Header (Server und `dist/_headers`)
 locations.js       Standorte und ihre Restaurants (IDs, Screens), von Server und Build genutzt
 kcal.js            Schätzung von Kalorien, Protein und Fett (Baukasten aus Begriffsliste)
+llm-nutrition.js   Optional: KI-Nährwerte (OpenRouter) für Gerichte ohne Baukasten-Wert, nur im Build
 diet.js            Einordnung vegan / vegetarisch / Fisch / Fleisch
 test/              Tests (`npm test`, node:test; UI-Tests mit Playwright, API gemockt)
 build-static.js    Erzeugt die statische Snapshot-Version in dist/

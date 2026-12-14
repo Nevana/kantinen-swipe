@@ -27,12 +27,15 @@
 
 const G = 'gericht', K = 'kern', B = 'beilage', V = 'gemüse', X = 'extra', D = 'süß', S = 'suppe', T = 'getränk', N = 'keins';
 
+// Nach Gewicht verkauft: bewusst keine Schätzung, auch nicht per KI (siehe llm-nutrition.js).
+export const NOT_ESTIMABLE = /salatbar|pro (1 )?kg/;
+
 // [Begriff (RegExp auf Kleinbuchstaben), Rolle, kcal, Gramm Protein, Gramm Fett, Gruppe bzw. Merkmal]
 // Merkmale bei gericht: 'käse' = Käse schon eingerechnet (Pizza, Auflauf), 'teller' = Beilagenteller,
 // 'topping' = Müsli/Granola, das im Dessert als Topping zählt.
 export const TERMS = [
   // nicht schätzbar
-  [/salatbar|pro (1 )?kg/, N, null, null, null],
+  [NOT_ESTIMABLE, N, null, null, null],
 
   // Getränke
   [/smoothie/, T, 180, 4, 1],

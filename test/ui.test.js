@@ -898,6 +898,19 @@ test('Kantinen-API antwortet nicht: Meldung statt „keine Gerichte“', { skip 
   await ctx.close();
 });
 
+test('Nährwerte: KI-Schätzung ist im Tooltip als KI gekennzeichnet', { skip }, async () => {
+  const ki = () => {
+    const m = menu();
+    m.dishes = m.dishes.slice(0, 1);
+    Object.assign(m.dishes[0], { kcal: 620, protein: 28, fat: 22, nutritionSource: 'ki' });
+    return m;
+  };
+  const { page, close } = await open(390, 800, ki);
+  assert.match(await page.locator('.card.top .chip.kcal').getAttribute('title'), /KI-Modell/);
+  assert.match(await page.locator('.card.top .chip.fett').getAttribute('title'), /KI-Modell/);
+  await close();
+});
+
 test('Tablett-Rush: „mahlzeit“ startet, Tasten wirken nicht im Hintergrund, Esc pausiert, dann schließt es', { skip }, async () => {
   const { page, close } = await open(390);
   await page.keyboard.type('mahlzeit');

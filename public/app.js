@@ -486,6 +486,7 @@ function el(tag, cls, text) {
 function chips(dish, { withLabels = true } = {}) {
   const wrap = el('div', 'chips');
   const ESTIMATE = 'Grobe Schätzung anhand des Gerichtnamens (±30 %), keine Herstellerangabe';
+  const ESTIMATE_KI = 'Schätzung eines KI-Modells anhand des Gerichtnamens, ungenau (±30 % oder mehr), keine Herstellerangabe';
   const nutrients = [
     ['kcal', 'kcal', dish.kcal, ' kcal', 'Kilokalorien'],
     ['protein', 'protein', dish.protein, ' g Protein', 'Gramm Protein'],
@@ -494,7 +495,7 @@ function chips(dish, { withLabels = true } = {}) {
   for (const [, cls, v, unit, spoken] of nutrients) {
     if (typeof v !== 'number') continue;
     const c = el('span', `chip ${cls}`, `≈ ${v.toLocaleString('de-DE')}${unit}`);
-    c.title = ESTIMATE;
+    c.title = dish.nutritionSource === 'ki' ? ESTIMATE_KI : ESTIMATE;
     c.setAttribute('aria-label', `etwa ${v} ${spoken}, geschätzt`);
     wrap.append(c);
   }
