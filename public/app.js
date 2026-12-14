@@ -499,6 +499,13 @@ function chips(dish, { withLabels = true } = {}) {
     c.setAttribute('aria-label', `etwa ${v} ${spoken}, geschätzt`);
     wrap.append(c);
   }
+  // Werte von einem KI-Modell (nur Gerichte, die der Baukasten nicht kannte): sichtbar kennzeichnen, auch ohne Hover.
+  if (dish.nutritionSource === 'ki' && nutrients.some(([, , v]) => typeof v === 'number')) {
+    const ki = el('span', 'chip ki', 'KI');
+    ki.title = ESTIMATE_KI;
+    ki.setAttribute('aria-label', 'Nährwerte von einer KI geschätzt');
+    wrap.append(ki);
+  }
   // Kein Begriff erkannt (oder Salat nach Gewicht): sagen, dass es keine Schätzung gibt, statt still nichts zu zeigen.
   if (nutrients.every(([key]) => dish[key] == null)) {
     const u = el('span', 'chip unknown', 'Nährwerte unbekannt');

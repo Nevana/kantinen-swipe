@@ -908,6 +908,14 @@ test('Nährwerte: KI-Schätzung ist im Tooltip als KI gekennzeichnet', { skip },
   const { page, close } = await open(390, 800, ki);
   assert.match(await page.locator('.card.top .chip.kcal').getAttribute('title'), /KI-Modell/);
   assert.match(await page.locator('.card.top .chip.fett').getAttribute('title'), /KI-Modell/);
+  assert.equal(await page.locator('.card.top .chip.ki').textContent(), 'KI');
+  assert.equal(await page.locator('.card.top .chip.ki').getAttribute('aria-label'), 'Nährwerte von einer KI geschätzt');
+  await close();
+});
+
+test('Nährwerte: Baukasten-Gericht hat kein KI-Zeichen', { skip }, async () => {
+  const { page, close } = await open(390);
+  assert.equal(await page.locator('.card.top .chip.ki').count(), 0);
   await close();
 });
 
