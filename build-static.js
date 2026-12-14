@@ -180,7 +180,7 @@ if (PUBLIC) {
 }
 await writeFile(path.join(DIST, 'index.html'), html);
 await writeFile(path.join(DIST, '_headers'), `/*\n${Object.entries(SECURITY_HEADERS).map(([k, v]) => `  ${k}: ${v}`).join('\n')}\n`);
-for (const f of ['app.js', 'nearby.js', 'pull-refresh.js', 'styles.css', 'theme-init.js', 'favicon.svg', 'manifest.webmanifest']) await writeFile(path.join(DIST, f), await readFile(path.join(ROOT, 'public', f)));
+for (const f of ['app.js', 'nearby.js', 'pull-refresh.js', 'game.js', 'styles.css', 'theme-init.js', 'favicon.svg', 'manifest.webmanifest']) await writeFile(path.join(DIST, f), await readFile(path.join(ROOT, 'public', f)));
 // App-Icons (Homescreen, Browser-Tab)
 await mkdir(path.join(DIST, 'icons'), { recursive: true });
 for (const f of await readdir(path.join(ROOT, 'public', 'icons'))) await copyFile(path.join(ROOT, 'public', 'icons', f), path.join(DIST, 'icons', f));

@@ -1554,6 +1554,37 @@ $('day-title').addEventListener('click', () => {
   if (fatTaps >= 5) { fatTaps = 0; setFat(!state.fat); }
 });
 
+// ---------- Easter Egg: Tablett-Rush (Minispiel) ----------
+// Starten: 🎮-Knopf oben neben dem Farbthema, „mahlzeit“ tippen (Tastatur) oder 5× schnell auf den Fortschrittszähler („3 / 12“), den Titel „Deine Favoriten“
+// bzw. das Teller-Symbol der Leer-Ansicht tippen (Handy). Der Code liegt in game.js und wird erst dann geladen.
+let gameOpen = false;
+async function openGame() {
+  if (gameOpen) return;
+  gameOpen = true;
+  try {
+    const { startGame } = await import('./game.js');
+    startGame({ onClose: () => { gameOpen = false; } });
+  } catch { gameOpen = false; }
+}
+$('game-btn').addEventListener('click', openGame);
+let gameKeys = '';
+document.addEventListener('keydown', (e) => {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.key.length !== 1) return;
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  gameKeys = (gameKeys + e.key.toLowerCase()).slice(-8);
+  if (gameKeys === 'mahlzeit') { gameKeys = ''; openGame(); }
+});
+let gameTaps = 0, gameLastTap = 0;
+for (const target of [$('progress'), $('summary-list')?.previousElementSibling, document.querySelector('#view-empty .message-icon')]) {
+  target?.addEventListener('click', () => {
+    const now = Date.now();
+    gameTaps = now - gameLastTap < 900 ? gameTaps + 1 : 1;
+    gameLastTap = now;
+    if (gameTaps >= 5) { gameTaps = 0; openGame(); }
+  });
+}
+
 // ---------- Essens-Explosion beim Start ----------
 // Reine Dekoration, aus dem Knopf heraus. Bei „weniger Bewegung“ fliegt nichts, die Emojis blenden nur kurz ein und aus.
 const BURST_FOOD = ['🍕', '🍔', '🌭', '🍟', '🌮', '🌯', '🥗', '🍝', '🍜', '🍣', '🍛', '🥙', '🥨', '🥐', '🥪', '🍳', '🥩', '🍗', '🥕', '🍅', '🥦', '🍎', '🍌', '🍓', '🍰', '🍩', '🍪', '🧀', '🍞', '🥟'];

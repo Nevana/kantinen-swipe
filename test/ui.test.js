@@ -84,7 +84,7 @@ test('kein seitliches Scrollen von 320 bis 1440 px, Buttons rechts', { skip }, a
 
 test('Tap-Ziele der Kopfzeile sind mindestens 40 px groß', { skip }, async () => {
   const { page, close } = await open(390);
-  for (const sel of ['.theme-btn', '.palette-btn', '.reset-btn']) {
+  for (const sel of ['.theme-btn', '.palette-btn', '.game-btn', '.reset-btn']) {
     const b = await page.locator(sel).boundingBox();
     assert.ok(b.width >= 40 && b.height >= 40, sel);
   }
@@ -909,4 +909,190 @@ test('Nährwerte: KI-Schätzung ist im Tooltip als KI gekennzeichnet', { skip },
   assert.match(await page.locator('.card.top .chip.kcal').getAttribute('title'), /KI-Modell/);
   assert.match(await page.locator('.card.top .chip.fett').getAttribute('title'), /KI-Modell/);
   await close();
+});
+
+test('Tablett-Rush: „mahlzeit“ startet, Tasten wirken nicht im Hintergrund, Esc pausiert, dann schließt es', { skip }, async () => {
+  const { page, close } = await open(390);
+  await page.keyboard.type('mahlzeit');
+  await page.waitForSelector('.game');
+  await page.click('.game-go');
+  await page.waitForSelector('.game-panel', { state: 'hidden' });
+  for (const k of ['ArrowRight', 'ArrowLeft', 'z', 'Backspace', ' ', 'Enter']) await page.keyboard.press(k);
+  await page.keyboard.type('fettsack'); // darf den Fettsack-Modus im Hintergrund nicht umschalten
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.game-panel:not([hidden])');
+  assert.match(await page.locator('.game-title').textContent(), /Pause/);
+  assert.ok(await page.locator('.game').isVisible()); // Esc pausiert nur
+  await page.click('.game-go'); // Weiter
+  await page.waitForSelector('.game-panel', { state: 'hidden' });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.game', { state: 'detached' });
+  assert.match(await page.locator('#progress').textContent(), /^1 \//); // nichts wurde im Hintergrund bewertet
+  assert.equal(await page.locator('#fat-banner').isHidden(), true);
+  await close();
+});
+
+// Mit GAME_SHOTS=<Ordner> legt der Lauf Screenshots zum Ansehen ab (sonst nichts).
+const shot = (page, run, what) => process.env.GAME_SHOTS ? page.screenshot({ path: `${process.env.GAME_SHOTS}/game-${run.name.replace(/\W+/g, '_')}-${what}.png` }) : null;
+
+// Matrix: Handy hoch (hell/dunkel, auch mit „Bewegung reduzieren“) und Desktop. Jeweils: 🎮 öffnen, spielen, pausieren, Spielende, schließen.
+const GAME_RUNS = [
+  { name: 'Handy 390×844 hell', viewport: { width: 390, height: 844 }, touch: true, scheme: 'light' },
+  { name: 'Handy 360×740 dunkel', viewport: { width: 360, height: 740 }, touch: true, scheme: 'dark' },
+  { name: 'Handy 360×740 hell, Bewegung reduziert', viewport: { width: 360, height: 740 }, touch: true, scheme: 'light', reducedMotion: 'reduce' },
+  { name: 'Desktop 1280×800 hell', viewport: { width: 1280, height: 800 }, touch: false, scheme: 'light' },
+  { name: 'Desktop 1280×800 dunkel', viewport: { width: 1280, height: 800 }, touch: false, scheme: 'dark' },
+];
+for (const run of GAME_RUNS) {
+  test(`Tablett-Rush komplett: ${run.name}`, { skip }, async () => {
+    const ctx = await browser.newContext({ viewport: run.viewport, hasTouch: run.touch, isMobile: run.touch, colorScheme: run.scheme, reducedMotion: run.reducedMotion || 'no-preference' });
+    await ctx.addInitScript(() => localStorage.setItem('swipe-intro', '1'));
+    const page = await ctx.newPage();
+    const problems = [];
+    page.on('pageerror', (e) => problems.push(e.message));
+    page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); }); // fängt auch CSP-Verstöße
+    await page.route('**/api/menu*', (r) => r.fulfill({ json: menu() }));
+    await page.route('**/img.svg', (r) => r.fulfill({ contentType: 'image/svg+xml', body: SVG }));
+    await page.goto(srv.base + '/');
+    await page.waitForSelector('.card.top');
+    const click = (sel) => (run.touch ? page.tap(sel) : page.click(sel));
+    const after = (sel) => (run.touch ? page.dispatchEvent(sel, 'click') : page.click(sel)); // nach der CDP-Wischgeste: siehe unten
+    const noScroll = async (what) => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `seitlich scrollbar: ${what}`);
+
+    // 1. per 🎮 öffnen
+    const gb = await page.locator('#game-btn').boundingBox();
+    assert.ok(gb.width >= 40 && gb.height >= 40, '🎮-Knopf zu klein');
+    await click('#game-btn');
+    await page.waitForSelector('.game');
+    assert.equal(await page.locator('.game').getAttribute('data-still'), run.reducedMotion ? '1' : '0');
+    const box = await page.locator('.game-canvas').boundingBox();
+    assert.ok(box.height > box.width, 'Spielfeld nicht hochkant');
+    assert.ok(box.width <= run.viewport.width);
+    for (const sel of ['.game-close', '.game-go', '.game-exit', '.game-icon.game-pause']) {
+      const b = await page.locator(sel).boundingBox().catch(() => null);
+      if (b) assert.ok(b.width >= 40 && b.height >= 40, `${sel} zu klein (${run.name})`);
+    }
+    await shot(page, run, 'start');
+
+    // 2. echtes Spiel mit Countdown, steuern, pausieren
+    await click('.game-go');
+    await page.waitForSelector('.game-panel', { state: 'hidden' });
+    await page.waitForTimeout(3300); // Countdown 3 · 2 · 1
+    if (run.touch) {
+      const cdp = await ctx.newCDPSession(page);
+      const y = box.y + box.height - 90;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + 40, y }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: box.x + box.width - 40, y }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } else {
+      await page.mouse.move(box.x + 30, box.y + box.height - 90);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width - 30, box.y + box.height - 90, { steps: 6 });
+      await page.mouse.up();
+      await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(250); await page.keyboard.up('ArrowLeft');
+    }
+    await noScroll('im Spiel');
+    // Nach der synthetischen CDP-Wischgeste erzeugt Chromium für den nächsten Tipp keinen Click (Pointer-Ereignisse kommen an): Click direkt auslösen.
+    await after('.game-pause'); // früh pausieren: mit echtem Zufall kann das Spiel sonst von selbst enden
+    await page.waitForSelector('.game-panel:not([hidden])');
+    assert.match(await page.locator('.game-title').textContent(), /Pause/);
+    await after('.game-go');
+    await page.waitForSelector('.game-panel', { state: 'hidden' });
+    await shot(page, run, 'play');
+
+    // 3. Spielende (mit Testnaht: ein Leben, Essen fällt immer an dieselbe Stelle) und Bestenliste
+    await after('.game-close');
+    await page.waitForSelector('.game', { state: 'detached' });
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'game-btn', 'Fokus kehrt nicht zum 🎮-Knopf zurück');
+    await page.evaluate(async () => {
+      localStorage.removeItem('swipe-game-top'); localStorage.removeItem('swipe-game-best');
+      const g = await import('/game.js');
+      g.startGame({ lives: 1, rng: () => 0.3, countdown: false });
+    });
+    await page.waitForSelector('.game');
+    await after('.game-go');
+    await page.waitForSelector('.game-title:has-text("Feierabend")', { timeout: 15000 });
+    assert.equal(await page.locator('.game-stats').isVisible(), true);
+    await shot(page, run, 'over');
+    const panelBox = await page.locator('.game-panel-box').boundingBox();
+    assert.ok(panelBox.y >= 0 && panelBox.y + panelBox.height <= run.viewport.height, 'Ergebnis-Fenster ragt aus dem Bild');
+    assert.ok(await page.evaluate(() => /^\d+$/.test(localStorage.getItem('swipe-game-best') ?? 'x')));
+    assert.ok(await page.evaluate(() => Array.isArray(JSON.parse(localStorage.getItem('swipe-game-top') ?? '[]'))));
+    await noScroll('Spielende');
+    await after('.game-exit');
+    await page.waitForSelector('.game', { state: 'detached' });
+    assert.deepEqual(problems, [], 'Konsolenfehler: ' + problems.join(' | '));
+    await ctx.close();
+  });
+}
+
+test('Tablett-Rush: wechselnde Kennzahlen lassen die Leiste nicht wachsen, das Spielfeld springt nicht', { skip }, async () => {
+  for (const width of [320, 360, 390, 1280]) {
+    const { page, close } = await open(width, 740);
+    await page.click('#game-btn');
+    await page.waitForSelector('.game');
+    const m = () => page.evaluate(() => {
+      const c = document.querySelector('.game-canvas').getBoundingClientRect(), h = document.querySelector('.game-hud').getBoundingClientRect();
+      return JSON.stringify({ top: Math.round(c.top), h: Math.round(c.height), w: Math.round(c.width), hud: Math.round(h.height) });
+    });
+    const before = await m();
+    await page.evaluate(() => {
+      const q = (s) => document.querySelector(s);
+      q('.game-score').textContent = '99999'; q('.game-combo').textContent = 'Combo 99 · ×4'; q('.game-combo').classList.add('hot');
+      q('.game-best').textContent = '🏆 99999'; q('.game-lives').textContent = '🖤🖤🖤';
+      const nm = document.createElement('span'); nm.className = 'game-lvname'; nm.textContent = ' · Michelin-Wahnsinn';
+      q('.game-level').replaceChildren('Stufe 6', nm);
+    });
+    assert.equal(await m(), before, `Leiste oder Spielfeld verschiebt sich bei ${width}px`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
+    await close();
+  }
+});
+
+test('Tablett-Rush: Wischen nach unten im Spiel löst kein Neuladen (Pull-to-Refresh) aus', { skip }, async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await ctx.addInitScript(() => localStorage.setItem('swipe-intro', '1'));
+  const page = await ctx.newPage();
+  await page.route('**/api/menu*', (r) => r.fulfill({ json: menu() }));
+  await page.route('**/img.svg', (r) => r.fulfill({ contentType: 'image/svg+xml', body: SVG }));
+  await page.goto(srv.base + '/');
+  await page.waitForSelector('.card.top');
+  await page.tap('#game-btn');
+  await page.waitForSelector('.game');
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 140 }] });
+  for (let y = 160; y <= 460; y += 40) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y }] });
+  await page.waitForTimeout(150);
+  const shown = await page.evaluate(() => { const p = document.querySelector('.ptr'); return p ? getComputedStyle(p).opacity : '0'; });
+  assert.equal(Number(shown), 0);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(400);
+  assert.ok(await page.locator('.game').isVisible()); // Seite wurde nicht neu geladen
+  await ctx.close();
+});
+
+test('Tablett-Rush ist hochkant: schmale Spalte am Desktop, Pause mit Hinweis am Handy im Querformat', { skip }, async () => {
+  const { page, close } = await open(1280, 800);
+  await page.keyboard.type('mahlzeit');
+  await page.waitForSelector('.game');
+  const box = await page.locator('.game-canvas').boundingBox();
+  assert.ok(box.height > box.width, `Spielfeld nicht hochkant: ${box.width}x${box.height}`);
+  await close();
+  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+  await ctx.addInitScript(() => localStorage.setItem('swipe-intro', '1'));
+  const p = await ctx.newPage();
+  await p.route('**/api/menu*', (r) => r.fulfill({ json: menu() }));
+  await p.route('**/img.svg', (r) => r.fulfill({ contentType: 'image/svg+xml', body: SVG }));
+  await p.goto(srv.base + '/');
+  await p.waitForSelector('.card.top');
+  await p.keyboard.type('mahlzeit');
+  await p.waitForSelector('.game');
+  await p.evaluate(() => document.querySelector('.game-go').click()); // der Hinweis verdeckt den Knopf bewusst
+  await p.waitForTimeout(500);
+  assert.ok(await p.locator('.game-rotate').isVisible());
+  await p.waitForTimeout(3000); // es fällt nichts, kein Leben geht verloren
+  assert.equal((await p.locator('.game-lives').textContent()).includes('🖤'), false);
+  await ctx.close();
 });

@@ -7,7 +7,7 @@ const MAX = 120; // px, so weit folgt die Anzeige dem Finger
 const bewegungAus = matchMedia('(prefers-reduced-motion: reduce)');
 
 // Nicht starten auf Karten (dort wird gewischt), in Dialogen/Menüs und wenn die Seite nicht ganz oben ist.
-const GESPERRT = '.card, .lightbox:not([hidden]), .sheet:not([hidden]), .modal:not([hidden]), .diet-menu:not([hidden])';
+const GESPERRT = '.card, .lightbox:not([hidden]), .sheet:not([hidden]), .modal:not([hidden]), .diet-menu:not([hidden]), .game';
 
 const anzeige = document.createElement('div');
 anzeige.className = 'ptr';
