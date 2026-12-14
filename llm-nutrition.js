@@ -62,7 +62,11 @@ async function ask(batch, { apiKey, model, fetchImpl }) {
     }),
     signal: AbortSignal.timeout(TIMEOUT),
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) {
+    // Die Fehlermeldung von OpenRouter nennt den Grund (Tageslimit, Anbieter gedrosselt …); Key sicherheitshalber schwärzen.
+    const detail = (await res.text().catch(() => '')).replaceAll(apiKey, '***').replace(/\s+/g, ' ').slice(0, 300);
+    throw new Error(`HTTP ${res.status}${detail ? `: ${detail}` : ''}`);
+  }
   const body = await res.json();
   const answer = parseAnswer(body.choices?.[0]?.message?.content);
   if (!Array.isArray(answer)) throw new Error('Antwort ohne Liste');
