@@ -75,7 +75,7 @@ test('scheduled: außerhalb des Fensters kein Aufruf, innerhalb einer', async ()
 import { pruefeAktualitaet, sendeMail, waechter, waechterZeit, WAECHTER_CRON } from '../scheduler/worker.js';
 import { readFile } from 'node:fs/promises';
 
-const wEnv = { ...env, SITE_URL: 'https://seite.example', RESEND_API_KEY: 'rk_geheim', MAIL_TO: 'ich@example.org' };
+const wEnv = { ...env, SITE_URL: 'https://seite.example', MAIL_TO: 'ich@example.org' };
 const jetzt = new Date('2026-12-10T11:30:00Z'); // Do 12:30 Berlin
 const seite = (generatedAt, status = 200) => async () => new Response(JSON.stringify({ generatedAt }), { status });
 
@@ -92,26 +92,31 @@ test('Wächter: Tageswechsel in Berliner Zeit, nicht UTC', async () => {
   assert.equal(await pruefeAktualitaet(wEnv, jetzt, seite('2026-12-09T23:30:00Z')), null);
 });
 
-test('Wächter: Mail nur bei Problem, an Resend mit Key, Key nicht in Fehlermeldung', async () => {
-  const calls = [];
-  const f = async (url, init) => {
-    calls.push({ url, init });
-    if (url.includes('resend')) return new Response('nope rk_geheim', { status: 403 });
-    return new Response(JSON.stringify({ generatedAt: '2026-12-09T09:00:00Z' }));
-  };
-  await assert.rejects(() => waechter(wEnv, jetzt, f), (e) => { assert.match(e.message, /403/); assert.ok(!e.message.includes('rk_geheim')); return true; });
-  const mail = calls.find((c) => c.url === 'https://api.resend.com/emails');
-  assert.equal(mail.init.headers.Authorization, 'Bearer rk_geheim');
-  assert.deepEqual(JSON.parse(mail.init.body).to, ['ich@example.org']);
-  const ok = [];
-  assert.equal(await waechter(wEnv, jetzt, async (u) => { ok.push(u); return new Response(JSON.stringify({ generatedAt: '2026-12-10T09:00:00Z' })); }), false);
-  assert.equal(ok.length, 1); // nur die Prüfung, keine Mail
+class FakeMessage { constructor(from, to, raw) { Object.assign(this, { from, to, raw }); } }
+const mailEnv = () => { const gesendet = []; return { gesendet, env: { ...wEnv, MAIL: { send: async (m) => { gesendet.push(m); } }, MAIL_FROM: 'wacht@example.org', MAIL_TO: 'ich@example.org' } }; };
+
+test('Wächter: Mail nur bei Problem, über die Bindung, mit lesbarem UTF-8-Text', async () => {
+  const alt = async () => new Response(JSON.stringify({ generatedAt: '2026-12-09T09:00:00Z' }));
+  const { gesendet, env: e } = mailEnv();
+  assert.equal(await waechter(e, jetzt, alt, FakeMessage), true);
+  assert.equal(gesendet.length, 1);
+  const m = gesendet[0];
+  assert.equal(m.from, 'wacht@example.org');
+  assert.equal(m.to, 'ich@example.org');
+  assert.match(m.raw, /^From: Kantinen-Swipe <wacht@example.org>\r\nTo: ich@example.org\r\nSubject: =\?UTF-8\?B\?/);
+  assert.match(m.raw, /Message-ID: <[\w-]+@example.org>/);
+  const koerper = Buffer.from(m.raw.split('\r\n\r\n')[1].replaceAll('\r\n', ''), 'base64').toString('utf8');
+  assert.match(koerper, /Heute wurde noch nicht gebaut/);
+  const ok = mailEnv();
+  assert.equal(await waechter(ok.env, jetzt, async () => new Response(JSON.stringify({ generatedAt: '2026-12-10T09:00:00Z' })), FakeMessage), false);
+  assert.equal(ok.gesendet.length, 0);
 });
 
-test('Wächter: fehlendes Secret wirft ohne zu senden', async () => {
-  const f = mockFetch(200);
-  await assert.rejects(() => sendeMail({ ...wEnv, RESEND_API_KEY: '' }, 'a', 'b', f), /RESEND_API_KEY/);
-  assert.equal(f.calls.length, 0);
+test('Wächter: fehlende Bindung oder Adressen wirft ohne zu senden', async () => {
+  const { gesendet, env: e } = mailEnv();
+  await assert.rejects(() => sendeMail({ ...e, MAIL_TO: '' }, 'a', 'b', FakeMessage), /MAIL_TO/);
+  await assert.rejects(() => sendeMail({ ...e, MAIL: undefined }, 'a', 'b', FakeMessage), /MAIL/);
+  assert.equal(gesendet.length, 0);
 });
 
 test('Wächter: läuft nur um 12 Uhr Berliner Zeit, Mo–Fr (Sommer und Winter)', () => {

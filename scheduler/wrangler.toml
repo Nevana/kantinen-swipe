@@ -1,4 +1,4 @@
-# Zeitgeber für den Build. Deploy: cd scheduler && npx wrangler secret put GITHUB_TOKEN && npx wrangler secret put RESEND_API_KEY && npx wrangler secret put MAIL_TO && npx wrangler deploy
+# Zeitgeber für den Build. Deploy: cd scheduler && npx wrangler secret put GITHUB_TOKEN && npx wrangler secret put MAIL_FROM && npx wrangler secret put MAIL_TO && npx wrangler deploy
 name = "kantinen-swipe-scheduler"
 main = "worker.js"
 compatibility_date = "2026-12-01"
@@ -16,4 +16,8 @@ GITHUB_REPO = "nevana/kantinen-swipe"
 WORKFLOW_FILE = "update.yml"
 BRANCH = "main"
 SITE_URL = "https://kantinen-swipe.pages.dev"
-# Secrets für den Wächter: RESEND_API_KEY, MAIL_TO (Empfänger); optional MAIL_FROM (Standard: Resend-Testabsender)
+
+# Wächter-Mail über Cloudflare Email Routing: Bindung MAIL, Absender (MAIL_FROM, Adresse auf deiner Domain) und Empfänger
+# (MAIL_TO, als Ziel in Email Routing bestätigt) liegen als Secrets, damit keine Adressen im öffentlichen Repo stehen.
+[[send_email]]
+name = "MAIL"

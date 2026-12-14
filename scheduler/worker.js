@@ -39,7 +39,7 @@ export async function dispatch(env, fetchFn = fetch) {
 // --- Wächter: Mail, wenn werktags bis mittags kein Build angekommen ist -------------------------------------------
 // Fragt data/index.json der Seite ab (generatedAt = Zeitpunkt des letzten Builds). Der Build läuft nur Mo–Fr 9–12 Uhr,
 // deshalb prüft der Wächter einmal um 12:30 Berliner Zeit, ob generatedAt von heute ist. Das findet fehlgeschlagene
-// Läufe, einen ausgefallenen Worker und einen abgelaufenen Token. Die Mail geht über Resend (Secret RESEND_API_KEY).
+// Läufe, einen ausgefallenen Worker und einen abgelaufenen Token. Die Mail geht über Cloudflare Email Routing (Bindung MAIL).
 export const WAECHTER_CRON = '30 10,11 * * 1-5'; // UTC, muss mit wrangler.toml übereinstimmen
 
 const berlin = (date) => Object.fromEntries(
@@ -72,21 +72,37 @@ export async function pruefeAktualitaet(env, jetzt = new Date(), fetchFn = fetch
   return null;
 }
 
-export async function sendeMail(env, betreff, text, fetchFn = fetch) {
-  const { RESEND_API_KEY: key, MAIL_TO: to } = env;
-  if (!key || !to) throw new Error('Secret RESEND_API_KEY oder MAIL_TO fehlt');
-  const res = await fetchFn('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: env.MAIL_FROM || 'Kantinen-Swipe <onboarding@resend.dev>', to: [to], subject: betreff, text }),
-  });
-  if (!res.ok) throw new Error(`Resend antwortete ${res.status}: ${(await res.text()).replaceAll(key, '***').slice(0, 300)}`);
+// Rohe Mail (UTF-8, Base64-Text), wie sie die Bindung send_email erwartet.
+export function rohMail({ from, to, betreff, text, jetzt = new Date() }) {
+  const b64 = (str) => btoa(String.fromCharCode(...new TextEncoder().encode(str)));
+  const koerper = b64(text).replace(/.{1,76}/g, '$&\r\n').trimEnd();
+  return [
+    `From: Kantinen-Swipe <${from}>`,
+    `To: ${to}`,
+    `Subject: =?UTF-8?B?${b64(betreff)}?=`,
+    `Date: ${jetzt.toUTCString()}`,
+    `Message-ID: <${crypto.randomUUID()}@${from.split('@')[1]}>`,
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=utf-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    koerper,
+  ].join('\r\n');
 }
 
-export async function waechter(env, jetzt = new Date(), fetchFn = fetch) {
+// Versand über Cloudflare Email Routing (Bindung MAIL, siehe wrangler.toml). Der Empfänger muss dort als Ziel bestätigt sein,
+// der Absender auf einer Domain mit aktiviertem Email Routing liegen. MessageKlasse nur für Tests austauschbar.
+export async function sendeMail(env, betreff, text, MessageKlasse) {
+  const { MAIL: binding, MAIL_FROM: from, MAIL_TO: to } = env;
+  if (!binding || !from || !to) throw new Error('Bindung MAIL oder Secret MAIL_FROM / MAIL_TO fehlt');
+  const Klasse = MessageKlasse || (await import('cloudflare:email')).EmailMessage;
+  await binding.send(new Klasse(from, to, rohMail({ from, to, betreff, text })));
+}
+
+export async function waechter(env, jetzt = new Date(), fetchFn = fetch, MessageKlasse) {
   const problem = await pruefeAktualitaet(env, jetzt, fetchFn);
   if (!problem) return false;
-  await sendeMail(env, 'Kantinen-Swipe: Speiseplan nicht aktuell', `${problem}\n\nSeite: ${env.SITE_URL}\nPrüfen: GitHub → Actions → „Speiseplan aktualisieren“, danach Worker-Logs bei Cloudflare und das Ablaufdatum des GITHUB_TOKEN.`, fetchFn);
+  await sendeMail(env, 'Kantinen-Swipe: Speiseplan nicht aktuell', `${problem}\n\nSeite: ${env.SITE_URL}\nPrüfen: GitHub → Actions → „Speiseplan aktualisieren“, danach Worker-Logs bei Cloudflare und das Ablaufdatum des GITHUB_TOKEN.`, MessageKlasse);
   return true;
 }
 
