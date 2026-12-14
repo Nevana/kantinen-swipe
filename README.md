@@ -47,7 +47,7 @@ Veröffentlicht wird auf Cloudflare Pages (kostenloser Tarif).
 - **Läuft der Zeitplan nicht** (im Actions-Tab keine Läufe mit „workflow_dispatch“ zwischen 9 und 12 Uhr): Worker-Logs in Cloudflare prüfen, meist ist der GitHub-Token abgelaufen (siehe unten).
 - **Fällt die API aus,** schlägt der Lauf fehl und die zuletzt veröffentlichte Seite bleibt online.
 
-Einrichtung (einmalig): Im Repository unter *Settings → Secrets and variables → Actions → New repository secret* das Secret `CLOUDFLARE_API_TOKEN` anlegen (`CLOUDFLAIR_TOKEN` wird ebenfalls akzeptiert). Der Token braucht nur die Berechtigung *Konto → Cloudflare Pages → Bearbeiten*. Die Konto-ID steht im Workflow.
+Einrichtung (einmalig): Im Repository unter *Settings → Secrets and variables → Actions → New repository secret* das Secret `CLOUDFLARE_API_TOKEN` anlegen. Der Token braucht nur die Berechtigung *Konto → Cloudflare Pages → Bearbeiten*. Die Konto-ID steht im Workflow.
 
 Sicherheit: Das Repository ist öffentlich. Ändern kann es nur der Besitzer. Der Workflow startet nur per `workflow_dispatch` (Worker oder von Hand) oder bei Push auf `main`, nie durch Pull Requests oder Issues von Fremden. Alle fremden Actions sind auf Commit-SHAs festgelegt, `wrangler` auf eine feste Version. Dependabot hält die Actions aktuell. Sicherheitslücken bitte privat melden, siehe `SECURITY.md`. Fehler und Wünsche bitte als Issue, Pull Requests werden nicht übernommen.
 
