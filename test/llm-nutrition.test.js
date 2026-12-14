@@ -1,0 +1,110 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { enrichWithLlm, validate, cacheKey, MAX_BATCH, MAX_REQUESTS, RETRY_AFTER } from '../llm-nutrition.js';
+
+const dish = (name, extra = {}) => ({ name, description: '', kcal: null, protein: null, fat: null, ...extra });
+const opts = (fetchImpl, more = {}) => ({ apiKey: 'k', model: 'x/y:free', fetchImpl, log: { warn() {} }, ...more });
+const reply = (gerichte) => async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ gerichte }) } }] }) });
+
+test('validate: plausible Werte werden gerundet, Unsinn abgelehnt', () => {
+  assert.deepEqual(validate({ kcal: 643, protein: 28.4, fett: 21.6 }), { kcal: 640, protein: 28, fat: 22 });
+  assert.equal(validate({ kcal: 'viel', protein: 1, fett: 1 }), null);
+  assert.equal(validate({ kcal: 5, protein: 1, fett: 1 }), null);
+  assert.equal(validate({ kcal: 5000, protein: 1, fett: 1 }), null);
+  assert.equal(validate({ kcal: 300, protein: 5, fett: 60 }), null); // Fett allein > kcal
+  assert.equal(validate(null), null);
+});
+
+test('ohne Key oder Modell: keine Anfrage, nichts geändert', async () => {
+  let calls = 0;
+  const d = [dish('Tagesüberraschung')];
+  for (const o of [{ apiKey: '' }, { model: '' }]) {
+    const s = await enrichWithLlm(d, {}, opts(async () => { calls++; }, o));
+    assert.equal(s.requests, 0);
+  }
+  assert.equal(calls, 0);
+  assert.equal(d[0].kcal, null);
+});
+
+test('füllt nur Gerichte ohne Baukasten-Wert, nie Salatbar und nie vorhandene Werte', async () => {
+  let body;
+  const f = async (url, init) => { body = JSON.parse(init.body); return reply([{ id: 0, kcal: 600, protein: 25, fett: 20 }])(); };
+  const ds = [dish('Tagesüberraschung'), dish('Salatbar pro 100 g'), dish('Pizza', { kcal: 850, protein: 32, fat: 35 })];
+  const cache = {};
+  const s = await enrichWithLlm(ds, cache, opts(f));
+  assert.equal(s.requests, 1);
+  assert.equal(s.filled, 1);
+  assert.deepEqual([ds[0].kcal, ds[0].protein, ds[0].fat, ds[0].nutritionSource], [600, 25, 20, 'ki']);
+  assert.equal(ds[1].kcal, null);
+  assert.equal(ds[2].nutritionSource, undefined);
+  assert.equal(body.model, 'x/y:free');
+  assert.ok(body.messages[1].content.includes('Tagesüberraschung'));
+  assert.ok(!body.messages[1].content.includes('Salatbar') && !body.messages[1].content.includes('Pizza'));
+  assert.ok(cache[cacheKey(ds[0])]);
+});
+
+test('Cache: zweiter Lauf fragt nicht mehr, gleicher Name an mehreren Tagen wird mit einer Zeile bedient', async () => {
+  let calls = 0;
+  const f = async (...a) => { calls++; return reply([{ id: 0, kcal: 600, protein: 25, fett: 20 }])(...a); };
+  const cache = {};
+  const a = [dish('Tagesüberraschung'), dish('Tagesüberraschung')];
+  await enrichWithLlm(a, cache, opts(f));
+  assert.equal(calls, 1);
+  assert.equal(a[1].kcal, 600);
+  const b = [dish('Tagesüberraschung')];
+  await enrichWithLlm(b, cache, opts(f));
+  assert.equal(calls, 1);
+  assert.equal(b[0].kcal, 600);
+});
+
+test('Fehler (429, kaputtes JSON, Netz) ändern nichts und werden nicht gecacht', async () => {
+  const cases = [
+    async () => ({ ok: false, status: 429 }),
+    async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: 'kein json' } }] }) }),
+    async () => { throw new Error('offline'); },
+  ];
+  for (const f of cases) {
+    const d = [dish('Tagesüberraschung')];
+    const cache = {};
+    const s = await enrichWithLlm(d, cache, opts(f));
+    assert.equal(d[0].kcal, null);
+    assert.deepEqual(cache, {});
+    assert.ok(s.skipped);
+  }
+});
+
+test('unbrauchbare Antwort für ein Gericht: erst nach 24 h erneut fragen', async () => {
+  let calls = 0;
+  const f = async (...a) => { calls++; return reply([{ id: 0, kcal: 5, protein: 1, fett: 1 }])(...a); };
+  const cache = {};
+  const now = 1_000_000_000;
+  await enrichWithLlm([dish('Rätsel')], cache, opts(f, { now }));
+  await enrichWithLlm([dish('Rätsel')], cache, opts(f, { now: now + 1000 }));
+  assert.equal(calls, 1);
+  await enrichWithLlm([dish('Rätsel')], cache, opts(f, { now: now + RETRY_AFTER }));
+  assert.equal(calls, 2);
+});
+
+test('Limits: gebündelt, höchstens MAX_REQUESTS Anfragen je Lauf', async () => {
+  let calls = 0;
+  const f = async (...a) => { calls++; return reply([])(...a); };
+  const ds = Array.from({ length: MAX_BATCH * (MAX_REQUESTS + 1) }, (_, i) => dish(`Gericht ${i}`));
+  const s = await enrichWithLlm(ds, {}, opts(f));
+  assert.equal(calls, MAX_REQUESTS);
+  assert.equal(s.requests, MAX_REQUESTS);
+});
+
+test('Antwort mit Code-Zaun wird gelesen', async () => {
+  const f = async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: '```json\n{"gerichte":[{"id":0,"kcal":500,"protein":20,"fett":15}]}\n```' } }] }) });
+  const d = [dish('Tagesüberraschung')];
+  await enrichWithLlm(d, {}, opts(f));
+  assert.equal(d[0].kcal, 500);
+});
+
+test('Build: Key nur im Schritt „Seite bauen“, Cache-Schritte vorhanden', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const wf = await readFile(new URL('../.github/workflows/update.yml', import.meta.url), 'utf8');
+  assert.match(wf, /OPENROUTER_API_KEY: \$\{\{ secrets\.OPENROUTER_API_KEY \}\}/);
+  assert.equal((wf.match(/secrets\.OPENROUTER_API_KEY/g) || []).length, 1);
+  assert.match(wf, /nutrition\.json/);
+});

@@ -163,6 +163,20 @@ Auch Fett läuft über dieselbe Begriffsliste und Rechnung (`estimateFat` in `kc
 
 Das Feld im Menü-JSON heißt `fat: number | null`.
 
+### KI-Nährwerte (optional, OpenRouter)
+
+Findet der Baukasten nichts („Nährwerte unbekannt“), kann `llm-nutrition.js` kcal, Protein und Fett von einem KI-Modell schätzen lassen. Das läuft nur im Build der statischen Seite (`build-static.js`), nie pro Besucher, und nutzt ein Free-Modell von [OpenRouter](https://openrouter.ai/collections/free-models) (Modell-ID mit `:free`). Salatbar und Gerichte nach Gewicht bleiben ohne Wert.
+
+- Alle neuen Gerichte eines Laufs gehen gebündelt in eine Anfrage (höchstens 40 je Anfrage, 2 Anfragen je Lauf).
+- Ergebnisse stehen in `.cache/nutrition.json` (Schlüssel = Hash aus Name und Beschreibung; im Workflow per `actions/cache`). Ein Gericht wird so nur einmal gefragt. Eine unbrauchbare Antwort wird erst nach 24 h wiederholt.
+- Fehler (Limit, Netz, kaputte Antwort) werden nicht gecacht und stoppen den Build nicht: das Gericht bleibt dann bei „Nährwerte unbekannt“.
+- Zahlen werden geprüft (kcal 30–2000, Protein und Fett ≤ 150 g, Fett nicht mehr Energie als die kcal) und gerundet; sonst gelten sie als Fehlantwort.
+- Das Gericht bekommt `nutritionSource: "ki"`; die Chips zeigen dann im Tooltip „Schätzung eines KI-Modells“. Es bleibt eine grobe Schätzung ohne Gewähr.
+
+Einrichten: bei OpenRouter einen API-Key erzeugen, in GitHub unter Settings → Secrets and variables → Actions als Secret `OPENROUTER_API_KEY` und als Variable `OPENROUTER_MODEL` (z. B. ein Modell mit Endung `:free`; die Liste ändert sich, deshalb nicht fest im Code) eintragen. Fehlt eines von beiden, läuft alles wie bisher. Lokal: `OPENROUTER_API_KEY=… OPENROUTER_MODEL=… node build-static.js` (Cache-Ort per `NUTRITION_CACHE`). Der Dev-Server (`npm start`) nutzt die KI nicht.
+
+Das Feld im Menü-JSON: `nutritionSource: "ki"` (nur bei ergänzten Gerichten, sonst fehlt es).
+
 ## Dateien
 
 ```
@@ -170,6 +184,7 @@ server.js          Server + Proxy + Cache (node:http, fetch)
 headers.js         Sicherheits-Header (Server und `dist/_headers`)
 locations.js       Standorte und ihre Restaurants (IDs, Screens), von Server und Build genutzt
 kcal.js            Schätzung von Kalorien, Protein und Fett (Baukasten aus Begriffsliste)
+llm-nutrition.js   Optional: KI-Nährwerte (OpenRouter) für Gerichte ohne Baukasten-Wert, nur im Build
 diet.js            Einordnung vegan / vegetarisch / Fisch / Fleisch
 test/              Tests (`npm test`, node:test; UI-Tests mit Playwright, API gemockt)
 build-static.js    Erzeugt die statische Snapshot-Version in dist/

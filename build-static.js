@@ -16,6 +16,8 @@
 //   IMG_CACHE=.cache/img   fertig verkleinerte Bilder hier zwischenspeichern; spätere Läufe laden nur neue Bilder
 //                          und frischen ältere als 24 h nach (höchstens 15 pro Lauf, Liste in fetched.json)
 //   PUBLIC=1               öffentliche Variante: noindex für Suchmaschinen + robots.txt
+//   OPENROUTER_API_KEY, OPENROUTER_MODEL   optional: Gerichte ohne Baukasten-Schätzung per KI ergänzen (llm-nutrition.js,
+//                          Modell-ID mit :free), Ergebnisse in NUTRITION_CACHE (Standard .cache/nutrition.json)
 //   DIST=pfad              Zielordner statt dist/ (für Tests)
 // Beendet sich mit Fehler, wenn für Frankfurt (Standard-Standort) mehr Tage fehlschlagen als geladen werden
 // (dann bleibt die alte Seite online). Ein Tag, an dem jedes Bistro einen Fehler meldet, zählt als fehlgeschlagen.
@@ -25,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { LOCATIONS } from './locations.js';
 import { SECURITY_HEADERS } from './headers.js';
+import { enrichWithLlm } from './llm-nutrition.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DIST = process.env.DIST ? path.resolve(process.env.DIST) : path.join(ROOT, 'dist');
@@ -117,6 +120,7 @@ async function loadImage(url) {
 }
 
 const byLocation = {}; // Standort -> Tage mit Speiseplan
+const loaded = []; // Menüs, die nach der KI-Ergänzung geschrieben werden
 const failed = {}; // Standort -> Tage, an denen die API nicht geantwortet hat (die App sagt das dann statt „keine Gerichte“)
 for (const loc of LOCATIONS) { byLocation[loc.id] = []; failed[loc.id] = []; }
 for (const loc of LOCATIONS) for (const date of weekdays()) {
@@ -144,7 +148,7 @@ for (const loc of LOCATIONS) for (const date of weekdays()) {
     if (!images.has(dish.image)) images.set(dish.image, await loadImage(dish.image));
     dish.image = images.get(dish.image);
   }
-  await writeFile(path.join(DIST, 'data', `menu-${loc.id}-${date}.json`), JSON.stringify(menu));
+  loaded.push({ loc, date, menu });
   byLocation[loc.id].push(date);
   console.log(`${loc.id} ${date}: ${menu.dishes.length} Gerichte`);
 }
@@ -156,6 +160,16 @@ if (byLocation[main].length === 0 || failed[main].length > byLocation[main].leng
   console.error(`${main}: ${byLocation[main].length} Tage geladen, ${failed[main].length} fehlgeschlagen – Abbruch, damit die bestehende Seite nicht durch eine leere ersetzt wird.`);
   process.exit(1);
 }
+// KI-Nährwerte für Gerichte ohne Baukasten-Schätzung: eine gebündelte Anfrage über alle Tage, Fehler stoppen den Build nicht.
+const NUTRITION_CACHE = path.resolve(process.env.NUTRITION_CACHE || path.join(ROOT, '.cache', 'nutrition.json'));
+const nutrition = await readFile(NUTRITION_CACHE, 'utf8').then(JSON.parse, () => ({}));
+const llm = await enrichWithLlm(loaded.flatMap((x) => x.menu.dishes), nutrition, { apiKey: process.env.OPENROUTER_API_KEY, model: process.env.OPENROUTER_MODEL });
+if (llm.requests) {
+  await mkdir(path.dirname(NUTRITION_CACHE), { recursive: true });
+  await writeFile(NUTRITION_CACHE, JSON.stringify(nutrition));
+}
+console.log(`KI-Nährwerte: ${llm.filled} Gerichte ergänzt, ${llm.requests} Anfragen${llm.skipped ? ` (${llm.skipped})` : ''}`);
+for (const { loc, date, menu } of loaded) await writeFile(path.join(DIST, 'data', `menu-${loc.id}-${date}.json`), JSON.stringify(menu));
 if (MANIFEST) await writeFile(MANIFEST, JSON.stringify(fetchedAt));
 await writeFile(path.join(DIST, 'data', 'index.json'), JSON.stringify({ generatedAt: new Date().toISOString(), dates, locations: byLocation, unavailable: failed }));
 
