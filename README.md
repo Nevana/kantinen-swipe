@@ -175,7 +175,7 @@ Findet der Baukasten nichts („Nährwerte unbekannt“), kann `llm-nutrition.js
 - Zahlen werden geprüft (kcal 30–2000, Protein und Fett ≤ 150 g, Fett nicht mehr Energie als die kcal) und gerundet; sonst gelten sie als Fehlantwort.
 - Das Gericht bekommt `nutritionSource: "ki"`; die Chips zeigen dann im Tooltip „Schätzung eines KI-Modells“. Es bleibt eine grobe Schätzung ohne Gewähr.
 
-Einrichten: bei OpenRouter einen API-Key erzeugen, in GitHub unter Settings → Secrets and variables → Actions als Secret `OPENROUTER_API_KEY` und als Variable `OPENROUTER_MODEL` (z. B. ein Modell mit Endung `:free`; die Liste ändert sich, deshalb nicht fest im Code) eintragen. Fehlt eines von beiden, läuft alles wie bisher. Lokal: `OPENROUTER_API_KEY=… OPENROUTER_MODEL=… node build-static.js` (Cache-Ort per `NUTRITION_CACHE`). Der Dev-Server (`npm start`) nutzt die KI nicht.
+Einrichten: bei OpenRouter einen API-Key erzeugen, in GitHub unter Settings → Secrets and variables → Actions als Secret `OPENROUTER_API_KEY` und als Variable `OPENROUTER_MODEL` (z. B. ein Modell mit Endung `:free`; die Liste ändert sich, deshalb nicht fest im Code; mehrere kommagetrennt als Fallback, wenn das erste gedrosselt ist, z. B. `google/gemma-4-31b-it:free,z-ai/glm-5.3:free`) eintragen. Fehlt eines von beiden, läuft alles wie bisher. Lokal: `OPENROUTER_API_KEY=… OPENROUTER_MODEL=… node build-static.js` (Cache-Ort per `NUTRITION_CACHE`). Der Dev-Server (`npm start`) nutzt die KI nicht.
 
 Das Feld im Menü-JSON: `nutritionSource: "ki"` (nur bei ergänzten Gerichten, sonst fehlt es).
 
