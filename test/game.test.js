@@ -17,7 +17,7 @@ test('Spiel: Essen auf dem Teller gibt einen Punkt, Kuchen drei', () => {
   assert.equal(s.log[0].text, '+1');
 });
 
-test('Spiel: Combo ×2 ab 5, ×3 ab 10, höchstens ×4, Verpasstes und Angebranntes setzen zurück', () => {
+test('Spiel: Combo ×2 ab 5, ×3 ab 10, höchstens ×4, Verpasstes und Angebranntes/Verdorbenes setzen zurück', () => {
   assert.deepEqual([0, 4, 5, 10, 15, 99].map(mult), [1, 1, 2, 3, 4, 4]);
   const s = newState(400, 800);
   s.spawn = 99;
@@ -111,4 +111,10 @@ test('Bestenliste: höchstens 5, absteigend, Rekord erkannt, kaputte Daten werde
   assert.equal(rank(0), 'Küchen-Neuling');
   assert.equal(rank(30), 'Kantinenprofi');
   assert.equal(rank(500), 'Mittagslegende');
+});
+
+test('Spiel: Schlechtes ist eindeutig verdorben oder verbrannt, nie Essbares wie Zwiebel oder Chili', async () => {
+  const { BAD, GOOD } = await import('../public/game.js');
+  assert.deepEqual(BAD, ['🔥', '🦠', '🪰', '🪳']);
+  for (const e of BAD) assert.equal(GOOD.includes(e), false);
 });

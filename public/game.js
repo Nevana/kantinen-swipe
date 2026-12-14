@@ -1,10 +1,10 @@
-// Easter Egg „Tablett-Rush“: Essen fangen, Angebranntes meiden. Wird erst beim Aufruf nachgeladen (import()).
+// Easter Egg „Tablett-Rush“: Essen fangen, Angebranntes und Verdorbenes meiden. Wird erst beim Aufruf nachgeladen (import()).
 // Die Spiellogik (newState, step, addScore, rank) ist frei von DOM und wird in test/game.test.js geprüft.
 // Alle Farben kommen aus den CSS-Variablen der Seite (Farbthema, Hell/Dunkel), nichts ist fest verdrahtet.
 
 export const GOOD = ['🥗', '🍎', '🥕', '🍕', '🍔', '🌮', '🍝', '🍜', '🥐', '🍌', '🥦', '🍟'];
 export const BONUS = ['🍰', '🍩']; // selten, 3 Punkte
-export const BAD = ['🔥', '🧅', '🌶️']; // fangen kostet ein Leben
+export const BAD = ['🔥', '🦠', '🪰', '🪳']; // Angebranntes und Verdorbenes (Keime, Fliegen, Kakerlaken): fangen kostet ein Leben
 export const HEART = '❤️'; // selten: ein Leben zurück
 export const SLOW = '☕'; // selten: sechs Sekunden Zeitlupe
 export const LIVES = 3;
@@ -454,7 +454,7 @@ export function startGame({ onClose, lives = LIVES, rng = Math.random, countdown
   pauseBtn.disabled = true;
   showPanel('start', {
     title: '🍽️ Tablett-Rush',
-    body: 'Fang das Essen mit dem Teller: mit dem Finger ziehen oder ←/→. Angebranntes (🔥) meiden, nichts fallen lassen. Viele Treffer in Folge geben Combo-Punkte, ☕ verlangsamt, ❤️ gibt ein Leben zurück.',
+    body: 'Fang das Essen mit dem Teller: mit dem Finger ziehen oder ←/→. Angebranntes und Verdorbenes (🔥 🦠 🪰 🪳) meiden, nichts fallen lassen. Viele Treffer in Folge geben Combo-Punkte, ☕ verlangsamt, ❤️ gibt ein Leben zurück.',
     topList: top.length ? top.map((n, i) => [n, false]) : null,
   });
   go.textContent = 'Los';
