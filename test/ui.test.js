@@ -897,3 +897,51 @@ test('Kantinen-API antwortet nicht: Meldung statt „keine Gerichte“', { skip 
   assert.match(await page.textContent('#empty-title'), /antwortet nicht/);
   await ctx.close();
 });
+
+test('Tablett-Rush: „mahlzeit“ startet das Spiel, Esc schließt, Pfeiltasten swipen nicht im Hintergrund', { skip }, async () => {
+  const { page, close } = await open(390);
+  await page.keyboard.type('mahlzeit');
+  await page.waitForSelector('.game');
+  await page.click('.game-go');
+  await page.waitForSelector('.game-panel', { state: 'hidden' });
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.game', { state: 'detached' });
+  assert.match(await page.locator('#progress').textContent(), /^1 \//); // nichts wurde im Hintergrund bewertet
+  await close();
+});
+
+test('Tablett-Rush auf dem Handy: 5× Tippen, Ziehen, Spielende, kein seitliches Scrollen', { skip }, async () => {
+  for (const [width, height] of [[390, 844], [360, 740], [844, 390]]) {
+    const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true });
+    await ctx.addInitScript(() => localStorage.setItem('swipe-intro', '1'));
+    const page = await ctx.newPage();
+    await page.route('**/api/menu*', (r) => r.fulfill({ json: menu() }));
+    await page.route('**/img.svg', (r) => r.fulfill({ contentType: 'image/svg+xml', body: SVG }));
+    await page.goto(srv.base + '/');
+    await page.waitForSelector('.card.top');
+    for (let i = 0; i < 5; i++) { await page.tap('#progress'); await page.waitForTimeout(120); }
+    await page.waitForSelector('.game');
+    await page.tap('.game-go');
+    await page.waitForSelector('.game-panel', { state: 'hidden' });
+    const box = await page.locator('.game-canvas').boundingBox();
+    const cdp = await ctx.newCDPSession(page);
+    const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: box.y + box.height - 90 }] });
+    await touch('touchStart', box.x + 40);
+    await touch('touchMove', box.x + box.width - 40);
+    await touch('touchEnd');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `seitlich scrollbar ${width}x${height}`);
+    for (const sel of ['.game-close', '.game-go']) {
+      const b = await page.locator(sel).boundingBox().catch(() => null);
+      if (b) assert.ok(b.width >= 40 && b.height >= 40, `${sel} zu klein bei ${width}x${height}`);
+    }
+    // ohne Fangen sind nach einer Weile alle Leben weg (Teller steht rechts außen, Rest fällt durch)
+    await page.waitForSelector('.game-panel:not([hidden])', { timeout: 40000 });
+    assert.match(await page.locator('.game-text').textContent(), /Punkte/);
+    assert.ok(await page.evaluate(() => /^\d+$/.test(localStorage.getItem('swipe-game-best') ?? '0')));
+    await page.tap('.game-exit');
+    await page.waitForSelector('.game', { state: 'detached' });
+    await ctx.close();
+  }
+});

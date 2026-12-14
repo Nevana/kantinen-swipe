@@ -88,6 +88,7 @@ Der Zeitplan von GitHub (`schedule:`) startet verspätet oder gar nicht. Deshalb
 - **Allergene und Zusatzstoffe ausgeschrieben:** Ein Tipp irgendwo auf den Fläche unter dem Bild einer Karte (oder auf den Text einer Kachel in der Übersicht) öffnet die Detailansicht. Dort stehen die Kürzel (Ls, D, G …) mit ihrem vollen Namen aus der API.
 - In der Übersicht entfernt ✕ ein Gericht nachträglich aus den Favoriten (es zählt dann als Nope).
 - **Easter Egg „Fettsack-Modus“:** `fettsack` tippen (Tastatur) oder 5× schnell auf das Datum oben tippen. Dann zeigt der Stapel nur noch die bis zu fünf kalorienreichsten Hauptgerichte und Snacks des Tages ab geschätzt 650 kcal (unabhängig vom Kategorie- und Ernährungsfilter; Salat, Suppe, Beilage, Dessert und Getränke nie). Gibt es nichts so Schweres, bleibt der Stapel leer („Heute gibt es nichts Fettiges.“). Jedes Nope (Button, ←, Wischen nach links) zählt als Like. Beim Aktivieren regnet es kurz Fast Food (bei „Bewegung reduzieren“ im System blenden die Teile nur ein und aus, ohne zu fallen). Dieselbe Eingabe oder ein Tipp auf den Banner beendet den Modus. Die Bewertungen daraus bleiben im Speicher der Seite und landen nicht in `localStorage`, echte Bewertungen werden nicht verändert.
+- **Easter Egg „Tablett-Rush“:** `mahlzeit` tippen (Tastatur) oder 5× schnell auf den Fortschrittszähler („3 / 12“) unter den Knöpfen, auf „Deine Favoriten“ oder auf das Teller-Symbol der Leer-Ansicht tippen (Handy). Ein Vollbild-Minispiel: Essen fällt, man fängt es mit dem Teller (Finger ziehen, Maus oder ←/→). Jedes Essen gibt einen Punkt, Kuchen und Donut drei; Angebranntes (🔥, 🧅, 🌶️) zu fangen oder Essen fallen zu lassen kostet eines von drei Leben. Es wird schneller, je mehr Punkte man hat. Der Rekord liegt im `localStorage` unter `swipe-game-best`. Esc oder ✕ schließt, bei Tab-Wechsel pausiert es. Der Code (`game.js`) wird erst beim Start geladen.
 
 ## Endpunkte
 
@@ -177,6 +178,7 @@ build-static.js    Erzeugt die statische Snapshot-Version in dist/
 scheduler/         Cloudflare Worker, der den Workflow per Cron zuverlässig anstößt (worker.js, wrangler.toml)
 public/index.html  Markup
 public/app.js      Swipe-Logik, State, Rendering (Vanilla JS)
+public/game.js     Easter Egg „Tablett-Rush“ (Minispiel, wird erst beim Start nachgeladen)
 public/pull-refresh.js  Herunterziehen zum Neuladen (Pull-to-Refresh, nur Touch, nicht auf Karten und in Dialogen)
 public/nearby.js   Vorschläge aus der Umgebung (Platz der Republik, je Standort), erscheinen wenn nichts geliked wurde
 public/styles.css  Styles (mobile first, Hell/Dunkel)

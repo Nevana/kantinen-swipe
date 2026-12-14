@@ -658,3 +658,25 @@ body.fat .round-btn.nope { opacity: .45; }
 .ptr.laedt { color: var(--accent-text); animation: ptr-spin .8s linear infinite; }
 @keyframes ptr-spin { to { transform: translateY(var(--ptr-y)) rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ptr.laedt { animation: none; } .ptr.zurueck { transition: none; } }
+
+/* ---------- Easter Egg: Tablett-Rush (Minispiel, game.js) ---------- */
+.game {
+  position: fixed; inset: 0; z-index: 120; display: flex; flex-direction: column;
+  background: var(--bg); color: var(--text); overscroll-behavior: none;
+  padding-top: env(safe-area-inset-top); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
+}
+body.game-open { overflow: hidden; }
+.game-hud {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; font-weight: 700; font-size: 1.1rem;
+}
+.game-lives { letter-spacing: .15em; flex: 1; text-align: center; }
+.game-close { flex: none; color: var(--text); }
+.game .pill-btn { min-height: 44px; }
+.progress, .summary-title, .message-icon { touch-action: manipulation; }
+.game-canvas { flex: 1; width: 100%; min-height: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
+.game-panel { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px; background: color-mix(in srgb, var(--bg) 82%, transparent); }
+.game-panel[hidden] { display: none; }
+.game-panel-box { max-width: 360px; width: 100%; padding: 20px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }
+.game-title { margin: 0 0 8px; font-size: 1.3rem; }
+.game-text { margin: 0 0 18px; line-height: 1.4; }
+.game .pill-btn:focus-visible, .game-close:focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; }
