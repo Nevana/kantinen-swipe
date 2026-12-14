@@ -23,7 +23,7 @@ test('protein: Suppe, Dessert, Beilage, Getränk eigene Portionsgrößen', () =>
   assert.equal(p('Rinderbrühe | Gemüse', '', 'Suppe'), 3); // Brühe ist kein Fleisch
   assert.ok(p('Rindfleischsuppe', '', 'Suppe') > p('Rinderbrühe', '', 'Suppe')); // Fleisch in der Suppe zählt, aber nicht als Steak
   assert.ok(estimateProtein({ name: 'Hühnersuppe', category: 'Suppe', slot: 'Suppe Groß' }) > p('Hühnersuppe', '', 'Suppe'));
-  assert.equal(p('Milchreis | Erdbeerragout', '', 'Dessert'), 6); // früher 40 g wegen „Ragout“
+  assert.equal(p('Milchreis | Erdbeerragout', '', 'Dessert'), 8); // früher 40 g wegen „Ragout“
   assert.equal(p('Quark | Pfirsich', '', 'Dessert'), 15);
   assert.equal(p('Pommes frites', '', 'Beilage'), 5);
   assert.equal(p('Hähnchenstreifen', '', 'Beilage'), 20); // Topping, kleinere Portion

@@ -69,7 +69,8 @@ export const TERMS = [
   [/risotto|paella|jambalaya/, G, 600, 15, 18],
   [/bowl/, G, 600, 22, 22],
   [/curry(?!wurst)|korma|masala|tikka|dal\b|dhal|gaeng/, G, 600, 18, 25],
-  [/ramen|\bpho\b|phở|bún|udon|laksa/, G, 550, 28, 18],
+  [/ramen|udon|laksa/, G, 550, 28, 18],
+  [/\bpho\b|phở|bún/, G, 400, 22, 8], // Brühe mit Reisnudeln, deutlich leichter als Ramen
   [/\btang\b/, G, 450, 22, 15],
   [/chop suey|wok\b|stir.?fry/, G, 600, 22, 22],
   [/pfanne/, G, 550, 18, 25],
@@ -89,7 +90,8 @@ export const TERMS = [
   [/bratwurstschnecke/, K, 500, 20, 40],
   [/bratwurst|rostbratw|bockwurst|wiener würstchen|würstchen/, K, 400, 18, 32],
   [/mettwurst|kasseler|leberkäse|fleischkäse/, K, 500, 20, 42],
-  [/schweinebauch|spanferkel|haxe|eisbein/, K, 550, 30, 45],
+  [/spanferkel/, K, 450, 32, 32], // Braten, kein Bauchfleisch mit Fettschicht
+  [/schweinebauch|haxe|eisbein/, K, 550, 30, 45],
   [/entenkeule/, K, 650, 40, 48],
   [/ente\b|entenbrust|pulled duck/, K, 400, 35, 25],
   [/hackbraten|frikadelle|bulette|klopse|köttbullar|meatballs|bällchen|cevapcici|kofta/, K, 400, 25, 28],
@@ -149,7 +151,7 @@ export const TERMS = [
   [/cheesecake|käsekuchen|tiramisu/, D, 400, 7, 25],
   [/strudel|brownie|muffin|kuchen|torte|tarte|cookie/, D, 350, 5, 18],
   [/mousse/, D, 250, 5, 17],
-  [/milchreis/, D, 220, 6, 5],
+  [/milchreis/, D, 300, 8, 7],
   [/pudding|grießbrei|griesbrei|creme|panna cotta|(?<!r)eis\b/, D, 250, 5, 8],
   [/grütze|grütze/, D, 180, 1, 0],
   [/quark|skyr/, D, 150, 14, 5],
@@ -163,7 +165,7 @@ export const TERMS = [
 const PROFILES = {
   kcal: {
     clamp: [400, 1400], // Hauptgericht
-    vegMain: 300, vegBonus: 50, vegSide: 90, salatBase: 150, topping: 100,
+    vegMain: 300, vegBonus: 50, vegSide: 130, salatBase: 150, topping: 100,
     soup: 120, soupEintopf: 300, soupCreme: 40, soupKern: 80,
     round: (v) => Math.max(50, Math.round(v / 50) * 50),
   },
@@ -175,7 +177,7 @@ const PROFILES = {
   },
   fat: {
     clamp: [5, 90],
-    vegMain: 15, vegBonus: 3, vegSide: 4, salatBase: 8, topping: 5,
+    vegMain: 15, vegBonus: 3, vegSide: 5, salatBase: 8, topping: 5,
     soup: 5, soupEintopf: 12, soupCreme: 3, soupKern: 5,
     round: (v) => (v < 10 ? Math.round(v) : Math.round(v / 5) * 5),
   },
@@ -263,8 +265,12 @@ function calc(f, h, text, slot, category) {
     case 'Snack':
       if (!h[G].length && !h[K].length && h[D].length) return 1.5 * top(D) + extras();
       return main(false);
-    default:
-      return main();
+    default: {
+      // „klein“ (kleine Portion, z. B. „Erbseneintopf klein“): 60 % ohne die Untergrenze für Hauptgerichte
+      const klein = /(^|[^a-zäöüß])klein($|[^a-zäöüß])/.test(text);
+      const v = main(!klein);
+      return v != null && klein ? 0.6 * v : v;
+    }
   }
 }
 

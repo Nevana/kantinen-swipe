@@ -20,7 +20,7 @@ test('fett: Suppe, Dessert, Beilage, Getränk', () => {
   assert.equal(f('Pommes frites', '', 'Beilage'), 20);
   assert.equal(f('Obstsalat', '', 'Dessert'), 0);
   assert.equal(f('Mousse au Chocolate', '', 'Dessert'), 15);
-  assert.equal(f('Milchreis | Erdbeerragout', '', 'Dessert'), 5);
+  assert.equal(f('Milchreis | Erdbeerragout', '', 'Dessert'), 7);
   assert.equal(f('Holunder-Limonade', '', 'Getränk'), 0);
   assert.ok(estimateFat({ name: 'Tomatencreme Suppe', category: 'Suppe', slot: 'Suppe Groß' }) > f('Tomatencreme Suppe', '', 'Suppe'));
 });
