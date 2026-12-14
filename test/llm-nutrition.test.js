@@ -94,6 +94,16 @@ test('Limits: gebündelt, höchstens MAX_REQUESTS Anfragen je Lauf', async () =>
   assert.equal(s.requests, MAX_REQUESTS);
 });
 
+test('Mehrere Modelle (kommagetrennt) gehen als Fallback-Liste in einer Anfrage mit', async () => {
+  let body;
+  const f = async (url, init) => { body = JSON.parse(init.body); return reply([])(); };
+  await enrichWithLlm([dish('Tagesüberraschung')], {}, opts(f, { model: 'a/eins:free, b/zwei:free' }));
+  assert.equal(body.model, 'a/eins:free');
+  assert.deepEqual(body.models, ['a/eins:free', 'b/zwei:free']);
+  await enrichWithLlm([dish('Tagesüberraschung')], {}, opts(f, { model: 'a/eins:free' }));
+  assert.equal(body.models, undefined);
+});
+
 test('Antwort mit Code-Zaun wird gelesen', async () => {
   const f = async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: '```json\n{"gerichte":[{"id":0,"kcal":500,"protein":20,"fett":15}]}\n```' } }] }) });
   const d = [dish('Tagesüberraschung')];

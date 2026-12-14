@@ -37,12 +37,15 @@ function parseAnswer(text) {
 }
 
 async function ask(batch, { apiKey, model, fetchImpl }) {
+  const modelle = String(model).split(',').map((m) => m.trim()).filter(Boolean);
   const lines = batch.map((d, i) => `${i}: ${d.name}${d.description ? ` (${d.description})` : ''}`).join('\n');
   const res = await fetchImpl(ENDPOINT, {
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model,
+      // Mehrere Modelle (kommagetrennt): OpenRouter probiert bei Fehlern wie 429 das nächste („models“-Fallback), alles in einer Anfrage.
+      model: modelle[0],
+      ...(modelle.length > 1 ? { models: modelle } : {}),
       temperature: 0,
       response_format: { type: 'json_object' },
       messages: [
