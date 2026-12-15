@@ -1,23 +1,23 @@
-# Sicherheit
+# Security
 
-Kantinen-Swipe ist ein inoffizielles Hobbyprojekt ohne Konten und ohne Server-Datenbank. Bewertungen liegen nur im `localStorage` des Browsers.
+Kantinen-Swipe is an unofficial hobby project with no accounts and no server database. Ratings are stored only in the browser's `localStorage`.
 
-## Sicherheitslücke melden
+## Reporting a vulnerability
 
-Bitte **nicht** als öffentliches Issue. Nutze stattdessen im Repository **Security → Report a vulnerability** (privater Hinweis über GitHub). Ich antworte so schnell es geht.
+Please do **not** open a public issue. Instead use **Security → Report a vulnerability** in the repository (private report via GitHub). I will respond as soon as I can.
 
-## Geltungsbereich
+## Scope
 
-- Der Server (`server.js`) und die statische Seite auf Cloudflare Pages.
-- Der Deploy-Workflow `.github/workflows/update.yml`.
+- The server (`server.js`) and the static site on Cloudflare Pages.
+- The deploy workflow `.github/workflows/update.yml`.
 
-Nicht im Geltungsbereich: die dahinterliegende Upstream-API (gehört Dritten) und Probleme, die nur lokal mit manipuliertem Browser auftreten.
+Out of scope: the upstream API behind it (owned by third parties) and issues that only occur locally with a tampered browser.
 
-## Maßnahmen im Repository
+## Measures in the repository
 
-- Keine Laufzeit-Abhängigkeiten (nur Node-Standardbibliothek).
-- Actions im Workflow sind auf Commit-SHAs festgenagelt, Dependabot hält sie aktuell.
-- Workflow-Rechte standardmäßig nur `contents: read`; der Cloudflare-Token steht nur im Upload-Schritt.
-- Keine Pull-Request- oder Issue-Trigger, damit Fremde keinen Code mit Secrets ausführen können.
-- Eingaben (Datum, IDs) werden an Vertrauensgrenzen validiert; Bilder nur für die Bistros aus der Whitelist.
-- Die Seite ist für Suchmaschinen gesperrt und als inoffiziell gekennzeichnet.
+- No runtime dependencies (Node standard library only).
+- Actions in the workflow are pinned to commit SHAs, Dependabot keeps them up to date.
+- Workflow permissions default to `contents: read` only; the Cloudflare token is present only in the upload step.
+- No pull-request or issue triggers, so strangers cannot run code with secrets.
+- Inputs (date, IDs) are validated at trust boundaries; images only for the whitelisted bistros.
+- The site is blocked for search engines and marked as unofficial.
