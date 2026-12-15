@@ -605,7 +605,6 @@ body.sheet-open { overflow: hidden; }
 .detail-allergens, .detail-ki { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; margin: 0; }
 .detail-allergens dt, .detail-ki dt { cursor: default; justify-self: start; min-width: 2.2em; text-align: center; }
 .detail-allergens dd, .detail-ki dd { margin: 0; font-size: .95rem; }
-.detail-ki dd { font-size: .8rem; line-height: 1.4; }
 .card { cursor: pointer; }
 .tile-body.tappable { cursor: pointer; }
 .tile-body.tappable:focus-visible { outline: 3px solid var(--accent-text); outline-offset: -3px; }

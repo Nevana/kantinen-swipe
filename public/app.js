@@ -1474,8 +1474,7 @@ function openDetail(dish) {
     const dl = el('dl', 'detail-ki');
     dl.append(
       el('dt', 'chip ki', 'KI'),
-      el('dd', '', 'KI-generierte Schätzung: kcal, Protein und Fett hat ein KI-Modell anhand von Gerichtname und Kategorie geschätzt. ' +
-        'Das ist keine Angabe der Kantine und kann deutlich danebenliegen (±30 % oder mehr).')
+      el('dd', '', 'KI-generierte Schätzung, keine Angabe der Kantine. Kann deutlich danebenliegen.')
     );
     detailBox.append(dl);
   }
