@@ -1705,54 +1705,6 @@ setInterval(() => {
   }
 }, 1000);
 
-// ---------- Neigungs-Effekt (nur Handy) ----------
-// Wird das Handy gekippt, verschiebt sich das Gericht-Bild der Karte leicht gegen die Neigung (Parallax, wie auf vielen
-// Webseiten). Der Lagesensor liefert gamma (links/rechts) und beta (vor/zurück); die Ausgangslage folgt der Haltung langsam,
-// damit ein dauerhaft schräg gehaltenes Handy nicht am Anschlag klebt. Nur bei Touch-Geräten und ohne reduzierte Bewegung.
-// iOS fragt einmal um Erlaubnis; das geht nur nach einer Berührung (touchend), Android braucht keine.
-const TILT_MAX = 10; // px Verschiebung (das Bild ist um 12 % vergrößert, der Rand reicht dafür)
-const TILT_RANGE = 18; // Grad Neigung bis zum Anschlag
-let tiltBase = null, tiltX = 0, tiltY = 0, tiltTX = 0, tiltTY = 0, tiltRaf = 0;
-function tiltStep() {
-  tiltRaf = 0;
-  tiltX += (tiltTX - tiltX) * 0.2;
-  tiltY += (tiltTY - tiltY) * 0.2;
-  els.stack.style.setProperty('--tilt-x', `${tiltX.toFixed(1)}px`);
-  els.stack.style.setProperty('--tilt-y', `${tiltY.toFixed(1)}px`);
-  if (Math.abs(tiltTX - tiltX) > 0.05 || Math.abs(tiltTY - tiltY) > 0.05) tiltRaf = requestAnimationFrame(tiltStep);
-}
-function onTilt(e) {
-  if (e.gamma == null || e.beta == null) return; // Desktop und Geräte ohne Sensor senden leere Werte
-  if (!tiltBase) {
-    tiltBase = { g: e.gamma, b: e.beta };
-    document.body.classList.add('tilt');
-  }
-  tiltBase.g += (e.gamma - tiltBase.g) * 0.02;
-  tiltBase.b += (e.beta - tiltBase.b) * 0.02;
-  const norm = (deg) => Math.max(-1, Math.min(1, deg / TILT_RANGE));
-  // Verschiebung höchstens so groß wie der Rand der Vergrößerung (6 % je Seite), sonst blitzt bei flachen Bildern (Querformat) der Hintergrund auf
-  const img = topCard()?.querySelector('.card-img img');
-  const maxX = img ? Math.min(TILT_MAX, img.clientWidth * 0.055) : TILT_MAX;
-  const maxY = img ? Math.min(TILT_MAX, img.clientHeight * 0.055) : TILT_MAX;
-  tiltTX = -norm(e.gamma - tiltBase.g) * maxX;
-  tiltTY = -norm(e.beta - tiltBase.b) * maxY;
-  if (!tiltRaf) tiltRaf = requestAnimationFrame(tiltStep);
-}
-function initTilt() {
-  if (!window.DeviceOrientationEvent || !matchMedia?.('(pointer: coarse)').matches) return;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const listen = () => window.addEventListener('deviceorientation', onTilt, { passive: true });
-  if (typeof DeviceOrientationEvent.requestPermission === 'function') {
-    // iOS: Erlaubnis erst nach der ersten Berührung erfragen (Pflicht), nicht beim Laden
-    document.addEventListener('touchend', () => {
-      DeviceOrientationEvent.requestPermission().then((r) => { if (r === 'granted') listen(); }, () => {});
-    }, { once: true });
-  } else {
-    listen();
-  }
-}
-initTilt();
-
 // ---------- Kurzanleitung beim ersten Besuch ----------
 // Kommt genau einmal: der Schlüssel wird schon beim Anzeigen gesetzt, nicht erst beim Schließen.
 const INTRO_KEY = 'swipe-intro';
