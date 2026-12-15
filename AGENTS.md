@@ -22,12 +22,12 @@ Kantinen-Swipe: Vanilla JS, Node ≥ 20, **keine Dependencies**. Sprache von UI,
 ## Regeln, auf die der Code baut
 
 - Die API ist inoffiziell und undokumentiert . Nie pro Besucher abfragen: öffentlich läuft nur die statische Version nach Zeitplan. Cache-Zeiten in `server.js` nicht verkürzen.
-- `/api/image/:restaurantId/:detailId` lässt nur die drei Bistros aus `RESTAURANTS` zu (Whitelist). Datum und IDs an Vertrauensgrenzen immer validieren.
+- `/api/image/:restaurantId/:detailId` lässt nur die Bistros aus `RESTAURANTS` zu (Whitelist aus `locations.js`). Datum und IDs an Vertrauensgrenzen immer validieren.
 - Ein ausgefallenes Bistro landet in `errors[]`, die anderen kommen trotzdem. Fehler nicht cachen.
-- Die statische Version liest `data/menu-YYYY-MM-DD.json` statt `/api/menu` (`data-mode="static"`). Jede Änderung am Menü-JSON oder an Bildpfaden muss in `server.js` **und** `build-static.js` passen.
+- Die statische Version liest `data/menu-<standort>-YYYY-MM-DD.json` statt `/api/menu` (`data-mode="static"`). Jede Änderung am Menü-JSON oder an Bildpfaden muss in `server.js` **und** `build-static.js` passen.
 - Kategorien (`CATEGORY_RULES` in `server.js`), Ernährung (`MEAT`/`FISH` in `diet.js`) und Nährwerte (`TERMS` in `kcal.js`, Baukasten: Rolle, kcal, Protein und Fett je Begriff) sind Faustregeln. Fehlerhafte Einordnung durch ein Stichwort beheben, nicht durch Sonderfälle im Code. Kalorienwerte bleiben als Schätzung (±30 %) gekennzeichnet.
 - Nach Änderungen an Kategorien, Diät oder Kalorien die Doku dazu (`docs/naehrwerte.md`) mitziehen.
-- Bewertungen liegen nur im `localStorage` (`swipe:YYYY-MM-DD`, `swipe-filter`, `swipe-diet`, `swipe-theme`). Schlüssel nicht umbenennen, sonst gehen Nutzerdaten verloren.
+- Bewertungen liegen nur im `localStorage` (`swipe:YYYY-MM-DD`, `swipe-filter`, `swipe-diet`, `swipe-theme`, `swipe-palette`, `swipe-location`, `swipe-intro`, `swipe-game-best`, `swipe-game-top`). Schlüssel nicht umbenennen, sonst gehen Nutzerdaten verloren.
 - Keine `confirm()`/`alert()`: eingebettete Seiten blockieren sie, es gibt einen eigenen Dialog.
 - Die Seite ist inoffiziell gekennzeichnet und für Suchmaschinen gesperrt (`PUBLIC=1`: `noindex`, `robots.txt`). Das nicht aufweichen.
 
