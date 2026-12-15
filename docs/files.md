@@ -1,0 +1,23 @@
+# Files
+
+```
+server.js          Server + proxy + cache (node:http, fetch)
+headers.js         Security headers (server and `dist/_headers`)
+locations.js       Locations and their restaurants (IDs, screens)
+kcal.js            Estimates calories, protein and fat (building blocks)
+llm-nutrition.js   Optional: AI nutrition (OpenRouter), build only
+diet.js            Classifies vegan / vegetarian / fish / meat
+build-static.js    Creates the static snapshot version in dist/
+test/              Tests (`npm test`, node:test; UI tests with Playwright, API mocked)
+.github/workflows/update.yml  Build + publish to Cloudflare Pages
+.github/dependabot.yml, CODEOWNERS  Action updates, owners of workflow and security files
+scheduler/         Cloudflare Worker: timer and watchdog (worker.js, wrangler.toml)
+public/index.html, app.js, styles.css   Markup, swipe logic, styles (mobile first, light/dark)
+public/game.js     Minigame "Tablett-Rush" (loaded only on start)
+public/pull-refresh.js  Pull-to-refresh (touch only)
+public/nearby.js   Suggestions from the surroundings
+public/theme-init.js  Theme before the first paint
+public/favicon.svg, icons/, manifest.webmanifest  App icon and manifest
+SECURITY.md        How to report vulnerabilities
+screenshots/       Screenshots from acceptance checks
+```

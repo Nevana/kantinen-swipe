@@ -1,38 +1,37 @@
 # Kantinen-Swipe
 
-Die Tagesgerichte der Kantinen-Bistros als Kartenstapel, wählbar nach Standort (Frankfurt: Betriebsrestaurant, Campus Bistro, Pavillon; Düsseldorf: Betriebsrestaurant; Hannover: Betriebsrestaurant): rechts wischen ist Like, links wischen ist Nope. Am Ende siehst du alle gelikten Gerichte, gruppiert nach Bistro.
+The daily dishes of the canteen bistros as a card stack, selectable by location (Frankfurt: Betriebsrestaurant, Campus Bistro, Pavillon; Düsseldorf: Betriebsrestaurant; Hannover: Betriebsrestaurant). Swipe right to like, left to nope. At the end you see all liked dishes, grouped by bistro.
 
-> Die App nutzt inoffiziell eine öffentliche, nicht dokumentierte API. Öffentlich gehostet wird nur die statische Version: Sie fragt die API nach festem Zeitplan ab (siehe [docs/hosting.md](docs/hosting.md)), nie pro Besucher. Die Seite ist für Suchmaschinen gesperrt und als inoffiziell gekennzeichnet.
+> The app unofficially uses a public, undocumented API. Only the static version is hosted publicly: it queries the API on a fixed schedule (see [docs/hosting.md](docs/hosting.md)), never per visitor. The site is blocked for search engines and marked as unofficial. The UI is in German.
 
-## Start
+## Getting started
 
-Voraussetzung ist **Node.js ≥ 20**. Es gibt keine Dependencies, `npm install` ist nicht nötig.
+Requires **Node.js ≥ 20**. There are no dependencies, `npm install` is not needed.
 
 ```bash
-npm start          # oder: node server.js
+npm start          # or: node server.js
 # → http://localhost:3000
 ```
 
-Den Port änderst du über `PORT=8080 npm start`.
+Change the port with `PORT=8080 npm start`.
 
-**Hinter einem HTTP-Proxy** (Firmennetz, Sandbox): Das eingebaute `fetch` von Node beachtet `HTTPS_PROXY` nur mit
-`NODE_USE_ENV_PROXY=1` (ab Node 22.21 / 24.5):
+**Behind an HTTP proxy** (corporate network, sandbox): Node's built-in `fetch` only honors `HTTPS_PROXY` with
+`NODE_USE_ENV_PROXY=1` (from Node 22.21 / 24.5):
 
 ```bash
 NODE_USE_ENV_PROXY=1 npm start
 ```
 
-Der Server muss die Upstream-API erreichen können. `UPSTREAM_URL=…` setzt eine andere Adresse (nur für Tests mit einer Fake-API, `test/location.test.js`).
+The server must be able to reach the upstream API. `UPSTREAM_URL=…` sets a different address (only for tests with a fake API, `test/location.test.js`).
 
+## More
 
-## Mehr
-
-| Thema | Datei |
+| Topic | File |
 |---|---|
-| Bedienung, Filter, Easter Eggs | [docs/bedienung.md](docs/bedienung.md) |
-| Statischer Build, Cloudflare Pages, Worker | [docs/hosting.md](docs/hosting.md) |
-| Endpunkte, Upstream-Daten, neuer Standort | [docs/api.md](docs/api.md) |
-| Kategorien, Ernährung, Nährwerte, KI | [docs/naehrwerte.md](docs/naehrwerte.md) |
-| Dateiübersicht | [docs/dateien.md](docs/dateien.md) |
+| Usage, filters, easter eggs | [docs/usage.md](docs/usage.md) |
+| Static build, Cloudflare Pages, Worker | [docs/hosting.md](docs/hosting.md) |
+| Endpoints, upstream data, adding a location | [docs/api.md](docs/api.md) |
+| Categories, diet, nutrition estimates, AI | [docs/nutrition.md](docs/nutrition.md) |
+| File overview | [docs/files.md](docs/files.md) |
 
-Fehler und Wünsche als Issue, Pull Requests werden nicht übernommen. Sicherheitslücken privat melden (`SECURITY.md`).
+Report bugs and requests as an issue; pull requests are not accepted. Report security vulnerabilities privately (`SECURITY.md`).
