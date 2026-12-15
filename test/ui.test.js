@@ -1148,3 +1148,64 @@ test('Untätigkeit: kein Hinweis, solange die Detailansicht offen ist', { skip }
   assert.equal(await page.getAttribute('#view-swipe', 'data-hint'), null);
   await close();
 });
+
+// Neigungs-Effekt: Touch-Kontext mit Lagesensor-Ereignissen von Hand
+async function openTouch(init) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await ctx.addInitScript(() => localStorage.setItem('swipe-intro', '1'));
+  if (init) await ctx.addInitScript(init);
+  const page = await ctx.newPage();
+  await page.clock.setFixedTime(new Date('2026-12-09T10:00:00+01:00'));
+  await page.route('**/api/menu*', (r) => r.fulfill({ json: menu() }));
+  await page.route('**/img.svg', (r) => r.fulfill({ contentType: 'image/svg+xml', body: SVG }));
+  await page.goto(srv.base + '/');
+  await page.waitForSelector('.card.top');
+  return { page, close: () => ctx.close() };
+}
+const tilt = (page, gamma, beta) => page.evaluate(([g, b]) => window.dispatchEvent(Object.assign(new Event('deviceorientation'), { gamma: g, beta: b })), [gamma, beta]);
+const imgShift = (page) => page.locator('.card.top .card-img img').evaluate((e) => { const m = new DOMMatrix(getComputedStyle(e).transform); return { a: m.a, e: m.e }; });
+
+test('Neigung: Bild verschiebt sich gegen die Neigung, bleibt im Rand, kein seitliches Scrollen', { skip }, async () => {
+  // Chromium im Handy-Modus kennt requestPermission ebenfalls: wie iOS erst nach einer Berührung freischalten
+  const { page, close } = await openTouch(() => { DeviceOrientationEvent.requestPermission = async () => 'granted'; });
+  await page.touchscreen.tap(200, 40);
+  await page.waitForFunction(() => document.querySelector('.card.top'));
+  await page.waitForTimeout(300); // requestPermission antwortet asynchron
+  await tilt(page, 0, 60); // Ausgangslage
+  await page.waitForSelector('body.tilt');
+  await tilt(page, 20, 60); // nach rechts gekippt: Bild nach links
+  await page.waitForFunction(() => new DOMMatrix(getComputedStyle(document.querySelector('.card.top .card-img img')).transform).e < -8, null, { timeout: 10000 });
+  const m = await imgShift(page);
+  assert.ok(m.e < -3 && m.e >= -10.5, `Verschiebung ${m.e}`);
+  assert.ok(Math.abs(m.a - 1.12) < 0.01, 'Bild ist vergrößert');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0);
+  await tilt(page, -20, 60); // zurück und darüber hinaus: Gegenrichtung
+  await page.waitForFunction(() => new DOMMatrix(getComputedStyle(document.querySelector('.card.top .card-img img')).transform).e > 0, null, { timeout: 10000 });
+  await close();
+});
+
+test('Neigung: ohne Sensorwerte (Desktop) und ohne Touch gibt es keinen Effekt', { skip }, async () => {
+  const a = await openTouch();
+  await a.page.evaluate(() => window.dispatchEvent(Object.assign(new Event('deviceorientation'), { gamma: null, beta: null })));
+  assert.equal(await a.page.evaluate(() => document.body.classList.contains('tilt')), false);
+  await a.close();
+  const b = await open(390); // Maus, kein Touch
+  await b.page.evaluate(() => window.dispatchEvent(Object.assign(new Event('deviceorientation'), { gamma: 10, beta: 50 })));
+  assert.equal(await b.page.evaluate(() => document.body.classList.contains('tilt')), false);
+  await b.close();
+});
+
+test('Neigung: iOS fragt erst nach der ersten Berührung um Erlaubnis', { skip }, async () => {
+  const { page, close } = await openTouch(() => {
+    window.__perm = 0;
+    DeviceOrientationEvent.requestPermission = async () => { window.__perm++; return 'granted'; };
+  });
+  assert.equal(await page.evaluate(() => window.__perm), 0, 'nicht beim Laden');
+  await tilt(page, 5, 60);
+  assert.equal(await page.evaluate(() => document.body.classList.contains('tilt')), false, 'ohne Erlaubnis kein Effekt');
+  await page.touchscreen.tap(200, 40);
+  await page.waitForFunction(() => window.__perm === 1);
+  await tilt(page, 0, 60);
+  await page.waitForSelector('body.tilt');
+  await close();
+});
