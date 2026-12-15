@@ -1,6 +1,6 @@
 # Agent-Anweisungen
 
-Kantinen-Swipe: Vanilla JS, Node ≥ 18, **keine Dependencies**. Sprache von UI, Kommentaren, README und Commit-Texten ist Deutsch.
+Kantinen-Swipe: Vanilla JS, Node ≥ 20, **keine Dependencies**. Sprache von UI, Kommentaren, README und Commit-Texten ist Deutsch.
 
 ## Git
 
