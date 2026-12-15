@@ -2,7 +2,7 @@
 
 Die Tagesgerichte der Kantinen-Bistros als Kartenstapel, wählbar nach Standort (Frankfurt: Betriebsrestaurant, Campus Bistro, Pavillon; Düsseldorf: Betriebsrestaurant; Hannover: Betriebsrestaurant): rechts wischen ist Like, links wischen ist Nope. Am Ende siehst du alle gelikten Gerichte, gruppiert nach Bistro.
 
-> Die App nutzt inoffiziell eine öffentliche, nicht dokumentierte API. Öffentlich gehostet wird nur die statische Version: Sie fragt die API nach festem Zeitplan ab (siehe unten), nie pro Besucher. Die Seite ist für Suchmaschinen gesperrt und als inoffiziell gekennzeichnet.
+> Die App nutzt inoffiziell eine öffentliche, nicht dokumentierte API. Öffentlich gehostet wird nur die statische Version: Sie fragt die API nach festem Zeitplan ab (siehe [docs/hosting.md](docs/hosting.md)), nie pro Besucher. Die Seite ist für Suchmaschinen gesperrt und als inoffiziell gekennzeichnet.
 
 ## Start
 
