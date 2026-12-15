@@ -1123,3 +1123,28 @@ test('Tablett-Rush ist hochkant: schmale Spalte am Desktop, Pause mit Hinweis am
   assert.equal((await p.locator('.game-lives').textContent()).includes('🖤'), false);
   await ctx.close();
 });
+
+test('Untätigkeit: nach einigen Sekunden poppt Like oder Nope als Hinweis auf, Eingabe bricht ihn ab', { skip }, async () => {
+  const { page, close } = await open(390);
+  await page.waitForSelector('#view-swipe[data-hint]', { timeout: 12000 });
+  const side = await page.getAttribute('#view-swipe', 'data-hint');
+  assert.ok(['like', 'nope'].includes(side));
+  assert.ok(Number(await page.locator(`.card.top .stamp.${side}`).evaluate((e) => getComputedStyle(e).opacity)) > 0);
+  assert.ok((await page.evaluate(() => document.getAnimations().length)) > 0, 'Knopf und Karte bewegen sich');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, 'kein seitliches Scrollen beim Hinweis');
+  await page.mouse.move(50, 50); // Eingabe: Hinweis weg, Stempel zurückgesetzt, noch nichts bewertet
+  assert.equal(await page.getAttribute('#view-swipe', 'data-hint'), null);
+  assert.equal(Number(await page.locator('.card.top .stamp.like').evaluate((e) => getComputedStyle(e).opacity)), 0);
+  assert.equal(Number(await page.locator('.card.top .stamp.nope').evaluate((e) => getComputedStyle(e).opacity)), 0);
+  assert.match(await page.locator('#progress').textContent(), /1 \/ 9/);
+  await close();
+});
+
+test('Untätigkeit: kein Hinweis, solange die Detailansicht offen ist', { skip }, async () => {
+  const { page, close } = await open(390);
+  await page.locator('.card.top .chips').click();
+  assert.ok(await page.locator('.detail').isVisible());
+  await page.waitForTimeout(9500);
+  assert.equal(await page.getAttribute('#view-swipe', 'data-hint'), null);
+  await close();
+});

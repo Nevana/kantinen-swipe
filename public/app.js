@@ -1627,6 +1627,84 @@ function foodBurst(x, y) {
   setTimeout(() => box.remove(), 2000);
 }
 
+// ---------- Hinweis bei Untätigkeit ----------
+// Passiert auf der Swipe-Ansicht ein paar Sekunden lang nichts, zeigt die App, was zu tun ist: zufällig Like oder Nope poppt
+// kurz auf (Knopf wippt, Karte rückt ein Stück in die Richtung, Stempel erscheint; höchstens 13 px, die Karte hat 14 px Rand, sonst scrollt die Seite seitlich). Jede Eingabe bricht den Hinweis ab und startet die
+// Wartezeit neu. Höchstens HINT_MAX Hinweise pro Pause, nie über Dialogen, Menüs, Spiel oder im Fettsack-Modus.
+// Gezählt wird in Sekunden-Ticks statt mit Date (die Tests frieren die Uhr ein). Bei reduzierter Bewegung gibt es nur Stempel und Ring.
+const HINT_IDLE_SECS = 7; // bis zum ersten Hinweis
+const HINT_GAP_SECS = 5; // zwischen zwei Hinweisen
+const HINT_MAX = 3;
+const HINT_MS = 1100;
+let hintIdle = 0, hintGap = 0, hintCount = 0, hintSide = null, hintTimer = 0;
+let hintAnims = [];
+function hintBlocked() {
+  return document.hidden || state.view !== 'swipe' || state.fat || gameOpen || !topCard() ||
+    !!document.querySelector('.modal:not([hidden]), .sheet:not([hidden]), .lightbox:not([hidden]), .diet-menu:not([hidden])');
+}
+function cancelHint() {
+  if (!hintTimer) return;
+  clearTimeout(hintTimer);
+  hintTimer = 0;
+  for (const a of hintAnims) a.cancel();
+  hintAnims = [];
+  const card = topCard();
+  if (card) setStamps(card, 0);
+  delete els.views.swipe.dataset.hint;
+}
+function playHint() {
+  const card = topCard();
+  if (!card) return;
+  hintSide = hintCount === 0 ? (Math.random() < 0.5 ? 'like' : 'nope') : hintSide === 'like' ? 'nope' : 'like'; // erst zufällig, dann im Wechsel
+  hintCount++;
+  const dir = hintSide === 'like' ? 1 : -1;
+  const btn = hintSide === 'like' ? els.like : els.nope;
+  els.views.swipe.dataset.hint = hintSide;
+  setStamps(card, dir * SWIPE_THRESHOLD * 0.7);
+  if (!matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    hintAnims.push(
+      btn.animate(
+        [{ transform: 'scale(1)' }, { transform: 'scale(1.3)' }, { transform: 'scale(.94)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }],
+        { duration: HINT_MS, easing: 'ease-in-out' }
+      ),
+      card.animate(
+        [{ transform: 'none' }, { transform: `translateX(${dir * 13}px)`, offset: 0.4 }, { transform: 'none' }],
+        { duration: HINT_MS, easing: 'ease-in-out' }
+      )
+    );
+  }
+  hintTimer = setTimeout(() => {
+    hintTimer = 0; // abgelaufen: nur noch aufräumen
+    for (const a of hintAnims) a.cancel();
+    hintAnims = [];
+    const c = topCard();
+    if (c) setStamps(c, 0);
+    delete els.views.swipe.dataset.hint;
+  }, HINT_MS);
+}
+function hintActivity() {
+  hintIdle = 0;
+  hintGap = 0;
+  hintCount = 0;
+  cancelHint();
+}
+for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) {
+  document.addEventListener(ev, hintActivity, { capture: true, passive: true });
+}
+setInterval(() => {
+  if (hintBlocked()) {
+    hintIdle = 0; // Dialog, Menü, anderer Tab …: die Wartezeit beginnt danach neu
+    return;
+  }
+  if (hintTimer) return;
+  hintIdle++;
+  hintGap++;
+  if (hintIdle >= HINT_IDLE_SECS && hintCount < HINT_MAX && (hintCount === 0 || hintGap >= HINT_GAP_SECS)) {
+    hintGap = 0;
+    playHint();
+  }
+}, 1000);
+
 // ---------- Kurzanleitung beim ersten Besuch ----------
 // Kommt genau einmal: der Schlüssel wird schon beim Anzeigen gesetzt, nicht erst beim Schließen.
 const INTRO_KEY = 'swipe-intro';

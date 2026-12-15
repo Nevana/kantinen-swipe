@@ -319,6 +319,9 @@ main {
 .round-btn.like { color: var(--like-text); }
 .round-btn.small { width: 44px; height: 44px; font-size: 1.2rem; color: var(--muted); }
 .round-btn:disabled { opacity: .35; cursor: default; }
+/* Hinweis bei Untätigkeit (app.js): Ring um den Knopf, der gerade aufpoppt (auch bei reduzierter Bewegung sichtbar) */
+#view-swipe[data-hint="like"] #like-btn { box-shadow: var(--shadow), 0 0 0 5px color-mix(in srgb, var(--like) 40%, transparent); }
+#view-swipe[data-hint="nope"] #nope-btn { box-shadow: var(--shadow), 0 0 0 5px color-mix(in srgb, var(--nope) 40%, transparent); }
 .progress {
   min-width: 56px; text-align: center;
   font-variant-numeric: tabular-nums; font-weight: 600; color: var(--muted);
