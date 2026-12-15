@@ -1,24 +1,22 @@
-# API und Daten
+# API and data
 
-
-| Endpunkt | Beschreibung |
+| Endpoint | Description |
 |---|---|
-| `GET /api/menu?date=YYYY-MM-DD&location=ffm` | Gerichte des Tages aus allen Bistros des Standorts (`ffm` Standard, `dus`, `han`) mit Preisen, Labels, Allergenen. Ein ausgefallenes Bistro landet in `errors[]`, die anderen kommen trotzdem. Ungültiges Datum (mehr als 31 Tage zurück oder 62 voraus) oder Standort: 400. Alle Bistros ausgefallen: 502. Cache 10 min. |
-| `GET /api/image/:restaurantId/:detailId` | Gerichtsbild, nur für Bistros der Whitelist (sonst 400) und nur für Gerichte aus dem Menü (sonst 404). Cache 24 h. |
-| alles andere | statische Dateien aus `public/` |
+| `GET /api/menu?date=YYYY-MM-DD&location=ffm` | Dishes of the day from all bistros of the location (`ffm` default, `dus`, `han`) with prices, labels, allergens. A failed bistro ends up in `errors[]`, the others still arrive. Invalid date (more than 31 days back or 62 ahead) or location: 400. All bistros failed: 502. Cache 10 min. |
+| `GET /api/image/:restaurantId/:detailId` | Dish image, only for whitelisted bistros (else 400) and only for dishes from the menu (else 404). Cache 24 h. |
+| everything else | static files from `public/` |
 
-Alle Antworten tragen Sicherheits-Header aus `headers.js` (statisch als `dist/_headers`). Der Server-Cache ist auf 500 Einträge begrenzt.
+All responses carry security headers from `headers.js` (statically as `dist/_headers`). The server cache is limited to 500 entries.
 
-## Neuen Standort ergänzen
+## Adding a location
 
-1. Restaurant-ID über `GET <API-Basis>/Restaurant/v1/restaurants` (Basis wie in `server.js`).
-2. Screen-ID: `GET /DigitalSignage/v1/screen/<n>/article?restaurantId=<id>&date=…` für `n` durchprobieren, der Screen mit allen Tagesgerichten ist der richtige. Er hängt nicht an `restaurantId`.
-3. Eintrag in `locations.js`, Name in `LOCATIONS` (`public/app.js`), Ort in `NEARBY_ORTE` (`public/nearby.js`). Steht in `name` nur ein Slot-Name, `dishFromDescription: true` setzen und Slot-Stichwörter in `CATEGORY_RULES` ergänzen.
+1. Restaurant ID via `GET <API base>/Restaurant/v1/restaurants` (base as in `server.js`).
+2. Screen ID: try `GET /DigitalSignage/v1/screen/<n>/article?restaurantId=<id>&date=…` for various `n`; the screen with all daily dishes is the right one. It does not depend on `restaurantId`.
+3. Add an entry in `locations.js`, the name in `LOCATIONS` (`public/app.js`), the place in `NEARBY_ORTE` (`public/nearby.js`). If `name` only holds a slot name, set `dishFromDescription: true` and add slot keywords to `CATEGORY_RULES`.
 
-## Aufbereitung der Upstream-Daten
+## Processing upstream data
 
-- Verworfen: Einträge ohne `articleDetail`, mit `isPageBreak` oder `isRefund` (Pfand).
-- Name ist `articleDetail.name` ohne wiederholte Beschreibung. In Düsseldorf und Hannover ist `name` nur der Kassen-Slot, das Gericht steht in `guestDescription` (`dishFromDescription` in `locations.js`).
-- Preise (intern/extern) kommen pro Bistro und Tag von `POST /Articles/v1/price`. Die Stufe für extern ist je Standort verschieden (`priceExternLevel` in `locations.js`, IDs unter `GET /Configuration/v1/priceLevels?restaurantId=…`).
-- **Ruhetage:** Dauerartikel (Salatbar, Obstsalat, Pommes; Gültigkeit > 14 Tage) liefert die API an jedem Tag. Hat ein Bistro nur solche, gilt es als geschlossen.
-
+- Discarded: entries without `articleDetail`, with `isPageBreak` or `isRefund` (deposit).
+- The name is `articleDetail.name` without a repeated description. In Düsseldorf and Hannover `name` is only the till slot, the dish is in `guestDescription` (`dishFromDescription` in `locations.js`).
+- Prices (internal/external) come per bistro and day from `POST /Articles/v1/price`. The level for external differs per location (`priceExternLevel` in `locations.js`, IDs under `GET /Configuration/v1/priceLevels?restaurantId=…`).
+- **Closed days:** the API returns permanent articles (salad bar, fruit salad, fries; validity > 14 days) on every day. If a bistro has only those, it counts as closed.

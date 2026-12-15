@@ -1,42 +1,40 @@
-# Hosting und Betrieb
-
+# Hosting and operation
 
 ```bash
-npm start &              # Server muss laufen
+npm start &              # server must be running
 node build-static.js     # -> dist/
 ```
 
-Das Skript holt die Menüs für Mo–Fr dieser und der nächsten Woche und alle Bilder (mit ImageMagick auf 800 px JPEG verkleinert, ca. 4 MB statt 45 MB). Das Ergebnis ist eine reine Dateisammlung. Die Seite erkennt sie am `data-mode="static"` und liest `data/menu-<standort>-YYYY-MM-DD.json` statt `/api/menu`. Tage ohne API-Antwort stehen in `data/index.json` unter `unavailable` (Hinweis „Der Server der Kantine antwortet nicht.“), `generatedAt` ist der Zeitpunkt des Builds.
+The script fetches the menus for Mon–Fri of this and next week and all images (shrunk to 800 px JPEG with ImageMagick, about 4 MB instead of 45 MB). The result is a plain set of files. The page recognizes it by `data-mode="static"` and reads `data/menu-<location>-YYYY-MM-DD.json` instead of `/api/menu`. Days without an API response are listed in `data/index.json` under `unavailable` (the page shows "Der Server der Kantine antwortet nicht."); `generatedAt` is the build time.
 
-Der Build bricht ab, wenn Frankfurt gestört ist (kein Tag geladen oder mehr Tage fehlgeschlagen als gelungen), damit die bestehende Seite online bleibt.
+The build aborts if Frankfurt is failing (no day loaded, or more days failed than succeeded), so the existing site stays online.
 
-Optionen: `IMG_CACHE=.cache/img` (Bilder aufheben; ein Bild gilt 24 h als aktuell, pro Lauf werden höchstens 15 neu geladen, scheitert das, bleibt das alte), `PUBLIC=1` (`noindex` und `robots.txt`), `DIST=pfad` (anderer Ausgabeordner, für Tests).
+Options: `IMG_CACHE=.cache/img` (keep images; an image counts as fresh for 24 h, at most 15 are refetched per run, and if that fails the old one stays), `PUBLIC=1` (`noindex` and `robots.txt`), `DIST=path` (different output folder, for tests).
 
 ## Cloudflare Pages
 
-`.github/workflows/update.yml` baut die Seite und lädt sie per `wrangler pages deploy` hoch (kostenloser Tarif). Bilder liegen zwischen den Läufen im Actions-Cache.
+`.github/workflows/update.yml` builds the site and uploads it with `wrangler pages deploy` (free tier). Images are kept in the Actions cache between runs.
 
-- **Start:** Mo–Fr 9:00–11:59 Uhr Berliner Zeit alle 15 Minuten durch den Worker (unten), bei jedem Push auf `main` und manuell unter *Actions → Speiseplan aktualisieren*. Der Workflow hat bewusst keinen `schedule:`. Läufe überlappen nicht (`concurrency`).
-- **Fällt die API aus,** schlägt der Lauf fehl und die zuletzt veröffentlichte Seite bleibt online.
-- **Einrichtung (einmalig):** Repository-Secret `CLOUDFLARE_API_TOKEN` (nur *Konto → Cloudflare Pages → Bearbeiten*). Die Konto-ID steht im Workflow.
-- **Sicherheit:** Das Repository ist öffentlich, ändern kann nur der Besitzer. Der Workflow startet nie durch Pull Requests oder Issues von Fremden, Actions sind auf Commit-SHAs, `wrangler` auf eine feste Version festgelegt. Sicherheitslücken privat melden (`SECURITY.md`), Fehler und Wünsche als Issue, Pull Requests werden nicht übernommen.
-- **Kosten:** Pages Free erlaubt 500 Deployments im Monat, der Zeitplan braucht etwa 260.
+- **Triggers:** Mon–Fri 9:00–11:59 Berlin time every 15 minutes via the Worker (below), on every push to `main`, and manually under *Actions → Speiseplan aktualisieren*. The workflow deliberately has no `schedule:`. Runs do not overlap (`concurrency`).
+- **If the API is down,** the run fails and the last published site stays online.
+- **Setup (once):** repository secret `CLOUDFLARE_API_TOKEN` (only *Account → Cloudflare Pages → Edit*). The account ID is in the workflow.
+- **Security:** the repository is public, only the owner can change it. The workflow never starts from pull requests or issues by strangers; actions are pinned to commit SHAs and `wrangler` to a fixed version. Report vulnerabilities privately (`SECURITY.md`); bugs and requests as an issue; pull requests are not accepted.
+- **Cost:** Pages Free allows 500 deployments per month, the schedule needs about 260.
 
-## Cloudflare Worker (Zeitgeber und Wächter)
+## Cloudflare Worker (timer and watchdog)
 
-GitHubs `schedule:` startet verspätet oder gar nicht. Deshalb stößt ein Worker (`scheduler/worker.js`, Cron in `wrangler.toml`) den Workflow per `workflow_dispatch` an.
+GitHub's `schedule:` starts late or not at all. So a Worker (`scheduler/worker.js`, cron in `wrangler.toml`) triggers the workflow via `workflow_dispatch`.
 
-- **Zeitplan:** Cloudflare-Cron kennt nur UTC. Er läuft Mo–Fr 7–10 Uhr UTC (Minute 7, 22, 37, 52), `worker.js` startet nur, wenn es in Berlin 9:00–11:59 Uhr ist. Fenster ändern: `imZeitfenster` in `worker.js`, bei Bedarf `crons` in `wrangler.toml`.
-- **Wächter:** Um 12:30 Uhr Berliner Zeit liest er `SITE_URL/data/index.json` und schickt eine Mail (Cloudflare Email Routing, Bindung `MAIL`), wenn der Build nicht von heute ist, die Datei fehlt oder die Seite nicht antwortet.
-- **Einrichtung (einmalig):**
+- **Schedule:** Cloudflare cron only knows UTC. It runs Mon–Fri 7–10 UTC (minutes 7, 22, 37, 52); `worker.js` only starts the workflow when it is 9:00–11:59 in Berlin. To change the window: `imZeitfenster` in `worker.js`, and `crons` in `wrangler.toml` if needed.
+- **Watchdog:** at 12:30 Berlin time it reads `SITE_URL/data/index.json` and sends a mail (Cloudflare Email Routing, binding `MAIL`) if the build is not from today, the file is missing or the site does not respond.
+- **Setup (once):**
   ```bash
   cd scheduler
-  npx wrangler secret put GITHUB_TOKEN   # fine-grained PAT, nur dieses Repo, Actions: Read and write
-  npx wrangler secret put MAIL_FROM      # Absender auf der Domain mit Email Routing
-  npx wrangler secret put MAIL_TO        # bestätigte Zieladresse
+  npx wrangler secret put GITHUB_TOKEN   # fine-grained PAT, this repo only, Actions: Read and write
+  npx wrangler secret put MAIL_FROM      # sender on the domain with Email Routing
+  npx wrangler secret put MAIL_TO        # confirmed destination address
   npx wrangler deploy
   ```
-  Die Secrets liegen nur bei Cloudflare, nie im Repo. Danach im Actions-Tab prüfen, ob Läufe mit „workflow_dispatch“ ankommen.
-- **Startet nichts mehr:** Meist ist der Token abgelaufen (GitHub antwortet 401). Neuen anlegen, `wrangler secret put GITHUB_TOKEN` wiederholen. Fehler stehen unter Workers → `kantinen-swipe-scheduler` → Logs.
-- **Deploy von Hand:** Der Workflow deployt den Worker nicht, Änderungen an `scheduler/` brauchen `wrangler deploy`.
-
+  The secrets live only at Cloudflare, never in the repo. Afterwards check in the Actions tab that runs with "workflow_dispatch" arrive.
+- **Nothing starts anymore:** usually the token expired (GitHub answers 401). Create a new one and repeat `wrangler secret put GITHUB_TOKEN`. Errors are under Workers → `kantinen-swipe-scheduler` → Logs.
+- **Manual deploy:** the workflow does not deploy the Worker; changes to `scheduler/` need `wrangler deploy`.
