@@ -26,7 +26,7 @@ Kantinen-Swipe: Vanilla JS, Node ≥ 20, **keine Dependencies**. Sprache von UI,
 - Ein ausgefallenes Bistro landet in `errors[]`, die anderen kommen trotzdem. Fehler nicht cachen.
 - Die statische Version liest `data/menu-YYYY-MM-DD.json` statt `/api/menu` (`data-mode="static"`). Jede Änderung am Menü-JSON oder an Bildpfaden muss in `server.js` **und** `build-static.js` passen.
 - Kategorien (`CATEGORY_RULES` in `server.js`), Ernährung (`MEAT`/`FISH` in `diet.js`) und Nährwerte (`TERMS` in `kcal.js`, Baukasten: Rolle, kcal, Protein und Fett je Begriff) sind Faustregeln. Fehlerhafte Einordnung durch ein Stichwort beheben, nicht durch Sonderfälle im Code. Kalorienwerte bleiben als Schätzung (±30 %) gekennzeichnet.
-- Nach Änderungen an Kategorien, Diät oder Kalorien die README-Abschnitte dazu mitziehen.
+- Nach Änderungen an Kategorien, Diät oder Kalorien die Doku dazu (`docs/naehrwerte.md`) mitziehen.
 - Bewertungen liegen nur im `localStorage` (`swipe:YYYY-MM-DD`, `swipe-filter`, `swipe-diet`, `swipe-theme`). Schlüssel nicht umbenennen, sonst gehen Nutzerdaten verloren.
 - Keine `confirm()`/`alert()`: eingebettete Seiten blockieren sie, es gibt einen eigenen Dialog.
 - Die Seite ist inoffiziell gekennzeichnet und für Suchmaschinen gesperrt (`PUBLIC=1`: `noindex`, `robots.txt`). Das nicht aufweichen.
@@ -50,7 +50,7 @@ Kantinen-Swipe: Vanilla JS, Node ≥ 20, **keine Dependencies**. Sprache von UI,
 
 ## Dokumentation
 
-- Neue Endpunkte, Dateien oder Umgebungsvariablen stehen in der README (Abschnitte „Endpunkte“, „Dateien“).
+- Neue Endpunkte, Dateien oder Umgebungsvariablen stehen in `docs/` („api.md“, „dateien.md“, „hosting.md“ für Variablen).
 - Keine Secrets oder Konto-Tokens committen.
 
 ## Abschluss
