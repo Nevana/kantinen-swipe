@@ -1474,7 +1474,7 @@ function openDetail(dish) {
     const dl = el('dl', 'detail-ki');
     dl.append(
       el('dt', 'chip ki', 'KI'),
-      el('dd', '', 'KI-generierte Schätzung, keine Angabe der Kantine. Kann deutlich danebenliegen.')
+      el('dd', '', 'KI-generierte Schätzung, keine Angabe der Kantine. Kann deutlich abweichen.')
     );
     detailBox.append(dl);
   }
