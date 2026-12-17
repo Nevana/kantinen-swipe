@@ -90,7 +90,7 @@ const menu = () => ({
 });
 const STATS = {
   totals: { votes: 40, likes: 30, rounds: 7, days: 3 },
-  leaderboard: { today: [], week: [{ score: 42, level: 6, created_at: '2026-12-08T11:00:00Z' }, { score: 17, level: 3, created_at: '2026-12-09T11:00:00Z' }], all: [{ score: 99, level: 13, created_at: '2026-12-01T11:00:00Z' }] },
+  leaderboard: { month: [], week: [{ score: 42, level: 6, created_at: '2026-12-08T11:00:00Z' }, { score: 17, level: 3, created_at: '2026-12-09T11:00:00Z' }], all: [{ score: 99, level: 13, created_at: '2026-12-01T11:00:00Z' }] },
   topDishes: [{ dish: 'Schnitzel', restaurant: 'Pavillon', location: 'ffm', likes: 9, nopes: 1 }],
   flopDishes: [{ dish: 'Rosenkohl', restaurant: 'Pavillon', location: 'ffm', likes: 0, nopes: 6 }],
   categories: [{ category: 'Hauptgericht', likes: 30, total: 40 }], diets: [{ diet: 'vegan', likes: 3, total: 4 }],
@@ -161,6 +161,26 @@ test('Swipe sendet eine anonyme Bewertung, Rückgängig löscht genau diese', { 
   await close();
 });
 
+test('Zurücksetzen nimmt alle Bewertungen des Tages wieder aus der Statistik', { skip }, async () => {
+  const { page, calls, close } = await open();
+  await page.waitForSelector('.card.top');
+  for (let i = 0; i < 3; i++) { await page.keyboard.press(i === 1 ? 'ArrowLeft' : 'ArrowRight'); await page.waitForTimeout(350); }
+  await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('swipe:2026-12-09'))?.votes || {}).length === 3);
+  const ids = calls.filter((c) => c.name === 'submit_vote').length;
+  assert.equal(ids, 3);
+  await page.click('#reset-btn');
+  await page.click('#confirm-yes');
+  await wait(() => calls.filter((c) => c.name === 'undo_vote').length === 3);
+  const undone = calls.filter((c) => c.name === 'undo_vote').map((c) => c.body.p_id).sort();
+  assert.deepEqual(undone, ['00000000-0000-4000-8000-000000000000', '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002']);
+  assert.equal(await page.evaluate(() => localStorage.getItem('swipe:2026-12-09')), null);
+  // Neu bewerten zählt danach wieder genau einmal
+  await page.waitForSelector('.card.top');
+  await page.keyboard.press('ArrowRight');
+  await wait(() => calls.filter((c) => c.name === 'submit_vote').length === 4);
+  await close();
+});
+
 test('Abgeschaltet: keine Bewertung geht raus', { skip }, async () => {
   const { page, calls, close } = await open({ init: () => localStorage.setItem('swipe-stats', 'aus') });
   await page.waitForSelector('.card.top');
@@ -202,7 +222,7 @@ test('Statistikseite: Zahlen, anonyme Bestenliste und Abschalten', { skip }, asy
   const { page, calls, close } = await open({ path: '/stats.html', init: () => { localStorage.setItem('swipe:2026-12-08', JSON.stringify({ decisions: { a: 'like' } })); localStorage.setItem('swipe-location', 'ffm'); } });
   await page.waitForSelector('#stats-content:not([hidden])');
   assert.deepEqual(calls.find((c) => c.name === 'public_stats').body, { p_location: 'ffm' });
-  assert.match(await page.locator('#kpis').textContent(), /Bewertungen40.*Like-Quote75 %.*Spiele7/);
+  assert.match(await page.locator('#kpis').textContent(), /Bewertungen · 30 Tage40.*Like-Quote75 %.*Spiele · 30 Tage7/);
   // Diagramme: Säulen, Heatmap, Gauge, Linie; Tooltip beim Zeigen
   assert.ok(await page.locator('#ch-daily svg path.f-like').count() >= 2);
   assert.ok(await page.locator('#ch-daily svg path.bar-nope').count() >= 2);

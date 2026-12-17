@@ -62,6 +62,18 @@ revoke all on table public.game_rounds, public.votes, public.nutrition_runs from
 -- Der Build schreibt mit dem geheimen Schlüssel (Rolle service_role, umgeht RLS) nur in nutrition_runs.
 grant select, insert, update on table public.nutrition_runs to service_role;
 
+-- ---------- Aufräumen ----------
+-- Damit die Datenbank nicht wächst: Bewertungen und Spiele bleiben 31 Tage (das Dashboard zeigt höchstens 30),
+-- nur die zehn besten Runden aller Zeiten bleiben als Rekorde. Der KI-Verlauf bleibt 90 Tage.
+-- Läuft von selbst (bei etwa jedem 50. Schreiben, siehe unten) und einmal am Ende dieses Skripts. Nicht öffentlich aufrufbar.
+create or replace function public.stats_prune() returns void
+language sql security definer set search_path = '' as $$
+  delete from public.votes where created_at < now() - interval '31 days';
+  delete from public.game_rounds where created_at < now() - interval '31 days'
+    and id not in (select id from public.game_rounds order by score desc, created_at limit 10);
+  delete from public.nutrition_runs where day < (now() at time zone 'Europe/Berlin')::date - 90;
+$$;
+
 -- ---------- Schreiben (öffentlich) ----------
 
 -- Ein Spiel speichern. Prüft, ob die Zahlen zum Spiel passen (Stufe = Punkte / 8 + 1, höchstens 13 Punkte je Fang,
@@ -90,6 +102,7 @@ begin
   end if;
   insert into public.game_rounds (score, caught, max_combo, level, duration_s, location)
   values (p_score, p_caught, p_max_combo, p_level, p_duration_s, p_location);
+  if random() < 0.02 then perform public.stats_prune(); end if;
   return jsonb_build_object(
     'week', (select count(*) + 1 from public.game_rounds where created_at >= week_start and score > p_score),
     'all', (select count(*) + 1 from public.game_rounds where score > p_score)
@@ -115,6 +128,7 @@ begin
   insert into public.votes (menu_date, location, restaurant, dish, category, diet, kcal, liked)
   values (p_menu_date, p_location, btrim(p_restaurant), btrim(p_dish), p_category, p_diet, p_kcal, p_liked)
   returning id into new_id;
+  if random() < 0.02 then perform public.stats_prune(); end if;
   return new_id;
 end $$;
 
@@ -128,7 +142,7 @@ end $$;
 
 -- ---------- Lesen (öffentlich, nur Summen) ----------
 
--- Bestenliste seit p_since (null = immer): die zehn besten Runden, ohne Namen. Nur intern (über public_stats).
+-- Bestenliste seit p_since (null = Rekorde aller Zeiten): die zehn besten Runden, ohne Namen. Nur intern (über public_stats).
 create or replace function public.stats_leaderboard(p_since timestamptz, p_location text) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object('score', score, 'level', level, 'created_at', created_at) order by score desc, created_at), '[]')
@@ -147,6 +161,7 @@ language sql stable security definer set search_path = '' as $$
     select now() at time zone 'Europe/Berlin' as local_now,
            date_trunc('week', now() at time zone 'Europe/Berlin') at time zone 'Europe/Berlin' as week_start,
            date_trunc('day', now() at time zone 'Europe/Berlin') at time zone 'Europe/Berlin' as day_start,
+           date_trunc('month', now() at time zone 'Europe/Berlin') at time zone 'Europe/Berlin' as month_start,
            date_trunc('week', now() at time zone 'Europe/Berlin')::date as monday
   ),
   v as (select * from public.votes where p_location is null or location = p_location),
@@ -157,11 +172,12 @@ language sql stable security definer set search_path = '' as $$
   act as (select created_at from v30 union all select created_at from g30)
   select jsonb_build_object(
     'generatedAt', now(),
+    -- Summen über die letzten 30 Tage (älteres wird ohnehin gelöscht); Rekord und Ø über alle gespeicherten Runden
     'totals', jsonb_build_object(
-      'votes', (select count(*) from v),
-      'likes', (select count(*) from v where liked),
-      'rounds', (select count(*) from g),
-      'days', (select count(distinct (created_at at time zone 'Europe/Berlin')::date) from v),
+      'votes', (select count(*) from v30),
+      'likes', (select count(*) from v30 where liked),
+      'rounds', (select count(*) from g30),
+      'days', (select count(distinct (created_at at time zone 'Europe/Berlin')::date) from v30),
       'today', (select count(*) from v, t where created_at >= t.day_start),
       'roundsToday', (select count(*) from g, t where created_at >= t.day_start),
       'best', (select max(score) from g),
@@ -191,8 +207,8 @@ language sql stable security definer set search_path = '' as $$
       select restaurant, location, count(*) filter (where liked) as likes, count(*) as total
       from v30 group by restaurant, location order by total desc limit 12) x), '[]'),
     'leaderboard', jsonb_build_object(
-      'today', public.stats_leaderboard((select day_start from t), p_location),
       'week', public.stats_leaderboard((select week_start from t), p_location),
+      'month', public.stats_leaderboard((select month_start from t), p_location),
       'all', public.stats_leaderboard(null, p_location)
     ),
     -- Gerichte dieser Woche (Speiseplan-Datum), nach Likes
@@ -235,7 +251,11 @@ revoke execute on function public.submit_vote(date, text, text, text, text, text
 revoke execute on function public.undo_vote(uuid) from public, anon, authenticated;
 revoke execute on function public.public_stats(text) from public, anon, authenticated;
 revoke execute on function public.stats_leaderboard(timestamptz, text) from public, anon, authenticated;
+revoke execute on function public.stats_prune() from public, anon, authenticated;
 grant execute on function public.submit_round(integer, integer, integer, integer, integer, text, text) to anon, authenticated;
 grant execute on function public.submit_vote(date, text, text, text, text, text, integer, boolean) to anon, authenticated;
 grant execute on function public.undo_vote(uuid) to anon, authenticated;
 grant execute on function public.public_stats(text) to anon, authenticated;
+
+-- Einmal aufräumen (alte Daten aus der Zeit vor der Aufbewahrungsfrist)
+select public.stats_prune();

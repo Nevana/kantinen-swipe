@@ -222,9 +222,9 @@ function kpis() {
   const daily = data.daily || [];
   const votesDaily = daily.map((d) => d.likes + d.nopes);
   const tiles = [
-    ['Bewertungen', nf.format(t.votes || 0), t.today != null ? `heute ${nf.format(t.today)}` : '', votesDaily],
+    ['Bewertungen · 30 Tage', nf.format(t.votes || 0), t.today != null ? `heute ${nf.format(t.today)}` : '', votesDaily],
     ['Like-Quote', `${pct(t.likes || 0, t.votes || 0)} %`, `${nf.format(t.likes || 0)} Likes`, daily.filter((d) => d.likes + d.nopes).map((d) => pct(d.likes, d.likes + d.nopes))],
-    ['Spiele', nf.format(t.rounds || 0), t.roundsToday != null ? `heute ${nf.format(t.roundsToday)}` : '', daily.map((d) => d.rounds)],
+    ['Spiele · 30 Tage', nf.format(t.rounds || 0), t.roundsToday != null ? `heute ${nf.format(t.roundsToday)}` : '', daily.map((d) => d.rounds)],
     ['Rekord', t.best != null ? nf.format(t.best) : '–', t.avgScore != null ? `Ø ${nf.format(t.avgScore)} Punkte` : 'Punkte', null],
   ];
   $('kpis').replaceChildren(...tiles.map(([label, value, sub, spark]) => {

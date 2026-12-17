@@ -22,12 +22,18 @@ The publishable key is public by design (it ships in `config.json`). So the role
 |---|---|
 | `submit_vote(...) → uuid` | Validates and stores one rating, returns its ID. Dates only ±14 days, known categories and diets only. |
 | `undo_vote(id) → boolean` | Deletes one rating by its random ID (within 14 days). |
-| `submit_round(...) → { week, all }` | Stores a round if it is plausible (level = score/8 + 1, at most 13 points per catch, at most 4 catches per second). A nickname from older pages is accepted but never stored. Returns the rank this week and overall. |
-| `public_stats(location) → json` | Aggregates only: totals (incl. today, record, average score), leaderboards (today/week/all, top 10 rounds without names), daily series for 30 days, weekday × hour heatmap, score histogram, likes/nopes per 200-kcal bin, like rate by category, diet and bistro, top and flop dishes this week, AI cross-check history. |
+| `submit_round(...) → { week, all }` | Stores a round if it is plausible (level = score/8 + 1, at most 13 points per catch, at most 4 catches per second). A nickname from older pages is accepted but never stored. Returns the rank this week and overall. About every 50th write also runs `stats_prune()`. |
+| `public_stats(location) → json` | Aggregates only: totals (incl. today, record, average score), leaderboards (week/month/records, top 10 rounds without names), daily series for 30 days, weekday × hour heatmap, score histogram, likes/nopes per 200-kcal bin, like rate by category, diet and bistro, top and flop dishes this week, AI cross-check history. |
 
 Both write functions refuse new rows when more than 600 ratings or 60 rounds arrived in the last minute (crude flood guard). A determined person can still post fake scores within the plausible range; delete them in the Table Editor if needed.
 
 The build writes `nutrition_runs` with the **secret** key (role `service_role`) in a separate workflow step. The secret key never reaches the site: `build-static.js` and `server.js` refuse to start if `SUPABASE_PUBLISHABLE_KEY` holds a secret key.
+
+## Retention
+
+The database cleans itself: `stats_prune()` deletes ratings and game rounds older than 31 days (the dashboard shows at most 30), keeps the ten best rounds of all time as records, and keeps the AI cross-check history for 90 days. It runs on about every 50th write and once at the end of `schema.sql`; it cannot be called with the public key. The leaderboard has three tabs: this week, this month, records (all time).
+
+Reset, undo and "remove from favourites" delete the matching ratings right away, so swiping, resetting and swiping again does not inflate the numbers. A person who bypasses the app and calls the API directly could still add fake ratings within the flood guard; the data is anonymous, so they cannot be told apart.
 
 ## Setup
 
@@ -43,4 +49,3 @@ Locally: `SUPABASE_URL=… SUPABASE_PUBLISHABLE_KEY=… npm start`. Legacy `anon
 ## Not included
 
 - Syncing favourites and preferences across devices: that needs an identity (login or a sync code) and would end the "no ID" promise. Possible later as an opt-in.
-- Data retention: rows are kept until you delete them. To keep only the last year of ratings, schedule `delete from votes where created_at < now() - interval '1 year'` with Supabase Cron.

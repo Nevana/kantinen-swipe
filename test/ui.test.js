@@ -128,6 +128,30 @@ test('Tipp auf Beschreibung öffnet Detailansicht mit vollem Text', { skip }, as
   await close();
 });
 
+test('Favoritenliste: Tipp aufs Bild zeigt es groß, Tipp auf den Text die Details', { skip }, async () => {
+  const { page, close } = await open(390);
+  for (let i = 0; i < 9; i++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(320); }
+  await page.waitForSelector('#view-summary:not([hidden])');
+  await page.locator('.fav .fav-thumb').first().click();
+  assert.ok(await page.locator('.lightbox:not(.detail)').isVisible());
+  await page.keyboard.press('Escape');
+  await page.locator('.fav .fav-main').first().click();
+  assert.ok(await page.locator('.detail').isVisible());
+  assert.equal((await page.locator('.detail-desc').textContent()).trim(), LONG.trim());
+  await page.keyboard.press('Escape');
+  assert.ok(!(await page.locator('.detail').isVisible()));
+  // Tastatur: Enter auf dem Text öffnet ebenfalls; Entfernen-Knopf öffnet nichts
+  await page.locator('.fav .fav-main').first().focus();
+  await page.keyboard.press('Enter');
+  assert.ok(await page.locator('.detail').isVisible());
+  await page.keyboard.press('Escape');
+  const before = await page.locator('.fav').count();
+  await page.locator('.fav-remove').first().click();
+  assert.equal(await page.locator('.fav').count(), before - 1);
+  assert.ok(!(await page.locator('.detail').isVisible()));
+  await close();
+});
+
 test('Tipp auf die Chips zeigt Allergene und Zusatzstoffe ausgeschrieben', { skip }, async () => {
   const { page, close } = await open(390);
   await page.locator('.card.top .chips').click();

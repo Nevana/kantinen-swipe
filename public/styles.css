@@ -599,7 +599,8 @@ body.sheet-open { overflow: hidden; }
 .detail-allergens dt, .detail-ki dt { cursor: default; justify-self: start; min-width: 2.2em; text-align: center; }
 .detail-allergens dd, .detail-ki dd { margin: 0; font-size: .95rem; }
 .card { cursor: pointer; }
-.tile-body.tappable { cursor: pointer; }
+.tile-body.tappable, .fav .tappable { cursor: pointer; }
+.fav .tappable:focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; border-radius: 10px; }
 .tile-body.tappable:focus-visible { outline: 3px solid var(--accent-text); outline-offset: -3px; }
 .detail-box:focus { outline: none; } /* Fokus nur programmatisch gesetzt, das Dialogfeld ist kein Bedienelement */
 

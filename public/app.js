@@ -914,8 +914,14 @@ function renderSummary() {
         const row = el('div', 'fav');
         const thumb = el('div', 'fav-thumb');
         imageInto(thumb, d.image, '', true);
+        // Wie auf der Karte: Bild antippen zeigt es groß, Text antippen die Details
+        tappable(thumb, d.image ? `Bild von ${d.name} groß anzeigen` : `${d.name}: Details anzeigen`, () => {
+          const img = thumb.querySelector('img'); // fehlt, wenn das Bild nicht lädt (dann Platzhalter)
+          if (img) { img.alt = d.name; openLightbox(img); } else openDetail(d);
+        });
         row.append(thumb);
         const main = el('div', 'fav-main');
+        tappable(main, `${d.name}: Details anzeigen`, () => openDetail(d));
         main.append(el('div', 'fav-name', d.name));
         const meta = el('div', 'fav-meta');
         if (d.priceIntern != null) meta.append(el('span', 'fav-price', priceText(d.priceIntern)));
@@ -1182,6 +1188,20 @@ const sheet = {
   prevFocus: null,
 };
 
+// Element per Tippen, Klick, Enter oder Leertaste bedienbar machen
+function tappable(node, label, action) {
+  node.classList.add('tappable');
+  node.tabIndex = 0;
+  node.setAttribute('role', 'button');
+  node.setAttribute('aria-label', label);
+  node.addEventListener('click', action);
+  node.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      action();
+    }
+  });
+}
 function buildTile(d) {
   const decision = state.decisions[d.key];
   const tile = el('article', 'tile' + (decision === 'dislike' ? ' is-nope' : decision === 'like' ? ' is-like' : ''));
