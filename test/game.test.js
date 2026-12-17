@@ -1,7 +1,7 @@
 // Logik des Minispiels „Tablett-Rush“ (Easter Egg), ohne Browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newState, step, level, levelName, mult, rank, addScore, cleanTop, tempo, LIVES } from '../public/game.js';
+import { newState, step, level, levelName, mult, rank, addScore, cleanTop, tempo, nextRank, levelProgress, LIVES } from '../public/game.js';
 
 const rng = (v) => () => v;
 const item = (s, kind, over = {}) => s.items.push({ kind, emoji: '🍎', size: 36, x: s.x, y: s.h - 64 - 26 - 5, vy: 100, rot: 0, vr: 0, ...over });
@@ -151,4 +151,12 @@ test('Spiel: Schlechtes ist eindeutig verdorben oder verbrannt, nie Essbares wie
   const { BAD, GOOD } = await import('../public/game.js');
   assert.deepEqual(BAD, ['🔥', '🦠', '🪰', '🪳']);
   for (const e of BAD) assert.equal(GOOD.includes(e), false);
+});
+
+test('Spiel: nächster Rang und Fortschritt in der Stufe', () => {
+  assert.deepEqual(nextRank(0), { min: 10, name: 'Tablett-Träger', left: 10 });
+  assert.deepEqual(nextRank(24), { min: 25, name: 'Kantinenprofi', left: 1 });
+  assert.equal(nextRank(80), null);
+  assert.equal(nextRank(500), null);
+  assert.deepEqual([0, 4, 7, 8, 12].map(levelProgress), [0, 0.5, 0.875, 0, 0.5]);
 });

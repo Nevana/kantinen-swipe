@@ -13,7 +13,7 @@ The UI is German; quoted button and label names below are the German UI texts.
 - **Misc:** short intro on the first visit (`swipe-intro`), pull-to-refresh, idle hint (after 7 s a like/nope pops up, any input cancels it), home-screen app (on iPhone with its own storage). With "reduce motion" the animations are dropped.
 - **Easter eggs:**
   - *Fettsack mode* (type `fettsack` or tap the date 5×): only the heaviest dishes, nope counts as like. Ratings made there are not saved.
-  - *Tablett-Rush* (🎮, `mahlzeit`, or 5× on the progress counter): catch-the-food minigame with combo, levels and high scores (`swipe-game-best`, `swipe-game-top`), code in `public/game.js`. The UI tests play through it; `GAME_SHOTS=<folder> npm test` saves screenshots.
+  - *Tablett-Rush* (🎮, `mahlzeit`, or 5× on the progress counter): catch-the-food minigame with combo, levels and high scores. Full-screen stage (framed portrait panel from tablet size), glass HUD with level progress, vector tray on a counter, warning rings around items to avoid, results screen with rank progress (`swipe-game-best`, `swipe-game-top`), code in `public/game.js`. The UI tests play through it; `GAME_SHOTS=<folder> npm test` saves screenshots.
 
 ## Statistics
 
