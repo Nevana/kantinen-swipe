@@ -103,6 +103,11 @@ const STATS = {
   flopDishes: [{ dish: 'Rosenkohl', restaurant: 'Pavillon', location: 'ffm', likes: 0, nopes: 6 }],
   categories: [{ category: 'Hauptgericht', likes: 30, total: 40 }], diets: [{ diet: 'vegan', likes: 3, total: 4 }],
   kcal: { liked: 712, noped: 901 }, weekdays: [{ day: 1, n: 10 }, { day: 3, n: 4 }], hours: [{ hour: 11, n: 9 }, { hour: 13, n: 2 }],
+  daily: [{ day: '2026-12-08', likes: 5, nopes: 2, rounds: 1 }, { day: '2026-12-09', likes: 25, nopes: 8, rounds: 6 }],
+  heatmap: [{ day: 1, hour: 11, n: 9 }, { day: 3, hour: 12, n: 4 }],
+  scores: [{ bucket: 10, n: 3 }, { bucket: 40, n: 1 }],
+  kcalBins: [{ bin: 400, likes: 10, nopes: 3 }, { bin: 800, likes: 20, nopes: 7 }],
+  restaurants: [{ restaurant: 'Frankfurt Pavillon', location: 'ffm', likes: 20, total: 25 }],
   nutrition: [{ day: '2026-12-16', dishes: 150, compared: 140, median_kcal: 17, replaced: 120, threshold: 10 }],
 };
 
@@ -120,9 +125,10 @@ after(async () => {
 });
 
 // Öffnet die App (oder path) und zeichnet alle Supabase-Aufrufe auf: calls = [{ name, body, headers }]
-async function open({ base = srv.base, path = '/', init } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
-  await ctx.addInitScript(() => localStorage.setItem('swipe-intro', '1'));
+async function open({ base = srv.base, path = '/', init, fresh = false, viewport = { width: 390, height: 844 } } = {}) {
+  const ctx = await browser.newContext({ viewport, hasTouch: true });
+  if (fresh) await ctx.addInitScript(() => { window.__ohneEinwilligung = true; });
+  await ctx.addInitScript(() => { localStorage.setItem('swipe-intro', '1'); if (!window.__ohneEinwilligung) localStorage.setItem('swipe-stats', 'ja'); });
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(new Date('2026-12-09T10:00:00+01:00'));
@@ -204,13 +210,22 @@ test('Statistikseite: Zahlen, Bestenliste, Spitzname und Abschalten', { skip }, 
   const { page, calls, close } = await open({ path: '/stats.html', init: () => { localStorage.setItem('swipe:2026-12-08', JSON.stringify({ decisions: { a: 'like' } })); localStorage.setItem('swipe-location', 'ffm'); } });
   await page.waitForSelector('#stats-content:not([hidden])');
   assert.deepEqual(calls.find((c) => c.name === 'public_stats').body, { p_location: 'ffm' });
-  assert.match(await page.locator('#stats-totals').textContent(), /40Bewertungen.*75 %Likes.*7Spiele/);
-  assert.deepEqual(await page.locator('#stats-board .stats-name').allTextContents(), ['Tim', 'Anonym']);
+  assert.match(await page.locator('#kpis').textContent(), /Bewertungen40.*Like-Quote75 %.*Spiele7/);
+  // Diagramme: Säulen, Heatmap, Gauge, Linie; Tooltip beim Zeigen
+  assert.ok(await page.locator('#ch-daily svg path.f-like').count() >= 2);
+  assert.ok(await page.locator('#ch-daily svg path.bar-nope').count() >= 2);
+  assert.equal(await page.locator('#ch-heat .heat-c[data-l="5"]').count(), 1);
+  assert.match(await page.locator('#ch-gauge').textContent(), /75 %/);
+  assert.ok(await page.locator('#ch-ki svg circle.dot').count() >= 1);
+  assert.match(await page.locator('#stats-rest').textContent(), /Pavillon/);
+  await page.locator('#ch-heat .heat-c[data-l="5"]').hover();
+  assert.match(await page.locator('#tip').textContent(), /Montag, 11–12 Uhr.*9 Aktionen/);
+  assert.deepEqual(await page.locator('#stats-board .board-name').allTextContents(), ['Tim', 'Anonym']);
   await page.click('[data-board="all"]');
-  assert.deepEqual(await page.locator('#stats-board .stats-name').allTextContents(), ['Profi']);
+  assert.deepEqual(await page.locator('#stats-board .board-name').allTextContents(), ['Profi']);
   assert.match(await page.locator('#stats-top').textContent(), /Schnitzel.*♥ 9/);
-  assert.match(await page.locator('#stats-cats').textContent(), /75 % \(40\)/);
-  assert.ok(await page.locator('#stats-nutrition-card').isVisible());
+  assert.match(await page.locator('#stats-cats').textContent(), /75 %\(40\)/);
+  assert.ok(await page.locator('#ki-panel').isVisible());
   assert.match(await page.locator('#stats-streak').textContent(), /1 Werktag in Folge/);
   // Standort wechseln lädt neu
   await page.click('.stats-loc[data-loc=""]');
@@ -234,6 +249,57 @@ test('Statistikseite: Zahlen, Bestenliste, Spitzname und Abschalten', { skip }, 
     const b = await page.locator(sel).first().boundingBox();
     assert.ok(b.width >= 40 && b.height >= 40, sel);
   }
+  await close();
+});
+
+test('Einwilligung: vorher geht nichts raus, „Nein“ bleibt nein, „Ja“ sendet', { skip }, async () => {
+  const { page, calls, close } = await open({ fresh: true });
+  await page.waitForSelector('#consent:not([hidden])');
+  assert.ok(await page.locator('#stats-btn').isVisible(), 'Statistik-Knopf in der Kopfzeile');
+  const sb = await page.locator('#stats-btn').boundingBox();
+  assert.ok(sb.width >= 40 && sb.height >= 40, 'Statistik-Knopf ≥ 40 px');
+  const yes = await page.locator('#consent-yes').boundingBox(), no = await page.locator('#consent-no').boundingBox();
+  assert.equal(Math.round(yes.width), Math.round(no.width), 'beide Antworten gleich groß');
+  await page.keyboard.press('ArrowRight'); // Dialog fängt die Taste ab, im Hintergrund wird nicht geswiped
+  await page.click('#consent-no');
+  assert.equal(await page.evaluate(() => localStorage.getItem('swipe-stats')), 'aus');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(400);
+  assert.equal(calls.filter((c) => c.name === 'submit_vote').length, 0);
+  await page.reload();
+  await page.waitForSelector('.card.top');
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('#consent').isVisible(), false, 'nur einmal fragen');
+  await close();
+  // Ja: ab dann wird gesendet
+  const b = await open({ fresh: true });
+  await b.page.waitForSelector('#consent:not([hidden])');
+  await b.page.click('#consent-yes');
+  await b.page.keyboard.press('ArrowRight');
+  await wait(() => b.calls.some((c) => c.name === 'submit_vote'));
+  assert.equal(await b.page.evaluate(() => localStorage.getItem('swipe-stats')), 'ja');
+  await b.close();
+});
+
+test('Statistikseite: ohne Einwilligung fragt ein Panel, Ja blendet es aus', { skip }, async () => {
+  const { page, close } = await open({ fresh: true, path: '/stats.html' });
+  await page.waitForSelector('#consent-panel:not([hidden])');
+  assert.equal(await page.locator('#optout').isChecked(), false);
+  await page.click('#consent-panel #consent-yes');
+  assert.equal(await page.locator('#consent-panel').isVisible(), false);
+  assert.equal(await page.locator('#optout').isChecked(), true);
+  await close();
+});
+
+test('Dashboard auf dem Desktop: Raster mit mehreren Spalten, kein Überlauf', { skip }, async () => {
+  const { page, close } = await open({ path: '/stats.html', viewport: { width: 1440, height: 900 } });
+  await page.waitForSelector('#stats-content:not([hidden])');
+  const r = await page.evaluate(() => ({
+    sw: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    kpiTop: [...document.querySelectorAll('.kpi')].map((k) => Math.round(k.getBoundingClientRect().top)),
+  }));
+  assert.equal(r.sw, 0);
+  assert.equal(new Set(r.kpiTop).size, 1, 'Kennzahlen in einer Zeile');
   await close();
 });
 

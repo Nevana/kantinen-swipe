@@ -1,7 +1,7 @@
 // Kantinen-Swipe – Vanilla JS, kein Framework.
 import { nearbyFor, nearbyUrl, lokalUrl } from './nearby.js';
 import './pull-refresh.js';
-import { rpc, config, votePayload, roundPayload, nick } from './supa.js';
+import { rpc, config, votePayload, roundPayload, nick, asked, setEnabled } from './supa.js';
 
 const SWIPE_THRESHOLD = 100; // px
 const VELOCITY_THRESHOLD = 0.5; // px/ms
@@ -1337,13 +1337,13 @@ window.addEventListener('hashchange', () => {
 
 // ---------- Design: System / Hell / Dunkel (Standard: System, folgt dem Gerät) ----------
 const THEME_KEY = 'swipe-theme';
+// Umgeschaltet wird im Design-Menü (🎨) zusammen mit dem Farbthema.
 const THEME_UI = {
-  system: { icon: '🖥️', label: 'System', next: 'light' },
-  light: { icon: '☀️', label: 'Hell', next: 'dark' },
-  dark: { icon: '🌙', label: 'Dunkel', next: 'system' },
+  system: { icon: '🖥️', label: 'System' },
+  light: { icon: '☀️', label: 'Hell' },
+  dark: { icon: '🌙', label: 'Dunkel' },
 };
 const darkQuery = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
-const themeBtn = $('theme-btn');
 function loadTheme() {
   try {
     const t = localStorage.getItem(THEME_KEY);
@@ -1359,19 +1359,14 @@ function currentTheme() {
 function applyTheme() {
   document.documentElement.dataset.theme = currentTheme();
   syncThemeColor();
-  const ui = THEME_UI[themeMode];
-  const next = THEME_UI[ui.next];
-  themeBtn.textContent = ui.icon;
-  themeBtn.setAttribute('aria-label', `Design: ${ui.label}. Tippen für ${next.label}`);
-  themeBtn.title = `Design: ${ui.label} (tippen für ${next.label})`;
 }
 // Browserleiste in der Farbe der Kopfzeile
 function syncThemeColor() {
   const c = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim();
   if (c) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', c);
 }
-themeBtn.addEventListener('click', () => {
-  themeMode = THEME_UI[themeMode].next;
+function setThemeMode(mode) {
+  themeMode = mode;
   try {
     if (themeMode === 'system') localStorage.removeItem(THEME_KEY);
     else localStorage.setItem(THEME_KEY, themeMode);
@@ -1379,17 +1374,16 @@ themeBtn.addEventListener('click', () => {
     /* ohne Speicher gilt die Wahl nur bis zum Neuladen */
   }
   applyTheme();
-});
+}
 darkQuery?.addEventListener?.('change', () => themeMode === 'system' && applyTheme());
 applyTheme();
 
-// ---------- Farbthema (unabhängig von Hell/Dunkel) ----------
+// ---------- Farbthema (unabhängig von Hell/Dunkel), im selben Menü wie Hell/Dunkel/System ----------
 const PALETTE_KEY = 'swipe-palette';
 const PALETTES = [
   { id: 'classic', label: 'Klassisch', hint: 'Blau und Weiß' },
   { id: 'nordic', label: 'Nordic Earth & Sage', hint: 'Waldgrün und Sand' },
   { id: 'editorial', label: 'Warm Editorial', hint: 'Terrakotta und Creme' },
-  { id: 'ink', label: 'Architectural Ink', hint: 'Marine und Schiefer' },
 ];
 const paletteMenu = $('palette-menu');
 const paletteBtn = $('palette-btn');
@@ -1406,8 +1400,8 @@ function applyPalette() {
   if (paletteId === 'classic') delete document.documentElement.dataset.palette;
   else document.documentElement.dataset.palette = paletteId;
   const p = PALETTES.find((x) => x.id === paletteId);
-  paletteBtn.setAttribute('aria-label', `Farbthema: ${p.label}. Ändern`);
-  paletteBtn.title = `Farbthema: ${p.label}`;
+  paletteBtn.setAttribute('aria-label', `Design: ${THEME_UI[themeMode].label}, ${p.label}. Ändern`);
+  paletteBtn.title = `Design: ${THEME_UI[themeMode].label} · ${p.label}`;
   syncThemeColor();
 }
 function setPalette(id) {
@@ -1427,7 +1421,35 @@ function openPaletteMenu(btn) {
   closeDietMenu();
   closeCatMenu();
   closeLocMenu();
+  fillPaletteMenu();
+  paletteMenu.hidden = false;
+  placeMenu(paletteMenu, btn);
+  btn.setAttribute('aria-expanded', 'true');
+  (paletteMenu.querySelector('.diet-item[aria-checked="true"]') || paletteMenu.querySelector('.diet-item')).focus();
+}
+function fillPaletteMenu() {
   paletteMenu.textContent = '';
+  // Hell / Dunkel / System als Umschalter oben; das Menü bleibt dabei offen
+  paletteMenu.append(el('p', 'menu-head', 'Darstellung'));
+  const modes = el('div', 'mode-row');
+  modes.setAttribute('role', 'group');
+  modes.setAttribute('aria-label', 'Hell oder Dunkel');
+  for (const m of ['system', 'light', 'dark']) {
+    const b = el('button', 'mode-btn');
+    b.type = 'button';
+    b.dataset.mode = m;
+    b.setAttribute('role', 'menuitemradio');
+    b.setAttribute('aria-checked', String(m === themeMode));
+    b.append(el('span', 'mode-icon', THEME_UI[m].icon), el('span', null, THEME_UI[m].label));
+    b.addEventListener('click', () => {
+      setThemeMode(m);
+      applyPalette();
+      fillPaletteMenu(); // Häkchen und Vorschaupunkte in neuem Hell/Dunkel
+      paletteMenu.querySelector(`[data-mode="${m}"]`).focus();
+    });
+    modes.append(b);
+  }
+  paletteMenu.append(modes, el('p', 'menu-head', 'Farbthema'));
   for (const p of PALETTES) {
     const item = el('button', 'diet-item');
     item.type = 'button';
@@ -1445,11 +1467,7 @@ function openPaletteMenu(btn) {
     item.addEventListener('click', () => setPalette(p.id));
     paletteMenu.append(item);
   }
-  paletteMenu.append(el('p', 'diet-note', 'Gilt in Hell und Dunkel und wird auf diesem Gerät gespeichert.'));
-  paletteMenu.hidden = false;
-  placeMenu(paletteMenu, btn);
-  btn.setAttribute('aria-expanded', 'true');
-  (paletteMenu.querySelector('[aria-checked="true"]') || paletteMenu.querySelector('.diet-item')).focus();
+  paletteMenu.append(el('p', 'diet-note', 'Wird auf diesem Gerät gespeichert. „System“ folgt der Einstellung des Geräts.'));
 }
 function closePaletteMenu() {
   if (paletteMenu.hidden) return;
@@ -1464,9 +1482,12 @@ document.addEventListener(
   'keydown',
   (e) => {
     if (paletteMenu.hidden) return;
-    const items = [...paletteMenu.querySelectorAll('.diet-item')];
+    const items = [...paletteMenu.querySelectorAll('.mode-btn, .diet-item')];
     const i = items.indexOf(document.activeElement);
-    if (e.key === 'Escape') {
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && document.activeElement?.classList.contains('mode-btn')) {
+      e.preventDefault();
+      items[Math.min(2, Math.max(0, i + (e.key === 'ArrowRight' ? 1 : -1)))]?.focus();
+    } else if (e.key === 'Escape') {
       closePaletteMenu();
       paletteBtn.focus();
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -1773,6 +1794,38 @@ setInterval(() => {
   }
 }, 1000);
 
+// ---------- Einwilligung zur anonymen Statistik ----------
+// Vor der Einwilligung geht nichts raus (supa.js: enabled()). Beide Knöpfe gleich groß, kein Vorauswählen.
+// Schließen ohne Antwort (Esc, Hintergrund) gilt als „noch nicht entschieden“: beim nächsten Besuch wird wieder gefragt.
+function askConsent() {
+  const box = $('consent');
+  const intro = $('intro');
+  if (!intro.hidden) { // erst nach der Kurzanleitung
+    const mo = new MutationObserver(() => { if (intro.hidden) { mo.disconnect(); askConsent(); } });
+    mo.observe(intro, { attributes: true, attributeFilter: ['hidden'] });
+    return;
+  }
+  const prevFocus = document.activeElement;
+  box.hidden = false;
+  $('consent-yes').focus();
+  const close = (answer) => {
+    if (answer != null) setEnabled(answer);
+    box.hidden = true;
+    box.removeEventListener('click', backdrop);
+    document.removeEventListener('keydown', key, true);
+    if (prevFocus && prevFocus.focus) prevFocus.focus();
+  };
+  const backdrop = (e) => { if (e.target === box) close(null); };
+  const key = (e) => {
+    if (e.key === 'Escape') { e.stopPropagation(); close(null); }
+    else if (['ArrowLeft', 'ArrowRight', 'z', 'Backspace'].includes(e.key)) e.stopPropagation(); // nicht im Hintergrund swipen
+  };
+  $('consent-yes').onclick = () => close(true);
+  $('consent-no').onclick = () => close(false);
+  box.addEventListener('click', backdrop);
+  document.addEventListener('keydown', key, true);
+}
+
 // ---------- Kurzanleitung beim ersten Besuch ----------
 // Kommt genau einmal: der Schlüssel wird schon beim Anzeigen gesetzt, nicht erst beim Schließen.
 const INTRO_KEY = 'swipe-intro';
@@ -1808,8 +1861,13 @@ function showIntro() {
 }
 
 // ---------- Start ----------
-// Link zur Statistikseite nur, wenn die Statistik eingerichtet ist (config.json vorhanden)
-config().then((c) => { if (c) $('stats-link').hidden = false; });
+// Statistik nur, wenn eingerichtet (config.json mit Supabase): Links zeigen und einmal um Einwilligung bitten
+config().then((c) => {
+  if (!c) return;
+  $('stats-link').hidden = false;
+  $('stats-btn').hidden = false;
+  if (!asked()) askConsent();
+});
 showIntro();
 detectLocation();
 buildDayStrip();

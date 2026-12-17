@@ -84,7 +84,7 @@ test('kein seitliches Scrollen von 320 bis 1440 px, Buttons rechts', { skip }, a
 
 test('Tap-Ziele der Kopfzeile sind mindestens 40 px groß', { skip }, async () => {
   const { page, close } = await open(390);
-  for (const sel of ['.theme-btn', '.palette-btn', '.game-btn', '.reset-btn']) {
+  for (const sel of ['.palette-btn', '#game-btn', '.reset-btn']) {
     const b = await page.locator(sel).boundingBox();
     assert.ok(b.width >= 40 && b.height >= 40, sel);
   }
@@ -625,14 +625,19 @@ test('Design schaltet System → Hell → Dunkel reihum, Farbthema getrennt davo
   await page.reload();
   assert.equal(await stored(), null, 'Standard: System');
   assert.equal(await root('theme'), 'dark', 'System folgt dem Gerät (dunkel)');
-  await page.click('#theme-btn');
+  // Hell/Dunkel/System sitzt im Design-Menü (🎨), das Menü bleibt beim Umschalten offen
+  await page.click('#palette-btn');
+  await page.click('#palette-menu [data-mode="light"]');
   assert.equal(await root('theme'), 'light');
   assert.equal(await stored(), 'light');
-  await page.click('#theme-btn');
+  assert.equal(await page.locator('#palette-menu').isVisible(), true);
+  assert.equal(await page.getAttribute('#palette-menu [data-mode="light"]', 'aria-checked'), 'true');
+  await page.click('#palette-menu [data-mode="dark"]');
   assert.equal(await root('theme'), 'dark');
   assert.equal(await stored(), 'dark');
-  await page.click('#theme-btn');
-  assert.equal(await stored(), null, 'dritter Tipp: zurück zu System');
+  await page.click('#palette-menu [data-mode="system"]');
+  assert.equal(await stored(), null, 'System: nichts gespeichert');
+  await page.keyboard.press('Escape');
   await page.emulateMedia({ colorScheme: 'light' });
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'light', null, { timeout: 2000 });
   assert.equal(await root('theme'), 'light', 'System folgt Änderungen des Geräts');
@@ -640,7 +645,7 @@ test('Design schaltet System → Hell → Dunkel reihum, Farbthema getrennt davo
   // Farbthema wählen, Hell/Dunkel bleibt
   const bgClassic = await bg();
   await page.click('#palette-btn');
-  assert.equal(await page.locator('#palette-menu .diet-item').count(), 4);
+  assert.equal(await page.locator('#palette-menu .diet-item').count(), 3);
   // Vorschaupunkte zeigen die echten Farben der Palette im aktuellen Hell/Dunkel: Vergleich mit <html>, das die Palette wirklich trägt
   const swatchColors = () => page.evaluate(() => {
     const root = document.documentElement;
@@ -657,15 +662,17 @@ test('Design schaltet System → Hell → Dunkel reihum, Farbthema getrennt davo
     return res;
   });
   const sw1 = await swatchColors();
-  assert.equal(sw1.length, 4);
+  assert.equal(sw1.length, 3);
   for (const s of sw1) assert.deepEqual(s.got, s.want, `Swatch ${s.id}`);
-  assert.equal(new Set(sw1.map((s) => s.got.join())).size, 4, 'Swatches unterscheiden sich');
-  await page.click('#palette-menu .diet-item:nth-child(2)');
+  assert.equal(new Set(sw1.map((s) => s.got.join())).size, 3, 'Swatches unterscheiden sich');
+  await page.locator('#palette-menu .diet-item').nth(1).click();
   assert.equal(await root('palette'), 'nordic');
   assert.equal(await root('theme'), t0);
   assert.notEqual(await bg(), bgClassic);
   assert.equal(await page.evaluate(() => localStorage.getItem('swipe-palette')), 'nordic');
-  await page.click('#theme-btn'); // System → Hell
+  await page.click('#palette-btn');
+  await page.click('#palette-menu [data-mode="light"]'); // System → Hell
+  await page.keyboard.press('Escape');
   assert.equal(await root('palette'), 'nordic');
   await page.emulateMedia({ colorScheme: 'dark' });
   // bleibt nach Neuladen, ohne Aufblitzen (gesetzt vor dem ersten Zeichnen)
@@ -674,7 +681,7 @@ test('Design schaltet System → Hell → Dunkel reihum, Farbthema getrennt davo
   assert.equal(await root('theme'), 'light', 'feste Wahl Hell gilt trotz dunklem System');
   // Klassisch entfernt die Wahl wieder; Esc schließt das Menü
   await page.click('#palette-btn');
-  await page.click('#palette-menu .diet-item:nth-child(1)');
+  await page.locator('#palette-menu .diet-item').nth(0).click();
   assert.equal(await root('palette'), null);
   assert.equal(await page.evaluate(() => localStorage.getItem('swipe-palette')), null);
   await page.click('#palette-btn');

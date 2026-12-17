@@ -157,15 +157,46 @@ language sql stable security definer set search_path = '' as $$
   ),
   v as (select * from public.votes where p_location is null or location = p_location),
   v30 as (select * from v where created_at > now() - interval '30 days'),
-  g as (select * from public.game_rounds where p_location is null or location = p_location)
+  g as (select * from public.game_rounds where p_location is null or location = p_location),
+  g30 as (select * from g where created_at > now() - interval '30 days'),
+  -- Bewertungen und Spiele der letzten 30 Tage zusammen, für Heatmap und Wochentage
+  act as (select created_at from v30 union all select created_at from g30)
   select jsonb_build_object(
     'generatedAt', now(),
     'totals', jsonb_build_object(
       'votes', (select count(*) from v),
       'likes', (select count(*) from v where liked),
       'rounds', (select count(*) from g),
-      'days', (select count(distinct (created_at at time zone 'Europe/Berlin')::date) from v)
+      'days', (select count(distinct (created_at at time zone 'Europe/Berlin')::date) from v),
+      'today', (select count(*) from v, t where created_at >= t.day_start),
+      'roundsToday', (select count(*) from g, t where created_at >= t.day_start),
+      'best', (select max(score) from g),
+      'avgScore', (select round(avg(score)) from g),
+      'players', (select count(distinct lower(nickname)) from g where nickname is not null)
     ),
+    -- Verlauf der letzten 30 Tage (Berliner Datum), auch Tage ohne Daten
+    'daily', (select jsonb_agg(jsonb_build_object(
+        'day', d::date,
+        'likes', (select count(*) from v30 where liked and (created_at at time zone 'Europe/Berlin')::date = d::date),
+        'nopes', (select count(*) from v30 where not liked and (created_at at time zone 'Europe/Berlin')::date = d::date),
+        'rounds', (select count(*) from g30 where (created_at at time zone 'Europe/Berlin')::date = d::date)
+      ) order by d)
+      from t, generate_series(t.local_now::date - 29, t.local_now::date, interval '1 day') d),
+    -- Wochentag (1 = Montag) mal Stunde
+    'heatmap', coalesce((select jsonb_agg(x) from (
+      select extract(isodow from created_at at time zone 'Europe/Berlin')::int as day,
+             extract(hour from created_at at time zone 'Europe/Berlin')::int as hour, count(*) as n
+      from act group by 1, 2) x), '[]'),
+    -- Punkteverteilung (Zehnerschritte), alle Runden
+    'scores', coalesce((select jsonb_agg(x order by x.bucket) from (
+      select least(score / 10 * 10, 150) as bucket, count(*) as n from g group by 1) x), '[]'),
+    -- Kalorien der bewerteten Gerichte in 200er-Schritten, Likes und Nopes getrennt
+    'kcalBins', coalesce((select jsonb_agg(x order by x.bin) from (
+      select least(kcal / 200 * 200, 1600) as bin, count(*) filter (where liked) as likes, count(*) filter (where not liked) as nopes
+      from v30 where kcal is not null group by 1) x), '[]'),
+    'restaurants', coalesce((select jsonb_agg(x) from (
+      select restaurant, location, count(*) filter (where liked) as likes, count(*) as total
+      from v30 group by restaurant, location order by total desc limit 12) x), '[]'),
     'leaderboard', jsonb_build_object(
       'today', public.stats_leaderboard((select day_start from t), p_location),
       'week', public.stats_leaderboard((select week_start from t), p_location),
@@ -195,12 +226,10 @@ language sql stable security definer set search_path = '' as $$
     -- Nutzung der letzten 30 Tage (Bewertungen und Spiele), Berliner Zeit. Wochentag 1 = Montag.
     'weekdays', coalesce((select jsonb_agg(x order by x.day) from (
       select extract(isodow from created_at at time zone 'Europe/Berlin')::int as day, count(*) as n
-      from (select created_at from v30 union all select created_at from g where created_at > now() - interval '30 days') u
-      group by 1) x), '[]'),
+      from act group by 1) x), '[]'),
     'hours', coalesce((select jsonb_agg(x order by x.hour) from (
       select extract(hour from created_at at time zone 'Europe/Berlin')::int as hour, count(*) as n
-      from (select created_at from v30 union all select created_at from g where created_at > now() - interval '30 days') u
-      group by 1) x), '[]'),
+      from act group by 1) x), '[]'),
     'nutrition', coalesce((select jsonb_agg(x order by x.day) from (
       select day, dishes, compared, median_kcal, median_protein, median_fat, replaced, threshold
       from public.nutrition_runs order by day desc limit 30) x), '[]')

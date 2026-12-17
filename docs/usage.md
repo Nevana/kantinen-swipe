@@ -9,7 +9,7 @@ The UI is German; quoted button and label names below are the German UI texts.
 - **Order:** the stack starts with the lowest-calorie dish; dishes without an estimate come last.
 - **Card:** chips for calories, protein and fat (estimates, see [nutrition.md](nutrition.md)) or "Nährwerte unbekannt" (nutrition unknown). Tapping the area below the picture opens the detail view with allergens and additives spelled out.
 - **Overview at the end:** favorites grouped by bistro; ✕ removes a favorite (counts as nope). With no likes, suggestions from the surroundings appear (`public/nearby.js`, links to Google Maps, deliberately without distances or opening hours).
-- **Theme:** 🖥️/☀️/🌙 cycles system, light, dark (`swipe-theme`, unset for system). 🎨 picks one of four color themes (`swipe-palette`). `theme-init.js` runs before the first paint.
+- **Design:** 🎨 opens one menu with system/light/dark (`swipe-theme`, unset for system) and three colour themes (`swipe-palette`). `theme-init.js` runs before the first paint.
 - **Misc:** short intro on the first visit (`swipe-intro`), pull-to-refresh, idle hint (after 7 s a like/nope pops up, any input cancels it), home-screen app (on iPhone with its own storage). With "reduce motion" the animations are dropped.
 - **Easter eggs:**
   - *Fettsack mode* (type `fettsack` or tap the date 5×): only the heaviest dishes, nope counts as like. Ratings made there are not saved.
@@ -17,4 +17,4 @@ The UI is German; quoted button and label names below are the German UI texts.
 
 ## Statistics
 
-If the site has Supabase configured, the summary shows "📊 Was mögen die anderen?". It opens `stats.html`: leaderboard of Tablett-Rush (today, week, all time), most liked and most rejected dishes of the week, like rate by category and diet, average calories, usage by weekday and hour, the AI cross-check history and your own streak (computed only in your browser). There you can set a nickname for the leaderboard or switch sending off. Details: [statistics.md](statistics.md).
+If the site has Supabase configured, the header shows 📊 and the summary "📊 Was mögen die anderen?". On the first visit the app asks for consent; nothing is sent before a "Ja". `stats.html` is a dashboard that refreshes every minute: key figures with sparklines, ratings per day (likes/nopes), like-rate gauge, weekday × hour heatmap, Tablett-Rush leaderboard (today, week, all time), score histogram, games per day, top and flop dishes of the week, like rate by category, diet and bistro, likes by calories, the AI cross-check history and your own streak (computed only in your browser). Hover or tap a chart for exact values. There you can set a nickname or change your consent. Details: [statistics.md](statistics.md).

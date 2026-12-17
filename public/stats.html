@@ -14,64 +14,115 @@
 <body class="stats-body">
   <header class="stats-head">
     <a class="stats-back" href="./" aria-label="Zurück zur App">←</a>
-    <h1 class="stats-title">Statistik</h1>
+    <div class="stats-head-titles">
+      <h1 class="stats-title">Kantinen-Statistik</h1>
+      <p class="stats-live" id="stats-live"></p>
+    </div>
+    <button type="button" class="stats-refresh" id="stats-refresh" aria-label="Neu laden" title="Neu laden">↻</button>
   </header>
   <nav class="stats-locs" id="stats-locs" aria-label="Standort"></nav>
 
   <main class="stats-main">
-    <p id="stats-state" class="muted center">Lade Statistik …</p>
+    <p id="stats-state" class="muted center stats-state">Lade Statistik …</p>
 
-    <div id="stats-content" hidden>
-      <section class="stats-tiles" id="stats-totals" aria-label="Gesamtzahlen"></section>
+    <section class="panel consent-panel" id="consent-panel" hidden aria-labelledby="h-consent">
+      <h2 id="h-consent" class="panel-title">Mitmachen?</h2>
+      <p>Deine Bewertungen und Spielstände zählen erst mit, wenn du zustimmst. Anonym: keine Geräte-ID, kein Konto, keine IP-Adresse.</p>
+      <div class="consent-actions">
+        <button type="button" class="pill-btn secondary" id="consent-no">Nein, danke</button>
+        <button type="button" class="pill-btn" id="consent-yes">Ja, gern</button>
+      </div>
+    </section>
 
-      <section class="stats-card" aria-labelledby="h-board">
-        <h2 id="h-board">🏆 Tablett-Rush Bestenliste</h2>
-        <div class="stats-tabs" role="group" aria-label="Zeitraum">
-          <button type="button" data-board="today">Heute</button>
-          <button type="button" data-board="week" aria-pressed="true">Woche</button>
-          <button type="button" data-board="all">Immer</button>
-        </div>
-        <ol class="stats-board" id="stats-board"></ol>
+    <div id="stats-content" class="dash" hidden>
+      <section class="kpis span-12" id="kpis" aria-label="Kennzahlen"></section>
+
+      <section class="panel span-8" aria-labelledby="h-activity">
+        <header class="panel-head">
+          <h2 id="h-activity" class="panel-title">Bewertungen pro Tag</h2>
+          <div class="legend"><span class="key key-like"></span>Like <span class="key key-nope"></span>Nope</div>
+        </header>
+        <div class="chart" id="ch-daily" data-h="210"></div>
+        <p class="panel-foot muted">Letzte 30 Tage</p>
       </section>
 
-      <section class="stats-card" aria-labelledby="h-top">
-        <h2 id="h-top">♥ Beliebteste Gerichte dieser Woche</h2>
-        <ol class="stats-dishes" id="stats-top"></ol>
-        <h3 class="stats-sub">✗ Am häufigsten abgelehnt</h3>
-        <ol class="stats-dishes" id="stats-flop"></ol>
+      <section class="panel span-4" aria-labelledby="h-rate">
+        <header class="panel-head"><h2 id="h-rate" class="panel-title">Like-Quote</h2></header>
+        <div class="chart" id="ch-gauge" data-h="150"></div>
+        <div class="mini-stats" id="rate-split"></div>
       </section>
 
-      <section class="stats-card" aria-labelledby="h-cat">
-        <h2 id="h-cat">Like-Quote nach Kategorie</h2>
-        <p class="stats-note muted">Letzte 30 Tage, Anteil der Likes an allen Bewertungen.</p>
-        <div class="stats-bars" id="stats-cats"></div>
-        <h3 class="stats-sub">Nach Ernährung</h3>
-        <div class="stats-bars" id="stats-diets"></div>
+      <section class="panel span-7" aria-labelledby="h-heat">
+        <header class="panel-head">
+          <h2 id="h-heat" class="panel-title">Wann ist was los?</h2>
+          <div class="legend">wenig <span class="heat-scale" aria-hidden="true"></span> viel</div>
+        </header>
+        <div class="chart" id="ch-heat"></div>
+        <p class="panel-foot muted">Bewertungen und Spiele, letzte 30 Tage, Berliner Zeit</p>
       </section>
 
-      <section class="stats-card" aria-labelledby="h-kcal">
-        <h2 id="h-kcal">Kalorien</h2>
-        <div class="stats-tiles" id="stats-kcal"></div>
-        <p class="stats-note muted">Durchschnitt der geschätzten Kalorien (±30 %), letzte 30 Tage.</p>
+      <section class="panel span-5" aria-labelledby="h-board">
+        <header class="panel-head">
+          <h2 id="h-board" class="panel-title">🏆 Tablett-Rush</h2>
+          <div class="stats-tabs" role="group" aria-label="Zeitraum">
+            <button type="button" data-board="today">Heute</button>
+            <button type="button" data-board="week" aria-pressed="true">Woche</button>
+            <button type="button" data-board="all">Immer</button>
+          </div>
+        </header>
+        <ol class="board" id="stats-board"></ol>
       </section>
 
-      <section class="stats-card" aria-labelledby="h-when">
-        <h2 id="h-when">Wann wird geswiped und gespielt?</h2>
-        <p class="stats-note muted">Letzte 30 Tage, Berliner Zeit.</p>
-        <div class="stats-bars" id="stats-weekdays"></div>
-        <h3 class="stats-sub">Nach Uhrzeit</h3>
-        <div class="stats-bars" id="stats-hours"></div>
+      <section class="panel span-6" aria-labelledby="h-top">
+        <header class="panel-head"><h2 id="h-top" class="panel-title">♥ Top-Gerichte der Woche</h2></header>
+        <ol class="dishes" id="stats-top"></ol>
+        <h3 class="panel-sub">✗ Flops</h3>
+        <ol class="dishes" id="stats-flop"></ol>
       </section>
 
-      <section class="stats-card" id="stats-nutrition-card" aria-labelledby="h-ki" hidden>
-        <h2 id="h-ki">KI-Gegenprobe der Nährwerte</h2>
-        <p class="stats-note muted">Mediane Abweichung der KI-Schätzung vom Baukasten (kcal) je Build, und wie viele Gerichte die KI-Werte bekommen haben.</p>
-        <div class="stats-bars" id="stats-nutrition"></div>
+      <section class="panel span-6" aria-labelledby="h-cat">
+        <header class="panel-head"><h2 id="h-cat" class="panel-title">Like-Quote nach Kategorie</h2></header>
+        <div class="hbars" id="stats-cats"></div>
+        <h3 class="panel-sub">Nach Ernährung</h3>
+        <div class="hbars" id="stats-diets"></div>
+        <h3 class="panel-sub">Nach Bistro</h3>
+        <div class="hbars" id="stats-rest"></div>
+        <p class="panel-foot muted">Letzte 30 Tage · Strich bei 50 % · in Klammern die Anzahl</p>
+      </section>
+
+      <section class="panel span-6" aria-labelledby="h-kcal">
+        <header class="panel-head">
+          <h2 id="h-kcal" class="panel-title">Kalorien: was gemocht wird</h2>
+          <div class="legend"><span class="key key-like"></span>Like <span class="key key-nope"></span>Nope</div>
+        </header>
+        <div class="chart" id="ch-kcal" data-h="200"></div>
+        <p class="panel-foot muted">Geschätzte kcal (±30 %) der bewerteten Gerichte, letzte 30 Tage</p>
+      </section>
+
+      <section class="panel span-6" aria-labelledby="h-scores">
+        <header class="panel-head"><h2 id="h-scores" class="panel-title">Punkteverteilung</h2></header>
+        <div class="chart" id="ch-scores" data-h="200"></div>
+        <p class="panel-foot muted">Alle Runden, in Zehnerschritten</p>
+      </section>
+
+      <section class="panel span-12" aria-labelledby="h-rounds">
+        <header class="panel-head"><h2 id="h-rounds" class="panel-title">Spiele pro Tag</h2></header>
+        <div class="chart" id="ch-rounds" data-h="180"></div>
+        <p class="panel-foot muted">Letzte 30 Tage</p>
+      </section>
+
+      <section class="panel span-12" id="ki-panel" aria-labelledby="h-ki" hidden>
+        <header class="panel-head">
+          <h2 id="h-ki" class="panel-title">KI-Gegenprobe der Nährwerte</h2>
+          <div class="legend"><span class="key key-line"></span>Abweichung <span class="key key-dash"></span>Schwelle</div>
+        </header>
+        <div class="chart" id="ch-ki" data-h="190"></div>
+        <p class="panel-foot muted">Mediane Abweichung der KI-Schätzung vom Baukasten (kcal) je Tag</p>
       </section>
     </div>
 
-    <section class="stats-card" aria-labelledby="h-me">
-      <h2 id="h-me">Du</h2>
+    <section class="panel me-panel" aria-labelledby="h-me">
+      <h2 id="h-me" class="panel-title">Du</h2>
       <p id="stats-streak" class="stats-streak"></p>
       <form id="nick-form" class="stats-nick" hidden>
         <label for="nick-input">Spitzname für die Bestenliste (freiwillig)</label>
@@ -85,12 +136,13 @@
         <input type="checkbox" id="optout"> Anonyme Statistik senden
       </label>
       <p class="stats-note muted">
-        Gespeichert werden nur Bewertungen (Gericht, Tag, Standort, Kategorie, Kalorien, Like oder Nope) und Spielstände.
-        Keine Geräte-ID, kein Konto, keine Namen außer einem freiwilligen Spitznamen. Deine Serie berechnet nur dein Browser.
+        Gespeichert wird nur mit deiner Einwilligung: Bewertungen (Gericht, Tag, Standort, Kategorie, Kalorien, Like oder Nope) und Spielstände.
+        Keine Geräte-ID, kein Konto, keine IP-Adresse, keine Namen außer einem freiwilligen Spitznamen. Deine Serie berechnet nur dein Browser.
         Die Daten liegen bei Supabase.
       </p>
     </section>
   </main>
+  <div class="tip" id="tip" hidden aria-hidden="true"></div>
 
   <script src="stats-page.js" type="module"></script>
 </body>

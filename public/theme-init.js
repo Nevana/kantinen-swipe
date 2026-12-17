@@ -6,5 +6,5 @@
   var dark = m === 'dark' || (m !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
   var root = document.documentElement;
   root.dataset.theme = dark ? 'dark' : 'light';
-  if (p === 'nordic' || p === 'editorial' || p === 'ink') root.dataset.palette = p;
+  if (p === 'nordic' || p === 'editorial') root.dataset.palette = p; // früheres „ink“ fällt auf Klassisch zurück
 })();

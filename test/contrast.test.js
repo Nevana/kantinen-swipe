@@ -12,7 +12,7 @@ const baseDark = { ...baseLight, ...vars(css.match(/:root\[data-theme="dark"\] \
 const light = baseLight;
 const dark = baseDark;
 // Farbthemen (data-palette): jedes in Hell und Dunkel
-const PALETTES = ['nordic', 'editorial', 'ink'];
+const PALETTES = ['nordic', 'editorial'];
 const palette = (id, mode) => {
   const l = vars(css.match(new RegExp(`:root\\[data-palette="${id}"\\] \\{([^}]*)\\}`))[1]);
   if (mode === 'hell') return l;

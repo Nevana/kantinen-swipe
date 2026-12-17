@@ -22,9 +22,9 @@
   <header class="topbar">
     <div class="topbar-row">
       <h1 class="title" id="day-title">Kantinen-Swipe</h1>
-      <button type="button" id="palette-btn" class="palette-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Farbthema ändern" title="Farbthema">🎨</button>
-      <button type="button" id="theme-btn" class="theme-btn" aria-label="Design: Hell">☀️</button>
+      <button type="button" id="palette-btn" class="palette-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Design: Hell, Dunkel und Farbthema" title="Design">🎨</button>
       <button type="button" id="game-btn" class="game-btn" aria-label="Minispiel Tablett-Rush starten" title="Minispiel">🎮</button>
+      <a id="stats-btn" class="game-btn stats-btn" href="stats.html" aria-label="Statistik ansehen" title="Statistik" hidden>📊</a>
       <button type="button" id="reset-btn" class="reset-btn" aria-label="Alle Bewertungen für diesen Tag zurücksetzen">↺</button>
     </div>
     <div class="day-row">
@@ -85,7 +85,7 @@
   <div id="diet-menu" class="diet-menu" role="menu" aria-label="Ernährung" hidden></div>
   <div id="cat-menu" class="diet-menu" role="menu" aria-label="Kategorien" hidden></div>
   <div id="loc-menu" class="diet-menu" role="menu" aria-label="Standort" hidden></div>
-  <div id="palette-menu" class="diet-menu" role="menu" aria-label="Farbthema" hidden></div>
+  <div id="palette-menu" class="diet-menu" role="menu" aria-label="Design" hidden></div>
 
   <div id="all-sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="all-title" hidden>
     <header class="sheet-head">
@@ -104,6 +104,20 @@
       <div class="modal-actions">
         <button type="button" id="confirm-no" class="pill-btn secondary">Abbrechen</button>
         <button type="button" id="confirm-yes" class="pill-btn danger">Zurücksetzen</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="consent" class="modal" role="dialog" aria-modal="true" aria-labelledby="consent-title" aria-describedby="consent-text" hidden>
+    <div class="modal-box">
+      <h2 id="consent-title" class="intro-title">📊 Anonyme Statistik</h2>
+      <div id="consent-text">
+        <p>Darf Kantinen-Swipe deine Bewertungen und Spielstände <b>anonym</b> speichern? Daraus entsteht die Statistik: beliebteste Gerichte, Bestenliste und mehr.</p>
+        <p class="consent-small muted">Gespeichert werden Gericht, Tag, Standort, Like oder Nope und Spielpunkte. Keine Geräte-ID, kein Konto, keine IP-Adresse. Die Daten liegen bei Supabase. Du kannst das jederzeit auf der Statistikseite ändern.</p>
+      </div>
+      <div class="modal-actions consent-actions">
+        <button type="button" id="consent-no" class="pill-btn secondary">Nein, danke</button>
+        <button type="button" id="consent-yes" class="pill-btn">Ja, gern</button>
       </div>
     </div>
   </div>

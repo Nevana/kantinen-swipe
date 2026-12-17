@@ -1,8 +1,9 @@
 // Anonyme Statistik über Supabase: ohne SDK, nur fetch auf die Datenbank-Funktionen (supabase/schema.sql).
 // Ist config.json leer ({}, keine SUPABASE_*-Variablen beim Bauen) oder fehlt, bleibt alles aus, die App läuft wie vorher.
 // Gesendet wird nie eine Geräte-ID oder etwas Persönliches: nur Gericht, Bewertung, Spielstand und ein freiwilliger Spitzname.
+// Gesendet wird erst nach Einwilligung (Dialog in der App oder Schalter auf der Statistikseite).
 
-export const OPTOUT_KEY = 'swipe-stats'; // 'aus' = nichts senden
+export const CONSENT_KEY = 'swipe-stats'; // 'ja' = Einwilligung, 'aus' = abgelehnt, fehlt = noch nicht gefragt (nichts senden)
 export const NICK_KEY = 'swipe-nick'; // freiwilliger Spitzname für die Bestenliste
 export const CATEGORIES = ['Hauptgericht', 'Suppe', 'Salat', 'Beilage', 'Dessert', 'Snack', 'Getränk'];
 const DIETS = ['vegan', 'vegetarisch', 'fisch', 'fleisch'];
@@ -54,10 +55,14 @@ export function roundPayload({ score, caught, maxCombo, lv }, seconds, nick, loc
 }
 
 export function enabled() {
-  try { return localStorage.getItem(OPTOUT_KEY) !== 'aus'; } catch { return true; }
+  try { return localStorage.getItem(CONSENT_KEY) === 'ja'; } catch { return false; }
+}
+/** Schon gefragt (ja oder nein)? Ohne Speicher: so tun als ob, damit der Dialog nicht bei jedem Besuch kommt. */
+export function asked() {
+  try { return localStorage.getItem(CONSENT_KEY) != null; } catch { return true; }
 }
 export function setEnabled(on) {
-  try { if (on) localStorage.removeItem(OPTOUT_KEY); else localStorage.setItem(OPTOUT_KEY, 'aus'); } catch {}
+  try { localStorage.setItem(CONSENT_KEY, on ? 'ja' : 'aus'); } catch {}
 }
 export function nick() {
   try { return cleanNick(localStorage.getItem(NICK_KEY)); } catch { return null; }
