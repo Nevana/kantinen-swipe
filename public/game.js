@@ -101,8 +101,8 @@ export function step(s, dt, rng = Math.random) {
 }
 
 // ---------- Oberfläche ----------
-// opts: onClose, lives/rng (nur für Tests), countdown (Standard an).
-export function startGame({ onClose, lives = LIVES, rng = Math.random, countdown = true } = {}) {
+// opts: onClose, onScore(s, sekunden) -> Promise<{ week, all } | null> (Bestenliste, optional), lives/rng (nur für Tests), countdown (Standard an).
+export function startGame({ onClose, onScore, lives = LIVES, rng = Math.random, countdown = true } = {}) {
   const root = document.createElement('div');
   root.className = 'game';
   root.setAttribute('role', 'dialog');
@@ -131,6 +131,7 @@ export function startGame({ onClose, lives = LIVES, rng = Math.random, countdown
         <p class="game-text"></p>
         <div class="game-stats" hidden></div>
         <ol class="game-top" hidden></ol>
+        <p class="game-rank" hidden></p>
         <div class="modal-actions">
           <button type="button" class="pill-btn secondary game-exit">Schließen</button>
           <button type="button" class="pill-btn game-go">Los</button>
@@ -140,7 +141,7 @@ export function startGame({ onClose, lives = LIVES, rng = Math.random, countdown
   const q = (c) => root.querySelector(c);
   const canvas = q('.game-canvas'), ctx = canvas.getContext('2d');
   const scoreEl = q('.game-score'), livesEl = q('.game-lives'), panel = q('.game-panel'), text = q('.game-text'), go = q('.game-go');
-  const titleEl = q('.game-title'), statsEl = q('.game-stats'), topEl = q('.game-top');
+  const titleEl = q('.game-title'), statsEl = q('.game-stats'), topEl = q('.game-top'), rankEl = q('.game-rank');
   const levelEl = q('.game-level'), comboEl = q('.game-combo'), bestEl = q('.game-best'), pauseBtn = q('.game-pause');
   const prevFocus = document.activeElement;
   const still = !!matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -155,7 +156,7 @@ export function startGame({ onClose, lives = LIVES, rng = Math.random, countdown
 
   let s = null, raf = 0, last = 0, running = false, dpr = 1, left = false, right = false, state = 'start';
   let tx = 0, tilt = 0, scroll = 0, clock = 0, shake = 0, flash = 0, bump = 0, count = 0;
-  let parts = [], pops = [], toast = null, top = [], best = 0, startedOnce = false;
+  let parts = [], pops = [], toast = null, top = [], best = 0, startedOnce = false, played = 0; // played: Spielzeit in Sekunden ohne Countdown und Pause
   try { top = cleanTop(JSON.parse(localStorage.getItem(TOP_KEY))); } catch {}
   try { best = Math.max(Number(localStorage.getItem(BEST_KEY)) || 0, top[0] || 0); } catch { best = top[0] || 0; }
   const sideways = () => !!matchMedia?.('(orientation: landscape) and (pointer: coarse)').matches;
@@ -341,6 +342,7 @@ export function startGame({ onClose, lives = LIVES, rng = Math.random, countdown
     tickFx(dt);
     if (count > 0) { count -= dt; if (count <= 0) { count = 0; s.spawn = 0.2; } }
     else {
+      played += dt;
       const ev = step(s, dt, rng);
       if (ev.length) { effects(s.log); s.log = []; hud(); }
     }
@@ -364,6 +366,7 @@ export function startGame({ onClose, lives = LIVES, rng = Math.random, countdown
     topEl.hidden = !topList || !topList.length;
     topEl.replaceChildren();
     for (const [n, hi] of topList || []) { const li = document.createElement('li'); li.textContent = `${n} Punkte`; if (hi) li.className = 'new'; topEl.append(li); }
+    rankEl.hidden = true;
     panel.hidden = false;
     pauseBtn.disabled = true;
   }
@@ -385,12 +388,21 @@ export function startGame({ onClose, lives = LIVES, rng = Math.random, countdown
     });
     go.textContent = 'Nochmal';
     go.focus();
+    const round = s;
+    Promise.resolve(onScore?.(s, played)).then((r) => {
+      if (!r || s !== round || state !== 'over' || !Number.isFinite(r.week)) return; // inzwischen neue Runde
+      const a = document.createElement('a');
+      a.href = 'stats.html';
+      a.textContent = 'Bestenliste';
+      rankEl.replaceChildren(`Platz ${r.week} diese Woche · `, a);
+      rankEl.hidden = false;
+    }, () => {});
   }
   function begin() {
     resize();
     const r = canvas.getBoundingClientRect();
     s = newState(r.width, r.height, { lives });
-    tx = s.x; tilt = 0; parts = []; pops = []; toast = null; flash = shake = bump = 0;
+    tx = s.x; tilt = 0; parts = []; pops = []; toast = null; flash = shake = bump = 0; played = 0;
     count = countdown ? 3 : 0;
     if (!countdown) s.spawn = 0.4;
     hud();

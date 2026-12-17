@@ -14,6 +14,9 @@ test/              Tests (`npm test`, node:test; UI tests with Playwright, API m
 scheduler/         Cloudflare Worker: timer and watchdog (worker.js, wrangler.toml)
 public/index.html, app.js, styles.css   Markup, swipe logic, styles (mobile first, light/dark)
 public/game.js     Minigame "Tablett-Rush" (loaded only on start)
+public/supa.js     Anonymous statistics client (Supabase RPC via fetch, no SDK); off without config.json
+public/stats.html, stats-page.js  Public statistics page
+supabase/schema.sql  Tables, RLS and functions for the statistics (run once in Supabase)
 public/pull-refresh.js  Pull-to-refresh (touch only)
 public/nearby.js   Suggestions from the surroundings
 public/theme-init.js  Theme before the first paint

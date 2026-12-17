@@ -9,6 +9,8 @@ The script fetches the menus for Mon–Fri of this and next week and all images 
 
 The build aborts if Frankfurt is failing (no day loaded, or more days failed than succeeded), so the existing site stays online.
 
+Optional anonymous statistics: `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (repository variables) write `dist/config.json` and allow Supabase in the CSP; `STATS_RUN=file` writes the AI cross-check figures, which the workflow uploads with the secret `SUPABASE_SECRET_KEY`. Setup in [statistics.md](statistics.md).
+
 Options: `IMG_CACHE=.cache/img` (keep images; an image counts as fresh for 24 h, at most 15 are refetched per run, and if that fails the old one stays), `PUBLIC=1` (`noindex` and `robots.txt`), `DIST=path` (different output folder, for tests).
 
 ## Cloudflare Pages

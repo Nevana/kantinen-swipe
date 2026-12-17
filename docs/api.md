@@ -4,9 +4,10 @@
 |---|---|
 | `GET /api/menu?date=YYYY-MM-DD&location=ffm` | Dishes of the day from all bistros of the location (`ffm` default, `dus`, `han`) with prices, labels, allergens. A failed bistro ends up in `errors[]`, the others still arrive. Invalid date (more than 31 days back or 62 ahead) or location: 400. All bistros failed: 502. Cache 10 min. |
 | `GET /api/image/:restaurantId/:detailId` | Dish image, only for whitelisted bistros (else 400) and only for dishes from the menu (else 404). Cache 24 h. |
+| `GET /config.json` | Supabase URL and publishable key for the anonymous statistics (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`); `{}` if not set (statistics off). The static build writes it as `dist/config.json`. See [statistics.md](statistics.md). |
 | everything else | static files from `public/` |
 
-All responses carry security headers from `headers.js` (statically as `dist/_headers`). The server cache is limited to 500 entries.
+All responses carry security headers from `headers.js` (statically as `dist/_headers`); with Supabase configured, its origin is added to `connect-src`. The server cache is limited to 500 entries.
 
 ## Adding a location
 

@@ -32,6 +32,7 @@ The server must be able to reach the upstream API. `UPSTREAM_URL=…` sets a dif
 | Static build, Cloudflare Pages, Worker | [docs/hosting.md](docs/hosting.md) |
 | Endpoints, upstream data, adding a location | [docs/api.md](docs/api.md) |
 | Categories, diet, nutrition estimates, AI | [docs/nutrition.md](docs/nutrition.md) |
+| Anonymous statistics (Supabase) | [docs/statistics.md](docs/statistics.md) |
 | File overview | [docs/files.md](docs/files.md) |
 
 Report bugs and requests as an issue; pull requests are not accepted. Report security vulnerabilities privately (`SECURITY.md`).

@@ -64,6 +64,25 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }} # optional: KI-Nährwerte, ohne Secret/Variable aus
           OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }} # Modell-ID mit :free, als Repository-Variable
           KI_SCHWELLE: ${{ vars.KI_SCHWELLE }} # optional: Prozent Abweichung, ab der die KI den Baukasten ersetzt (Standard 10, „aus“ = nie)
+          # optional: anonyme Statistik (supabase/schema.sql). Beides öffentliche Werte, darum Repository-Variablen, keine Secrets.
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          STATS_RUN: stats-run.json # Kennzahlen der KI-Gegenprobe für den nächsten Schritt
+
+      - name: KI-Gegenprobe in Supabase speichern
+        # optional: nur mit Secret SUPABASE_SECRET_KEY; eine Zeile pro Tag (nutrition_runs). Fehler stoppen den Deploy nicht.
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SECRET_KEY" ] || [ ! -s stats-run.json ]; then echo "übersprungen"; exit 0; fi
+          if [ "$(jq .compared stats-run.json)" = "0" ]; then echo "keine Gegenprobe in diesem Lauf"; exit 0; fi
+          auth=()
+          case "$SUPABASE_SECRET_KEY" in eyJ*) auth=(-H "Authorization: Bearer $SUPABASE_SECRET_KEY");; esac
+          curl -sS --fail-with-body -X POST "${SUPABASE_URL%/}/rest/v1/nutrition_runs?on_conflict=day" \
+            -H "apikey: $SUPABASE_SECRET_KEY" "${auth[@]}" -H "Content-Type: application/json" \
+            -H "Prefer: resolution=merge-duplicates,return=minimal" --data @stats-run.json
 
       - name: Server-Log bei Fehler
         if: failure()

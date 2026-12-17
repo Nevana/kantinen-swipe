@@ -7,11 +7,14 @@ import { fileURLToPath } from 'node:url';
 import { estimateKcal, estimateProtein, estimateFat } from './kcal.js';
 import { classifyDiet } from './diet.js';
 import { LOCATIONS, DEFAULT_LOCATION } from './locations.js';
-import { SECURITY_HEADERS } from './headers.js';
+import { securityHeaders, supabaseConfig } from './headers.js';
 
 const PORT = process.env.PORT || 3000;
 const UPSTREAM = process.env.UPSTREAM_URL || 'https://gw-dzbank.ventopay.cloud'; // UPSTREAM_URL nur für Tests (Fake-API)
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
+// Anonyme Statistik: mit SUPABASE_URL und SUPABASE_PUBLISHABLE_KEY liefert /config.json { url, key }, sonst {} (Statistik aus, kein 404 in der Konsole).
+const SUPABASE = supabaseConfig();
+const HEADERS = securityHeaders(SUPABASE?.url);
 
 const LOCATION_IDS = new Set(LOCATIONS.map((l) => l.id));
 const RESTAURANTS = LOCATIONS.flatMap((l) => l.restaurants);
@@ -316,7 +319,7 @@ async function serveStatic(res, pathname) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const { pathname } = url;
-  for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
+  for (const [k, v] of Object.entries(HEADERS)) res.setHeader(k, v);
   try {
     if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { error: 'method not allowed' });
 
@@ -362,6 +365,7 @@ const server = http.createServer(async (req, res) => {
       return res.end(req.method === 'HEAD' ? undefined : img.buf);
     }
 
+    if (pathname === '/config.json') return sendJson(res, 200, SUPABASE || {});
     if (pathname.startsWith('/api/')) return sendJson(res, 404, { error: 'not found' });
     return serveStatic(res, pathname);
   } catch (err) {

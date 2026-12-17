@@ -1,6 +1,7 @@
 // Kantinen-Swipe – Vanilla JS, kein Framework.
 import { nearbyFor, nearbyUrl, lokalUrl } from './nearby.js';
 import './pull-refresh.js';
+import { rpc, config, votePayload, roundPayload, nick } from './supa.js';
 
 const SWIPE_THRESHOLD = 100; // px
 const VELOCITY_THRESHOLD = 0.5; // px/ms
@@ -230,10 +231,66 @@ function saveDecisions() {
   if (state.fat) return; // Fettsack-Bewertungen sind Spaß und überschreiben keine echten
   try {
     if (Object.keys(state.decisions).length === 0) localStorage.removeItem(STORAGE_PREFIX + state.date);
-    else localStorage.setItem(STORAGE_PREFIX + state.date, JSON.stringify({ decisions: state.decisions }));
+    else {
+      const votes = voteIds(state.date);
+      localStorage.setItem(STORAGE_PREFIX + state.date, JSON.stringify({ decisions: state.decisions, ...(Object.keys(votes).length ? { votes } : {}) }));
+    }
   } catch {
     /* z. B. privater Modus – dann eben ohne Persistenz */
   }
+}
+
+// ---------- Anonyme Statistik (supa.js, nur wenn eingerichtet) ----------
+// Zu jeder gesendeten Bewertung kommt eine zufällige ID aus der Datenbank zurück. Sie steht als `votes` im selben
+// localStorage-Eintrag wie die Bewertungen, damit Rückgängig, Zurücksetzen und „aus Favoriten entfernen“ die Zählung korrigieren.
+const votePending = new Map(); // 'datum|key' -> Promise<id | null>, solange die Antwort noch aussteht
+function voteIds(date) {
+  try {
+    const v = JSON.parse(localStorage.getItem(STORAGE_PREFIX + date))?.votes;
+    return v && typeof v === 'object' ? v : {};
+  } catch {
+    return {};
+  }
+}
+function setVoteId(date, key, id) {
+  try {
+    const raw = localStorage.getItem(STORAGE_PREFIX + date);
+    if (!raw) return; // Tag inzwischen zurückgesetzt
+    const obj = JSON.parse(raw);
+    const votes = { ...(obj.votes || {}) };
+    if (id) votes[key] = id;
+    else delete votes[key];
+    if (Object.keys(votes).length) obj.votes = votes;
+    else delete obj.votes;
+    localStorage.setItem(STORAGE_PREFIX + date, JSON.stringify(obj));
+  } catch { /* egal */ }
+}
+function statRetract(date, key) {
+  const k = `${date}|${key}`;
+  const p = votePending.get(k);
+  if (p) {
+    votePending.delete(k);
+    p.then((id) => id && rpc('undo_vote', { p_id: id }, { read: true }));
+    return;
+  }
+  const id = voteIds(date)[key];
+  if (!id) return;
+  setVoteId(date, key, null);
+  rpc('undo_vote', { p_id: id }, { read: true }); // Löschen geht auch nach dem Abschalten noch
+}
+function statVote(dish, verdict) {
+  if (state.fat) return; // Fettsack-Bewertungen zählen nicht
+  const date = state.date, k = `${date}|${dish.key}`;
+  statRetract(date, dish.key);
+  const body = votePayload(dish, { date, location: state.location, verdict });
+  if (!body) return;
+  const p = rpc('submit_vote', body).then((id) => (typeof id === 'string' ? id : null));
+  votePending.set(k, p);
+  p.then((id) => {
+    if (votePending.get(k) !== p) return; // inzwischen zurückgenommen
+    votePending.delete(k);
+    if (id) setVoteId(date, dish.key, id);
+  });
 }
 
 // ---------- Sortierung: wenig Kalorien zuerst ----------
@@ -658,6 +715,7 @@ function flyOut(card, dish, verdict, dy = 0) {
 function decide(dish, verdict) {
   state.decisions[dish.key] = verdict;
   saveDecisions();
+  statVote(dish, verdict);
   if (remaining().length === 0) {
     setTimeout(() => {
       if (remaining().length === 0) render();
@@ -680,6 +738,7 @@ function swipeButton(verdict) {
 function undo() {
   const keys = decidedKeys();
   if (!keys.length) return;
+  if (!state.fat) statRetract(state.date, keys[keys.length - 1]);
   delete state.decisions[keys[keys.length - 1]];
   saveDecisions();
   render();
@@ -871,6 +930,7 @@ function renderSummary() {
         rm.addEventListener('click', () => {
           state.decisions[d.key] = 'dislike';
           saveDecisions();
+          statVote(d, 'dislike');
           renderSummary();
         });
         row.append(rm);
@@ -1240,6 +1300,7 @@ function askConfirm(text) {
 async function reset() {
   if (!state.date) return;
   if (!(await askConfirm(`Alle Bewertungen für ${longDate.format(parseISO(state.date))} zurücksetzen?`))) return;
+  if (!state.fat) for (const key of Object.keys(state.decisions)) statRetract(state.date, key);
   state.decisions = {};
   saveDecisions();
   if (state.menu) render();
@@ -1580,7 +1641,14 @@ async function openGame() {
   gameOpen = true;
   try {
     const { startGame } = await import('./game.js');
-    startGame({ onClose: () => { gameOpen = false; } });
+    startGame({
+      onClose: () => { gameOpen = false; },
+      // Runde anonym in die Bestenliste (nur wenn die Statistik eingerichtet und nicht abgeschaltet ist)
+      onScore: (s, seconds) => {
+        const body = roundPayload(s, seconds, nick(), state.location);
+        return body ? rpc('submit_round', body) : null;
+      },
+    });
   } catch { gameOpen = false; }
 }
 $('game-btn').addEventListener('click', openGame);
@@ -1740,6 +1808,8 @@ function showIntro() {
 }
 
 // ---------- Start ----------
+// Link zur Statistikseite nur, wenn die Statistik eingerichtet ist (config.json vorhanden)
+config().then((c) => { if (c) $('stats-link').hidden = false; });
 showIntro();
 detectLocation();
 buildDayStrip();

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <script src="theme-init.js"></script>
+  <title>Statistik · Kantinen-Swipe</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="stats-body">
+  <header class="stats-head">
+    <a class="stats-back" href="./" aria-label="Zurück zur App">←</a>
+    <h1 class="stats-title">Statistik</h1>
+  </header>
+  <nav class="stats-locs" id="stats-locs" aria-label="Standort"></nav>
+
+  <main class="stats-main">
+    <p id="stats-state" class="muted center">Lade Statistik …</p>
+
+    <div id="stats-content" hidden>
+      <section class="stats-tiles" id="stats-totals" aria-label="Gesamtzahlen"></section>
+
+      <section class="stats-card" aria-labelledby="h-board">
+        <h2 id="h-board">🏆 Tablett-Rush Bestenliste</h2>
+        <div class="stats-tabs" role="group" aria-label="Zeitraum">
+          <button type="button" data-board="today">Heute</button>
+          <button type="button" data-board="week" aria-pressed="true">Woche</button>
+          <button type="button" data-board="all">Immer</button>
+        </div>
+        <ol class="stats-board" id="stats-board"></ol>
+      </section>
+
+      <section class="stats-card" aria-labelledby="h-top">
+        <h2 id="h-top">♥ Beliebteste Gerichte dieser Woche</h2>
+        <ol class="stats-dishes" id="stats-top"></ol>
+        <h3 class="stats-sub">✗ Am häufigsten abgelehnt</h3>
+        <ol class="stats-dishes" id="stats-flop"></ol>
+      </section>
+
+      <section class="stats-card" aria-labelledby="h-cat">
+        <h2 id="h-cat">Like-Quote nach Kategorie</h2>
+        <p class="stats-note muted">Letzte 30 Tage, Anteil der Likes an allen Bewertungen.</p>
+        <div class="stats-bars" id="stats-cats"></div>
+        <h3 class="stats-sub">Nach Ernährung</h3>
+        <div class="stats-bars" id="stats-diets"></div>
+      </section>
+
+      <section class="stats-card" aria-labelledby="h-kcal">
+        <h2 id="h-kcal">Kalorien</h2>
+        <div class="stats-tiles" id="stats-kcal"></div>
+        <p class="stats-note muted">Durchschnitt der geschätzten Kalorien (±30 %), letzte 30 Tage.</p>
+      </section>
+
+      <section class="stats-card" aria-labelledby="h-when">
+        <h2 id="h-when">Wann wird geswiped und gespielt?</h2>
+        <p class="stats-note muted">Letzte 30 Tage, Berliner Zeit.</p>
+        <div class="stats-bars" id="stats-weekdays"></div>
+        <h3 class="stats-sub">Nach Uhrzeit</h3>
+        <div class="stats-bars" id="stats-hours"></div>
+      </section>
+
+      <section class="stats-card" id="stats-nutrition-card" aria-labelledby="h-ki" hidden>
+        <h2 id="h-ki">KI-Gegenprobe der Nährwerte</h2>
+        <p class="stats-note muted">Mediane Abweichung der KI-Schätzung vom Baukasten (kcal) je Build, und wie viele Gerichte die KI-Werte bekommen haben.</p>
+        <div class="stats-bars" id="stats-nutrition"></div>
+      </section>
+    </div>
+
+    <section class="stats-card" aria-labelledby="h-me">
+      <h2 id="h-me">Du</h2>
+      <p id="stats-streak" class="stats-streak"></p>
+      <form id="nick-form" class="stats-nick" hidden>
+        <label for="nick-input">Spitzname für die Bestenliste (freiwillig)</label>
+        <div class="stats-nick-row">
+          <input id="nick-input" maxlength="16" autocomplete="off" placeholder="Anonym">
+          <button type="submit" class="pill-btn">Speichern</button>
+        </div>
+        <p id="nick-msg" class="stats-note muted" role="status"></p>
+      </form>
+      <label class="stats-toggle" id="optout-row" hidden>
+        <input type="checkbox" id="optout"> Anonyme Statistik senden
+      </label>
+      <p class="stats-note muted">
+        Gespeichert werden nur Bewertungen (Gericht, Tag, Standort, Kategorie, Kalorien, Like oder Nope) und Spielstände.
+        Keine Geräte-ID, kein Konto, keine Namen außer einem freiwilligen Spitznamen. Deine Serie berechnet nur dein Browser.
+        Die Daten liegen bei Supabase.
+      </p>
+    </section>
+  </main>
+
+  <script src="stats-page.js" type="module"></script>
+</body>
+</html>
