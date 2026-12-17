@@ -1,20 +1,11 @@
 // Anonyme Statistik über Supabase: ohne SDK, nur fetch auf die Datenbank-Funktionen (supabase/schema.sql).
 // Ist config.json leer ({}, keine SUPABASE_*-Variablen beim Bauen) oder fehlt, bleibt alles aus, die App läuft wie vorher.
-// Gesendet wird nie eine Geräte-ID oder etwas Persönliches: nur Gericht, Bewertung, Spielstand und ein freiwilliger Spitzname.
+// Gesendet wird nie eine Geräte-ID, ein Name oder sonst etwas Persönliches: nur Gericht, Bewertung und Spielstand.
 // Gesendet wird erst nach Einwilligung (Dialog in der App oder Schalter auf der Statistikseite).
 
 export const CONSENT_KEY = 'swipe-stats'; // 'ja' = Einwilligung, 'aus' = abgelehnt, fehlt = noch nicht gefragt (nichts senden)
-export const NICK_KEY = 'swipe-nick'; // freiwilliger Spitzname für die Bestenliste
 export const CATEGORIES = ['Hauptgericht', 'Suppe', 'Salat', 'Beilage', 'Dessert', 'Snack', 'Getränk'];
 const DIETS = ['vegan', 'vegetarisch', 'fisch', 'fleisch'];
-const NICK_RE = /^[A-Za-z0-9ÄÖÜäöüß _.-]{2,16}$/; // wie in schema.sql
-
-/** Spitzname bereinigen: Leerraum zusammenfassen; ungültig oder leer -> null. */
-export function cleanNick(s) {
-  const n = String(s ?? '').replace(/\s+/g, ' ').trim();
-  return NICK_RE.test(n) ? n : null;
-}
-
 /** config.json prüfen: { url: 'https://….supabase.co', key: '…' } -> { url, key } oder null. */
 export function parseConfig(c) {
   if (!c || typeof c.url !== 'string' || typeof c.key !== 'string' || !c.key.trim()) return null;
@@ -45,12 +36,12 @@ export function votePayload(dish, { date, location, verdict }) {
 }
 
 /** Spielrunde als Parameter für submit_round; null bei 0 Punkten (nichts einzutragen). */
-export function roundPayload({ score, caught, maxCombo, lv }, seconds, nick, location) {
+export function roundPayload({ score, caught, maxCombo, lv }, seconds, location) {
   if (!(score > 0) || !(caught > 0)) return null;
   return {
     p_score: score, p_caught: caught, p_max_combo: maxCombo, p_level: lv + 1,
     p_duration_s: Math.min(7200, Math.max(1, Math.round(seconds))),
-    p_nickname: cleanNick(nick), p_location: /^[a-z]{2,12}$/.test(location || '') ? location : null,
+    p_location: /^[a-z]{2,12}$/.test(location || '') ? location : null,
   };
 }
 
@@ -64,15 +55,6 @@ export function asked() {
 export function setEnabled(on) {
   try { localStorage.setItem(CONSENT_KEY, on ? 'ja' : 'aus'); } catch {}
 }
-export function nick() {
-  try { return cleanNick(localStorage.getItem(NICK_KEY)); } catch { return null; }
-}
-export function setNick(n) {
-  const c = cleanNick(n);
-  try { if (c) localStorage.setItem(NICK_KEY, c); else localStorage.removeItem(NICK_KEY); } catch {}
-  return c;
-}
-
 let cfg = null;
 /** Lädt config.json einmal. Ergebnis: { url, key } oder null (Statistik nicht eingerichtet). */
 export function config() {

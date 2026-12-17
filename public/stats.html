@@ -37,19 +37,13 @@
     <div id="stats-content" class="dash" hidden>
       <section class="kpis span-12" id="kpis" aria-label="Kennzahlen"></section>
 
-      <section class="panel span-8" aria-labelledby="h-activity">
+      <section class="panel span-12" aria-labelledby="h-activity">
         <header class="panel-head">
           <h2 id="h-activity" class="panel-title">Bewertungen pro Tag</h2>
           <div class="legend"><span class="key key-like"></span>Like <span class="key key-nope"></span>Nope</div>
         </header>
         <div class="chart" id="ch-daily" data-h="210"></div>
         <p class="panel-foot muted">Letzte 30 Tage</p>
-      </section>
-
-      <section class="panel span-4" aria-labelledby="h-rate">
-        <header class="panel-head"><h2 id="h-rate" class="panel-title">Like-Quote</h2></header>
-        <div class="chart" id="ch-gauge" data-h="150"></div>
-        <div class="mini-stats" id="rate-split"></div>
       </section>
 
       <section class="panel span-7" aria-labelledby="h-heat">
@@ -96,6 +90,7 @@
           <div class="legend"><span class="key key-like"></span>Like <span class="key key-nope"></span>Nope</div>
         </header>
         <div class="chart" id="ch-kcal" data-h="200"></div>
+        <div class="mini-stats" id="kcal-avg"></div>
         <p class="panel-foot muted">Geschätzte kcal (±30 %) der bewerteten Gerichte, letzte 30 Tage</p>
       </section>
 
@@ -103,12 +98,6 @@
         <header class="panel-head"><h2 id="h-scores" class="panel-title">Punkteverteilung</h2></header>
         <div class="chart" id="ch-scores" data-h="200"></div>
         <p class="panel-foot muted">Alle Runden, in Zehnerschritten</p>
-      </section>
-
-      <section class="panel span-12" aria-labelledby="h-rounds">
-        <header class="panel-head"><h2 id="h-rounds" class="panel-title">Spiele pro Tag</h2></header>
-        <div class="chart" id="ch-rounds" data-h="180"></div>
-        <p class="panel-foot muted">Letzte 30 Tage</p>
       </section>
 
       <section class="panel span-12" id="ki-panel" aria-labelledby="h-ki" hidden>
@@ -124,20 +113,13 @@
     <section class="panel me-panel" aria-labelledby="h-me">
       <h2 id="h-me" class="panel-title">Du</h2>
       <p id="stats-streak" class="stats-streak"></p>
-      <form id="nick-form" class="stats-nick" hidden>
-        <label for="nick-input">Spitzname für die Bestenliste (freiwillig)</label>
-        <div class="stats-nick-row">
-          <input id="nick-input" maxlength="16" autocomplete="off" placeholder="Anonym">
-          <button type="submit" class="pill-btn">Speichern</button>
-        </div>
-        <p id="nick-msg" class="stats-note muted" role="status"></p>
-      </form>
+      <p id="consent-msg" class="stats-note muted" role="status"></p>
       <label class="stats-toggle" id="optout-row" hidden>
         <input type="checkbox" id="optout"> Anonyme Statistik senden
       </label>
       <p class="stats-note muted">
         Gespeichert wird nur mit deiner Einwilligung: Bewertungen (Gericht, Tag, Standort, Kategorie, Kalorien, Like oder Nope) und Spielstände.
-        Keine Geräte-ID, kein Konto, keine IP-Adresse, keine Namen außer einem freiwilligen Spitznamen. Deine Serie berechnet nur dein Browser.
+        Vollständig anonym: keine Namen, keine Geräte-ID, kein Konto, keine IP-Adresse. Deine Serie berechnet nur dein Browser.
         Die Daten liegen bei Supabase.
       </p>
     </section>

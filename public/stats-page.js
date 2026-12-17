@@ -1,7 +1,7 @@
 // Statistik-Dashboard: liest die Summen aus Supabase (public_stats) und zeichnet sie als SVG/HTML-Diagramme, ohne Bibliothek.
 // Farben kommen aus den CSS-Variablen der Seite (Farbthema, Hell/Dunkel). Like und Nope unterscheiden sich zusätzlich durch Schraffur.
 // Persönliches (Serie) rechnet nur der Browser.
-import { rpc, config, enabled, asked, setEnabled, nick, setNick, cleanNick, streak } from './supa.js';
+import { rpc, config, enabled, asked, setEnabled, streak } from './supa.js';
 
 const LOCS = [['', 'Alle'], ['ffm', 'Frankfurt'], ['dus', 'Düsseldorf'], ['han', 'Hannover']];
 const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -13,6 +13,8 @@ const nf = new Intl.NumberFormat('de-DE');
 const dayFmt = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 const shortFmt = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'numeric', timeZone: 'UTC' });
 const timeFmt = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' });
+const boardFmt = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short', timeZone: 'Europe/Berlin' });
+const dateOf = (ts) => boardFmt.format(new Date(ts));
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 const asDay = (iso) => new Date(iso + 'T12:00:00Z');
 
@@ -153,21 +155,6 @@ function line(box, { labels, values, ref, label, yFmt, tipLines }) {
   });
 }
 
-// Halbkreis-Anzeige für einen Anteil
-function gauge(box, share, sub) {
-  const { svg, w, h } = frame(box, `Like-Quote ${share} Prozent`);
-  const r = Math.min(w / 2 - 12, h - 26), cx = w / 2, cy = h - 14;
-  const arc = (a0, a1) => {
-    const p = (a) => [cx + r * Math.cos(Math.PI * (1 - a)), cy - r * Math.sin(Math.PI * (1 - a))];
-    const [x0, y0] = p(a0), [x1, y1] = p(a1);
-    return `M${x0},${y0}A${r},${r} 0 0 1 ${x1},${y1}`;
-  };
-  S('path', { d: arc(0, 1), class: 'gauge-track' }, svg);
-  if (share > 0) S('path', { d: arc(0, Math.min(0.999, share / 100)), class: 'gauge-value' }, svg);
-  S('text', { x: cx, y: cy - r * 0.3, class: 'gauge-num', 'text-anchor': 'middle' }, svg, `${share} %`);
-  S('text', { x: cx, y: cy - 2, class: 'tick', 'text-anchor': 'middle' }, svg, sub);
-}
-
 // Mini-Verlauf in den Kennzahl-Kacheln
 function sparkline(values) {
   const w = 120, h = 34;
@@ -239,8 +226,6 @@ function kpis() {
     ['Like-Quote', `${pct(t.likes || 0, t.votes || 0)} %`, `${nf.format(t.likes || 0)} Likes`, daily.filter((d) => d.likes + d.nopes).map((d) => pct(d.likes, d.likes + d.nopes))],
     ['Spiele', nf.format(t.rounds || 0), t.roundsToday != null ? `heute ${nf.format(t.roundsToday)}` : '', daily.map((d) => d.rounds)],
     ['Rekord', t.best != null ? nf.format(t.best) : '–', t.avgScore != null ? `Ø ${nf.format(t.avgScore)} Punkte` : 'Punkte', null],
-    ['Spieler', nf.format(t.players || 0), 'mit Spitzname', null],
-    ['Aktive Tage', nf.format(t.days || 0), 'mit Bewertungen', null],
   ];
   $('kpis').replaceChildren(...tiles.map(([label, value, sub, spark]) => {
     const k = el('div', 'kpi');
@@ -254,17 +239,17 @@ function renderBoard() {
   const list = data?.leaderboard?.[board] || [];
   const ol = $('stats-board');
   if (!list.length) { ol.replaceChildren(el('li', 'muted chart-empty', 'Noch keine Runden. 🎮 in der App starten!')); return; }
-  const me = nick()?.toLowerCase();
   const top = list[0].score || 1;
   ol.replaceChildren(...list.map((r, i) => {
-    const li = el('li', `${i < 3 ? `podium p${i + 1}` : ''}${r.name.toLowerCase() === me ? ' is-me' : ''}`.trim() || null);
+    const li = el('li', i < 3 ? `podium p${i + 1}` : null);
     const bar = el('span', 'board-bar');
     bar.style.width = `${Math.max(4, (r.score / top) * 100)}%`;
     bar.setAttribute('aria-hidden', 'true');
     const main = el('span', 'board-main');
-    main.append(el('span', 'board-name', r.name), bar);
+    // Keine Namen: Stufe und Tag der Runde
+    main.append(el('span', 'board-name', `Stufe ${r.level} · ${dateOf(r.created_at)}`), bar);
     li.append(el('span', 'board-rank', ['🥇', '🥈', '🥉'][i] || `${i + 1}`), main, el('span', 'board-score', nf.format(r.score)));
-    li.setAttribute('aria-label', `Platz ${i + 1}: ${r.name}, ${r.score} Punkte, Stufe ${r.level}`);
+    li.setAttribute('aria-label', `Platz ${i + 1}: ${r.score} Punkte, Stufe ${r.level}, ${dateOf(r.created_at)}`);
     return li;
   }));
 }
@@ -292,7 +277,6 @@ function render() {
   if (!data) return;
   hideTip();
   kpis();
-  const t = data.totals || {};
   const daily = data.daily || [];
   if (daily.some((d) => d.likes + d.nopes > 0)) {
     columns($('ch-daily'), {
@@ -302,14 +286,13 @@ function render() {
       tipLines: (i) => { const d = daily[i]; return [dayFmt.format(asDay(d.day)), `♥ ${d.likes} Likes`, `✗ ${d.nopes} Nopes`, `${pct(d.likes, d.likes + d.nopes)} % Likes`]; },
     });
   } else empty($('ch-daily'));
-  gauge($('ch-gauge'), pct(t.likes || 0, t.votes || 0), `${nf.format(t.likes || 0)} von ${nf.format(t.votes || 0)}`);
   const mini = (label, v) => { const m = el('div', 'mini'); m.append(el('span', null, label), el('b', null, v != null ? `${nf.format(v)} kcal` : '–')); return m; };
-  $('rate-split').replaceChildren(mini('Ø gelikt', data.kcal?.liked), mini('Ø abgelehnt', data.kcal?.noped));
+  $('kcal-avg').replaceChildren(mini('Ø gelikt', data.kcal?.liked), mini('Ø abgelehnt', data.kcal?.noped));
 
   heatmap($('ch-heat'), data.heatmap || []);
   renderBoard();
   dishList($('stats-top'), (data.topDishes || []).slice(0, 6), false);
-  dishList($('stats-flop'), (data.flopDishes || []).slice(0, 4), true);
+  dishList($('stats-flop'), (data.flopDishes || []).slice(0, 3), true);
   const rate = (rows, name) => rows.map((c) => ({ label: name(c), share: pct(c.likes, c.total), likes: c.likes, total: c.total }));
   hbars($('stats-cats'), rate(data.categories || [], (c) => c.category));
   hbars($('stats-diets'), rate(data.diets || [], (c) => DIET_NAMES[c.diet] || c.diet));
@@ -339,14 +322,6 @@ function render() {
       tipLines: (i) => [buckets[i] >= 150 ? 'ab 150 Punkte' : `${buckets[i]}–${buckets[i] + 9} Punkte`, `${byB.get(buckets[i]) || 0} Runden`],
     });
   } else empty($('ch-scores'), 'Noch keine Runden.');
-  if (daily.some((d) => d.rounds > 0)) {
-    columns($('ch-rounds'), {
-      label: 'Spiele pro Tag', every: 7,
-      labels: daily.map((d) => shortFmt.format(asDay(d.day))),
-      series: [{ values: daily.map((d) => d.rounds), cls: 'f-accent' }],
-      tipLines: (i) => [dayFmt.format(asDay(daily[i].day)), `${daily[i].rounds} Spiele`],
-    });
-  } else empty($('ch-rounds'), 'Noch keine Runden.');
   const runs = (data.nutrition || []).filter((r) => r.median_kcal != null);
   $('ki-panel').hidden = !runs.length;
   if (runs.length) {
@@ -412,7 +387,7 @@ function storedLoc() {
 function syncConsent(msg) {
   $('optout').checked = enabled();
   $('consent-panel').hidden = asked();
-  if (msg) $('nick-msg').textContent = msg;
+  if (msg) $('consent-msg').textContent = msg;
 }
 
 async function start() {
@@ -440,23 +415,13 @@ async function start() {
   for (const b of document.querySelectorAll('[data-board]')) b.addEventListener('click', () => { board = b.dataset.board; renderBoard(); });
   $('stats-refresh').addEventListener('click', () => load(true));
 
-  // Einwilligung, Spitzname, Abschalten
-  const form = $('nick-form'), input = $('nick-input'), msg = $('nick-msg'), opt = $('optout');
-  form.hidden = false;
+  // Einwilligung und Abschalten
+  const opt = $('optout');
   $('optout-row').hidden = false;
-  input.value = nick() || '';
+  try { localStorage.removeItem('swipe-nick'); } catch {} // früherer Spitzname: wird nicht mehr verwendet
   syncConsent();
   $('consent-yes').addEventListener('click', () => { setEnabled(true); syncConsent('Danke! Ab jetzt zählen deine Bewertungen und Spiele anonym mit.'); });
   $('consent-no').addEventListener('click', () => { setEnabled(false); syncConsent('Okay, dieses Gerät sendet nichts.'); });
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const raw = input.value.trim();
-    if (raw && !cleanNick(raw)) { msg.textContent = '2 bis 16 Zeichen: Buchstaben, Ziffern, Leerzeichen, Punkt, Strich.'; return; }
-    const saved = setNick(raw);
-    input.value = saved || '';
-    msg.textContent = saved ? `Gespeichert. Ab der nächsten Runde stehst du als „${saved}“ in der Liste.` : 'Gelöscht. Deine Runden zählen als „Anonym“.';
-    if (data) renderBoard();
-  });
   opt.addEventListener('change', () => {
     setEnabled(opt.checked);
     syncConsent(opt.checked ? 'Danke! Bewertungen und Spiele zählen anonym mit.' : 'Abgeschaltet. Dieses Gerät sendet nichts mehr.');

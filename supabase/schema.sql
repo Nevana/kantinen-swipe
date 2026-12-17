@@ -17,9 +17,10 @@ create table if not exists public.game_rounds (
   max_combo integer not null check (max_combo >= 0),
   level integer not null check (level >= 1),
   duration_s integer not null check (duration_s between 1 and 7200),
-  nickname text check (nickname is null or char_length(nickname) between 2 and 16),
   location text check (location is null or location ~ '^[a-z]{2,12}$')
 );
+-- Früher gab es einen freiwilligen Spitznamen. Alles bleibt jetzt vollständig anonym: Spalte samt Inhalt löschen.
+alter table public.game_rounds drop column if exists nickname;
 create index if not exists game_rounds_score_idx on public.game_rounds (score desc);
 create index if not exists game_rounds_created_idx on public.game_rounds (created_at);
 
@@ -65,6 +66,7 @@ grant select, insert, update on table public.nutrition_runs to service_role;
 
 -- Ein Spiel speichern. Prüft, ob die Zahlen zum Spiel passen (Stufe = Punkte / 8 + 1, höchstens 13 Punkte je Fang,
 -- höchstens 4 Fänge pro Sekunde). Fälschen lässt sich das nicht ganz verhindern, aber unsinnige Werte fliegen raus.
+-- p_nickname gibt es nur noch, damit ältere Seiten nicht scheitern: er wird nie gespeichert.
 -- Gibt den Platz in der Wochen- und der Gesamtwertung zurück.
 create or replace function public.submit_round(
   p_score integer, p_caught integer, p_max_combo integer, p_level integer, p_duration_s integer,
@@ -72,7 +74,6 @@ create or replace function public.submit_round(
 ) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
-  nick text := nullif(btrim(regexp_replace(coalesce(p_nickname, ''), '\s+', ' ', 'g')), '');
   week_start timestamptz := date_trunc('week', now() at time zone 'Europe/Berlin') at time zone 'Europe/Berlin';
 begin
   if p_score is null or p_caught is null or p_max_combo is null or p_level is null or p_duration_s is null
@@ -81,17 +82,14 @@ begin
      or p_duration_s < 1 or p_duration_s > 7200 or p_caught > p_duration_s * 4 then
     raise exception 'unplausible Runde' using errcode = '22023';
   end if;
-  if nick is not null and nick !~ '^[A-Za-z0-9ÄÖÜäöüß _.-]{2,16}$' then
-    raise exception 'ungültiger Spitzname' using errcode = '22023';
-  end if;
   if p_location is not null and p_location !~ '^[a-z]{2,12}$' then
     raise exception 'ungültiger Standort' using errcode = '22023';
   end if;
   if (select count(*) from public.game_rounds where created_at > now() - interval '1 minute') >= 60 then
     raise exception 'zu viele Runden, bitte später' using errcode = '54000';
   end if;
-  insert into public.game_rounds (score, caught, max_combo, level, duration_s, nickname, location)
-  values (p_score, p_caught, p_max_combo, p_level, p_duration_s, nick, p_location);
+  insert into public.game_rounds (score, caught, max_combo, level, duration_s, location)
+  values (p_score, p_caught, p_max_combo, p_level, p_duration_s, p_location);
   return jsonb_build_object(
     'week', (select count(*) + 1 from public.game_rounds where created_at >= week_start and score > p_score),
     'all', (select count(*) + 1 from public.game_rounds where score > p_score)
@@ -130,18 +128,14 @@ end $$;
 
 -- ---------- Lesen (öffentlich, nur Summen) ----------
 
--- Bestenliste seit p_since (null = immer): mit Spitzname zählt nur die beste Runde je Name,
--- damit eine Person nicht die ganze Liste füllt; anonyme Runden zählen einzeln. Nur intern (über public_stats).
+-- Bestenliste seit p_since (null = immer): die zehn besten Runden, ohne Namen. Nur intern (über public_stats).
 create or replace function public.stats_leaderboard(p_since timestamptz, p_location text) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(jsonb_build_object('name', coalesce(nickname, 'Anonym'), 'score', score, 'level', level, 'created_at', created_at)
-                            order by score desc, created_at), '[]')
+  select coalesce(jsonb_agg(jsonb_build_object('score', score, 'level', level, 'created_at', created_at) order by score desc, created_at), '[]')
   from (
-    select * from (
-      select r.*, row_number() over (partition by coalesce(lower(nickname), 'anon:' || id) order by score desc, created_at) as rn
-      from public.game_rounds r
-      where (p_since is null or created_at >= p_since) and (p_location is null or location = p_location)
-    ) x where rn = 1 order by score desc, created_at limit 10
+    select score, level, created_at from public.game_rounds
+    where (p_since is null or created_at >= p_since) and (p_location is null or location = p_location)
+    order by score desc, created_at limit 10
   ) y
 $$;
 
@@ -171,8 +165,7 @@ language sql stable security definer set search_path = '' as $$
       'today', (select count(*) from v, t where created_at >= t.day_start),
       'roundsToday', (select count(*) from g, t where created_at >= t.day_start),
       'best', (select max(score) from g),
-      'avgScore', (select round(avg(score)) from g),
-      'players', (select count(distinct lower(nickname)) from g where nickname is not null)
+      'avgScore', (select round(avg(score)) from g)
     ),
     -- Verlauf der letzten 30 Tage (Berliner Datum), auch Tage ohne Daten
     'daily', (select jsonb_agg(jsonb_build_object(

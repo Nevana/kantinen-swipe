@@ -1,7 +1,7 @@
 // Kantinen-Swipe – Vanilla JS, kein Framework.
 import { nearbyFor, nearbyUrl, lokalUrl } from './nearby.js';
 import './pull-refresh.js';
-import { rpc, config, votePayload, roundPayload, nick, asked, setEnabled } from './supa.js';
+import { rpc, config, votePayload, roundPayload, asked, setEnabled } from './supa.js';
 
 const SWIPE_THRESHOLD = 100; // px
 const VELOCITY_THRESHOLD = 0.5; // px/ms
@@ -1666,7 +1666,7 @@ async function openGame() {
       onClose: () => { gameOpen = false; },
       // Runde anonym in die Bestenliste (nur wenn die Statistik eingerichtet und nicht abgeschaltet ist)
       onScore: (s, seconds) => {
-        const body = roundPayload(s, seconds, nick(), state.location);
+        const body = roundPayload(s, seconds, state.location);
         return body ? rpc('submit_round', body) : null;
       },
     });

@@ -3,17 +3,9 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { cleanNick, parseConfig, headersFor, votePayload, roundPayload, streak } from '../public/supa.js';
+import { parseConfig, headersFor, votePayload, roundPayload, streak } from '../public/supa.js';
 import { supabaseConfig, securityHeaders } from '../headers.js';
 import { startServer } from './helpers.js';
-
-test('cleanNick: erlaubt Buchstaben, Umlaute, Ziffern; sonst null', () => {
-  assert.equal(cleanNick('  Tim   Ä  '), 'Tim Ä');
-  assert.equal(cleanNick('a'), null);
-  assert.equal(cleanNick('<script>'), null);
-  assert.equal(cleanNick('x'.repeat(17)), null);
-  assert.equal(cleanNick(null), null);
-});
 
 test('parseConfig: nur https (oder localhost) und ein Schlüssel', () => {
   assert.deepEqual(parseConfig({ url: 'https://abc.supabase.co/', key: ' k ' }), { url: 'https://abc.supabase.co', key: 'k' });
@@ -38,12 +30,12 @@ test('votePayload: passt zu submit_vote, unbekannte Kategorie wird nicht gesende
   assert.equal(votePayload(dish, { date: 'gestern', location: 'ffm', verdict: 'like' }), null);
 });
 
-test('roundPayload: Stufe = lv + 1, nichts bei 0 Punkten', () => {
-  assert.deepEqual(roundPayload({ score: 17, caught: 12, maxCombo: 5, lv: 2 }, 40.4, 'Tim', 'ffm'), {
-    p_score: 17, p_caught: 12, p_max_combo: 5, p_level: 3, p_duration_s: 40, p_nickname: 'Tim', p_location: 'ffm',
+test('roundPayload: Stufe = lv + 1, kein Name, nichts bei 0 Punkten', () => {
+  assert.deepEqual(roundPayload({ score: 17, caught: 12, maxCombo: 5, lv: 2 }, 40.4, 'ffm'), {
+    p_score: 17, p_caught: 12, p_max_combo: 5, p_level: 3, p_duration_s: 40, p_location: 'ffm',
   });
-  assert.equal(roundPayload({ score: 0, caught: 0, maxCombo: 0, lv: 0 }, 10, null, 'ffm'), null);
-  assert.equal(roundPayload({ score: 5, caught: 5, maxCombo: 5, lv: 0 }, 0.2, '!', 'x').p_nickname, null);
+  assert.equal(roundPayload({ score: 0, caught: 0, maxCombo: 0, lv: 0 }, 10, 'ffm'), null);
+  assert.equal(roundPayload({ score: 5, caught: 5, maxCombo: 5, lv: 0 }, 0.2, 'x').p_location, null);
 });
 
 test('streak: Werktage in Folge, Wochenende und ein heute noch leerer Tag brechen nicht', () => {
@@ -98,7 +90,7 @@ const menu = () => ({
 });
 const STATS = {
   totals: { votes: 40, likes: 30, rounds: 7, days: 3 },
-  leaderboard: { today: [], week: [{ name: 'Tim', score: 42, level: 6 }, { name: 'Anonym', score: 17, level: 3 }], all: [{ name: 'Profi', score: 99, level: 13 }] },
+  leaderboard: { today: [], week: [{ score: 42, level: 6, created_at: '2026-12-08T11:00:00Z' }, { score: 17, level: 3, created_at: '2026-12-09T11:00:00Z' }], all: [{ score: 99, level: 13, created_at: '2026-12-01T11:00:00Z' }] },
   topDishes: [{ dish: 'Schnitzel', restaurant: 'Pavillon', location: 'ffm', likes: 9, nopes: 1 }],
   flopDishes: [{ dish: 'Rosenkohl', restaurant: 'Pavillon', location: 'ffm', likes: 0, nopes: 6 }],
   categories: [{ category: 'Hauptgericht', likes: 30, total: 40 }], diets: [{ diet: 'vegan', likes: 3, total: 4 }],
@@ -206,7 +198,7 @@ test('Spielende: Platz aus onScore erscheint mit Link zur Bestenliste', { skip }
   await close();
 });
 
-test('Statistikseite: Zahlen, Bestenliste, Spitzname und Abschalten', { skip }, async () => {
+test('Statistikseite: Zahlen, anonyme Bestenliste und Abschalten', { skip }, async () => {
   const { page, calls, close } = await open({ path: '/stats.html', init: () => { localStorage.setItem('swipe:2026-12-08', JSON.stringify({ decisions: { a: 'like' } })); localStorage.setItem('swipe-location', 'ffm'); } });
   await page.waitForSelector('#stats-content:not([hidden])');
   assert.deepEqual(calls.find((c) => c.name === 'public_stats').body, { p_location: 'ffm' });
@@ -215,14 +207,15 @@ test('Statistikseite: Zahlen, Bestenliste, Spitzname und Abschalten', { skip }, 
   assert.ok(await page.locator('#ch-daily svg path.f-like').count() >= 2);
   assert.ok(await page.locator('#ch-daily svg path.bar-nope').count() >= 2);
   assert.equal(await page.locator('#ch-heat .heat-c[data-l="5"]').count(), 1);
-  assert.match(await page.locator('#ch-gauge').textContent(), /75 %/);
+  assert.match(await page.locator('#kcal-avg').textContent(), /712 kcal.*901 kcal/);
   assert.ok(await page.locator('#ch-ki svg circle.dot').count() >= 1);
   assert.match(await page.locator('#stats-rest').textContent(), /Pavillon/);
   await page.locator('#ch-heat .heat-c[data-l="5"]').hover();
   assert.match(await page.locator('#tip').textContent(), /Montag, 11–12 Uhr.*9 Aktionen/);
-  assert.deepEqual(await page.locator('#stats-board .board-name').allTextContents(), ['Tim', 'Anonym']);
+  assert.deepEqual(await page.locator('#stats-board .board-score').allTextContents(), ['42', '17']);
+  assert.deepEqual(await page.locator('#stats-board .board-name').allTextContents(), ['Stufe 6 · 8. Dez.', 'Stufe 3 · 9. Dez.']); // keine Namen
   await page.click('[data-board="all"]');
-  assert.deepEqual(await page.locator('#stats-board .board-name').allTextContents(), ['Profi']);
+  assert.deepEqual(await page.locator('#stats-board .board-score').allTextContents(), ['99']);
   assert.match(await page.locator('#stats-top').textContent(), /Schnitzel.*♥ 9/);
   assert.match(await page.locator('#stats-cats').textContent(), /75 %\(40\)/);
   assert.ok(await page.locator('#ki-panel').isVisible());
@@ -231,21 +224,13 @@ test('Statistikseite: Zahlen, Bestenliste, Spitzname und Abschalten', { skip }, 
   await page.click('.stats-loc[data-loc=""]');
   await wait(() => calls.filter((c) => c.name === 'public_stats').length === 2);
   assert.deepEqual(calls.filter((c) => c.name === 'public_stats')[1].body, { p_location: null });
-  // Spitzname
-  await page.fill('#nick-input', '<b>');
-  await page.click('#nick-form button');
-  assert.match(await page.locator('#nick-msg').textContent(), /2 bis 16 Zeichen/);
-  await page.fill('#nick-input', 'Kantinen Kalle');
-  await page.click('#nick-form button');
-  assert.equal(await page.evaluate(() => localStorage.getItem('swipe-nick')), 'Kantinen Kalle');
   // Abschalten
   await page.click('#optout');
   assert.equal(await page.evaluate(() => localStorage.getItem('swipe-stats')), 'aus');
   // Kein seitliches Scrollen, Eingabe ≥ 16 px, Tap-Ziele ≥ 40 px
-  const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, fs: parseFloat(getComputedStyle(document.getElementById('nick-input')).fontSize) }));
+  const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, }));
   assert.equal(m.sw, m.cw);
-  assert.ok(m.fs >= 16);
-  for (const sel of ['.stats-back', '.stats-loc', '[data-board="week"]', '#nick-form button']) {
+  for (const sel of ['.stats-back', '.stats-loc', '[data-board="week"]', '.stats-refresh', '#optout-row']) {
     const b = await page.locator(sel).first().boundingBox();
     assert.ok(b.width >= 40 && b.height >= 40, sel);
   }
@@ -306,6 +291,6 @@ test('Dashboard auf dem Desktop: Raster mit mehreren Spalten, kein Überlauf', {
 test('Statistikseite ohne Supabase sagt das', { skip }, async () => {
   const { page, close } = await open({ base: srvOff.base, path: '/stats.html' });
   await page.waitForFunction(() => /nicht eingerichtet/.test(document.getElementById('stats-state').textContent));
-  assert.equal(await page.locator('#nick-form').isVisible(), false);
+  assert.equal(await page.locator('#optout-row').isVisible(), false);
   await close();
 });

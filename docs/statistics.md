@@ -7,12 +7,12 @@ Optional. Without the `SUPABASE_*` variables the app behaves exactly as before: 
 | Data | When | Table |
 |---|---|---|
 | Rating: menu date, location, restaurant, dish name, category, diet, estimated kcal, like or nope | every swipe (not in "Fettsack" mode) | `votes` |
-| Game round: score, catches, best combo, level, play time, optional nickname, location | every round with at least 1 point | `game_rounds` |
+| Game round: score, catches, best combo, level, play time, location (no name) | every round with at least 1 point | `game_rounds` |
 | AI cross-check per day: dishes, compared dishes, median deviation (kcal/protein/fat), replaced dishes, threshold | build (workflow), one row per day | `nutrition_runs` |
 
-There is **no device ID, no account, no IP address and no cookie** in the data. Undo, reset and "remove from favourites" delete the matching row: the random row ID is kept next to the ratings in `localStorage` (`swipe:YYYY-MM-DD` → `votes`). The streak on the stats page is computed only in the browser from the local ratings.
+There is **no name, no device ID, no account, no IP address and no cookie** in the data. Undo, reset and "remove from favourites" delete the matching row: the random row ID is kept next to the ratings in `localStorage` (`swipe:YYYY-MM-DD` → `votes`). The streak on the stats page is computed only in the browser from the local ratings.
 
-**Consent first:** nothing is sent until the user agrees. When the statistics are configured, the app asks once (own dialog, both answers equally prominent); closing it without an answer asks again next visit. The answer lives in `localStorage` `swipe-stats` (`ja` / `aus`; missing = not asked, nothing is sent). The stats page shows the same question and a switch to change it later. Everyone can view the statistics either way. The nickname lives in `swipe-nick`. Supabase itself (as hosting provider) sees IP addresses in its request logs; pick an EU region for the project.
+**Consent first:** nothing is sent until the user agrees. When the statistics are configured, the app asks once (own dialog, both answers equally prominent); closing it without an answer asks again next visit. The answer lives in `localStorage` `swipe-stats` (`ja` / `aus`; missing = not asked, nothing is sent). The stats page shows the same question and a switch to change it later. Everyone can view the statistics either way. There are no names or nicknames anywhere; an old `swipe-nick` entry is deleted when the stats page opens. Supabase itself (as hosting provider) sees IP addresses in its request logs; pick an EU region for the project.
 
 ## Security model
 
@@ -22,8 +22,8 @@ The publishable key is public by design (it ships in `config.json`). So the role
 |---|---|
 | `submit_vote(...) → uuid` | Validates and stores one rating, returns its ID. Dates only ±14 days, known categories and diets only. |
 | `undo_vote(id) → boolean` | Deletes one rating by its random ID (within 14 days). |
-| `submit_round(...) → { week, all }` | Stores a round if it is plausible (level = score/8 + 1, at most 13 points per catch, at most 4 catches per second, nickname 2–16 safe characters). Returns the rank this week and overall. |
-| `public_stats(location) → json` | Aggregates only: totals (incl. today, record, average score, players), leaderboards (today/week/all, best round per nickname), daily series for 30 days, weekday × hour heatmap, score histogram, likes/nopes per 200-kcal bin, like rate by category, diet and bistro, top and flop dishes this week, AI cross-check history. |
+| `submit_round(...) → { week, all }` | Stores a round if it is plausible (level = score/8 + 1, at most 13 points per catch, at most 4 catches per second). A nickname from older pages is accepted but never stored. Returns the rank this week and overall. |
+| `public_stats(location) → json` | Aggregates only: totals (incl. today, record, average score), leaderboards (today/week/all, top 10 rounds without names), daily series for 30 days, weekday × hour heatmap, score histogram, likes/nopes per 200-kcal bin, like rate by category, diet and bistro, top and flop dishes this week, AI cross-check history. |
 
 Both write functions refuse new rows when more than 600 ratings or 60 rounds arrived in the last minute (crude flood guard). A determined person can still post fake scores within the plausible range; delete them in the Table Editor if needed.
 
