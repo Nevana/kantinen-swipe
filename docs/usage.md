@@ -14,3 +14,7 @@ The UI is German; quoted button and label names below are the German UI texts.
 - **Easter eggs:**
   - *Fettsack mode* (type `fettsack` or tap the date 5×): only the heaviest dishes, nope counts as like. Ratings made there are not saved.
   - *Tablett-Rush* (🎮, `mahlzeit`, or 5× on the progress counter): catch-the-food minigame with combo, levels and high scores (`swipe-game-best`, `swipe-game-top`), code in `public/game.js`. The UI tests play through it; `GAME_SHOTS=<folder> npm test` saves screenshots.
+
+## Statistics
+
+If the site has Supabase configured, the summary shows "📊 Was mögen die anderen?". It opens `stats.html`: leaderboard of Tablett-Rush (today, week, all time), most liked and most rejected dishes of the week, like rate by category and diet, average calories, usage by weekday and hour, the AI cross-check history and your own streak (computed only in your browser). There you can set a nickname for the leaderboard or switch sending off. Details: [statistics.md](statistics.md).

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { ROOT } from './helpers.js';
 
 // Nachgebaute API: answer(location, date) liefert [Status, Menü]
-async function build(answer) {
+async function build(answer, extraEnv = {}) {
   let day = 0;
   const api = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
@@ -22,12 +22,15 @@ async function build(answer) {
     const code = await new Promise((resolve) => {
       const p = spawn(process.execPath, ['build-static.js'], {
         cwd: ROOT, stdio: 'ignore',
-        env: { ...process.env, BASE_URL: `http://127.0.0.1:${api.address().port}`, DIST: dist, IMG_CACHE: '', PUBLIC: '' },
+        env: { ...process.env, BASE_URL: `http://127.0.0.1:${api.address().port}`, DIST: dist, IMG_CACHE: '', PUBLIC: '', SUPABASE_URL: '', SUPABASE_PUBLISHABLE_KEY: '', ...extraEnv },
       });
       p.on('exit', resolve);
     });
     const index = await readFile(path.join(dist, 'data', 'index.json'), 'utf8').then(JSON.parse, () => null);
-    return { code, index };
+    const config = await readFile(path.join(dist, 'config.json'), 'utf8').then(JSON.parse, () => null);
+    const headers = await readFile(path.join(dist, '_headers'), 'utf8').catch(() => '');
+    const stats = await readFile(path.join(dist, 'stats.html'), 'utf8').catch(() => null);
+    return { code, index, config, headers, stats };
   } finally {
     api.close();
     await rm(dist, { recursive: true, force: true });
@@ -42,6 +45,21 @@ test('Build: läuft durch, wenn Frankfurt Daten hat', async () => {
   const { code, index } = await build((loc) => (loc === 'ffm' ? ok : empty));
   assert.equal(code, 0);
   assert.equal(index.locations.ffm.length, 10);
+});
+
+test('Build: Statistik nur mit SUPABASE_*-Variablen (config.json und connect-src)', async () => {
+  const ohne = await build((loc) => (loc === 'ffm' ? ok : empty));
+  assert.deepEqual(ohne.config, {});
+  assert.doesNotMatch(ohne.headers, /connect-src/);
+  assert.ok(ohne.stats, 'stats.html fehlt');
+  const mit = await build((loc) => (loc === 'ffm' ? ok : empty), { SUPABASE_URL: 'https://abc.supabase.co/', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test' });
+  assert.equal(mit.code, 0);
+  assert.deepEqual(mit.config, { url: 'https://abc.supabase.co', key: 'sb_publishable_test' });
+  assert.match(mit.headers, /connect-src 'self' https:\/\/abc\.supabase\.co;/);
+  // Ein geheimer Schlüssel darf nie ausgeliefert werden: Build bricht ab
+  const geheim = await build((loc) => (loc === 'ffm' ? ok : empty), { SUPABASE_URL: 'https://abc.supabase.co', SUPABASE_PUBLISHABLE_KEY: 'sb_secret_xyz' });
+  assert.notEqual(geheim.code, 0);
+  assert.equal(geheim.config, null);
 });
 
 test('Build: bricht ab, wenn die API für Frankfurt gestört ist (alte Seite bleibt online)', async () => {

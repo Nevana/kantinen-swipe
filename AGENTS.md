@@ -27,7 +27,8 @@ Kantinen-Swipe: Vanilla JS, Node ≥ 20, **keine Dependencies**. Sprache von UI,
 - Die statische Version liest `data/menu-<standort>-YYYY-MM-DD.json` statt `/api/menu` (`data-mode="static"`). Jede Änderung am Menü-JSON oder an Bildpfaden muss in `server.js` **und** `build-static.js` passen.
 - Kategorien (`CATEGORY_RULES` in `server.js`), Ernährung (`MEAT`/`FISH` in `diet.js`) und Nährwerte (`TERMS` in `kcal.js`, Baukasten: Rolle, kcal, Protein und Fett je Begriff) sind Faustregeln. Fehlerhafte Einordnung durch ein Stichwort beheben, nicht durch Sonderfälle im Code. Kalorienwerte bleiben als Schätzung (±30 %) gekennzeichnet.
 - Nach Änderungen an Kategorien, Diät oder Kalorien die Doku dazu (`docs/nutrition.md`) mitziehen.
-- Bewertungen liegen nur im `localStorage` (`swipe:YYYY-MM-DD`, `swipe-filter`, `swipe-diet`, `swipe-theme`, `swipe-palette`, `swipe-location`, `swipe-intro`, `swipe-game-best`, `swipe-game-top`). Schlüssel nicht umbenennen, sonst gehen Nutzerdaten verloren.
+- Bewertungen liegen im `localStorage` (`swipe:YYYY-MM-DD` mit `decisions` und `votes`, `swipe-filter`, `swipe-diet`, `swipe-theme`, `swipe-palette`, `swipe-location`, `swipe-intro`, `swipe-game-best`, `swipe-game-top`, `swipe-stats`, `swipe-nick`). Schlüssel nicht umbenennen, sonst gehen Nutzerdaten verloren.
+- Anonyme Statistik (`public/supa.js`, `supabase/schema.sql`, `docs/statistics.md`): keine Geräte-ID, kein Fingerprint, keine IP in die Daten. Die Rolle `anon` bekommt nie direkten Tabellenzugriff, nur geprüfte Funktionen, lesend nur Summen. Neue Felder in `submit_*` und im Client gleichzeitig ändern; `schema.sql` muss erneut ausführbar bleiben. Ohne `config.json` muss die App unverändert laufen.
 - Keine `confirm()`/`alert()`: eingebettete Seiten blockieren sie, es gibt einen eigenen Dialog.
 - Die Seite ist inoffiziell gekennzeichnet und für Suchmaschinen gesperrt (`PUBLIC=1`: `noindex`, `robots.txt`). Das nicht aufweichen.
 

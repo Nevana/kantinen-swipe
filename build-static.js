@@ -20,6 +20,9 @@
 //                          Modell-ID mit :free), Ergebnisse in NUTRITION_CACHE (Standard .cache/nutrition.json)
 //   KI_SCHWELLE=10         Abweichung in Prozent (kcal), ab der der KI-Wert den Baukasten ersetzt; „aus“ = nie (Standard 10)
 //   DIST=pfad              Zielordner statt dist/ (für Tests)
+//   SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY   optional: anonyme Statistik (supabase/schema.sql); schreibt dist/config.json
+//                          und erlaubt die Supabase-Adresse in der CSP (connect-src). Ohne beide bleibt die Statistik aus.
+//   STATS_RUN=pfad         optional: Kennzahlen der KI-Gegenprobe als JSON hierhin (für nutrition_runs in Supabase, siehe update.yml)
 // Beendet sich mit Fehler, wenn für Frankfurt (Standard-Standort) mehr Tage fehlschlagen als geladen werden
 // (dann bleibt die alte Seite online). Ein Tag, an dem jedes Bistro einen Fehler meldet, zählt als fehlgeschlagen.
 import { mkdir, readFile, writeFile, rm, copyFile, access, readdir } from 'node:fs/promises';
@@ -27,7 +30,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { LOCATIONS } from './locations.js';
-import { SECURITY_HEADERS } from './headers.js';
+import { SECURITY_HEADERS, securityHeaders, supabaseConfig } from './headers.js';
 import { enrichWithLlm, vergleicheMitLlm, formatVergleich, ersetzeBeiAbweichung, leseSchwelle } from './llm-nutrition.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -35,6 +38,7 @@ const DIST = process.env.DIST ? path.resolve(process.env.DIST) : path.join(ROOT,
 const BASE = process.env.BASE_URL || `http://localhost:${process.env.PORT || 3000}`;
 const IMG_CACHE = process.env.IMG_CACHE ? path.resolve(process.env.IMG_CACHE) : null;
 const PUBLIC = process.env.PUBLIC === '1';
+const SUPABASE = supabaseConfig(); // wirft bei einem geheimen Schlüssel, bevor etwas gebaut wird
 const FETCH_TIMEOUT = 30000; // ms, damit ein hängender Server den Lauf nicht bis zum Workflow-Timeout blockiert
 const exists = (f) => access(f).then(() => true, () => false);
 
@@ -178,6 +182,16 @@ if (vergleich.rows.length) console.log(formatVergleich(vergleich.rows).join('\n'
 // Starke Abweichung: dem KI-Wert vertrauen (Schwelle in Prozent über KI_SCHWELLE, „aus“ schaltet es ab). Nutzt den Cache der Gegenprobe.
 const ersetzt = ersetzeBeiAbweichung(loaded.flatMap((x) => x.menu.dishes), nutrition, leseSchwelle(process.env.KI_SCHWELLE));
 if (ersetzt.length) console.log(`KI ersetzt Baukasten bei ${ersetzt.length} Gerichten (Abweichung über ${leseSchwelle(process.env.KI_SCHWELLE)} %):\n${[...new Map(ersetzt.map((r) => [r.name, r])).values()].map((r) => `  ${r.name.slice(0, 60)} | ${r.von} -> ${r.zu} (${r.prozent} %)`).join('\n')}`);
+if (process.env.STATS_RUN) {
+  // Kennzahlen für den Verlauf auf der Statistikseite (nutrition_runs); hochgeladen wird in einem eigenen Workflow-Schritt.
+  const median = (xs) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] : null);
+  const abw = (f) => median(vergleich.rows.filter((r) => r.baukasten[f]).map((r) => Math.round(Math.abs((r.ki[f] - r.baukasten[f]) / r.baukasten[f]) * 100)));
+  const dishes = new Set(loaded.flatMap((x) => x.menu.dishes.map((d) => d.name))).size;
+  await writeFile(process.env.STATS_RUN, JSON.stringify({
+    dishes, compared: vergleich.rows.length, median_kcal: abw('kcal'), median_protein: abw('protein'), median_fat: abw('fat'),
+    replaced: new Set(ersetzt.map((r) => r.name)).size, threshold: leseSchwelle(process.env.KI_SCHWELLE),
+  }));
+}
 console.log(`KI-Nährwerte: ${llm.filled} Gerichte ergänzt, ${llm.requests} Anfragen${llm.skipped ? ` (${llm.skipped})` : ''}, Gegenprobe ${vergleich.requests} Anfragen`);
 for (const { loc, date, menu } of loaded) await writeFile(path.join(DIST, 'data', `menu-${loc.id}-${date}.json`), JSON.stringify(menu));
 if (MANIFEST) await writeFile(MANIFEST, JSON.stringify(fetchedAt));
@@ -189,8 +203,14 @@ if (PUBLIC) {
   await writeFile(path.join(DIST, 'robots.txt'), 'User-agent: *\nDisallow: /\n');
 }
 await writeFile(path.join(DIST, 'index.html'), html);
-await writeFile(path.join(DIST, '_headers'), `/*\n${Object.entries(SECURITY_HEADERS).map(([k, v]) => `  ${k}: ${v}`).join('\n')}\n`);
-for (const f of ['app.js', 'nearby.js', 'pull-refresh.js', 'game.js', 'styles.css', 'theme-init.js', 'favicon.svg', 'manifest.webmanifest']) await writeFile(path.join(DIST, f), await readFile(path.join(ROOT, 'public', f)));
+// SECURITY_HEADERS plus Supabase in connect-src, falls die Statistik eingerichtet ist
+const headers = SUPABASE ? securityHeaders(SUPABASE.url) : SECURITY_HEADERS;
+await writeFile(path.join(DIST, '_headers'), `/*\n${Object.entries(headers).map(([k, v]) => `  ${k}: ${v}`).join('\n')}\n`);
+await writeFile(path.join(DIST, 'config.json'), JSON.stringify(SUPABASE || {})); // {} = Statistik aus
+let statsHtml = await readFile(path.join(ROOT, 'public', 'stats.html'), 'utf8');
+if (PUBLIC) statsHtml = statsHtml.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n  <meta name="robots" content="noindex, nofollow">');
+await writeFile(path.join(DIST, 'stats.html'), statsHtml);
+for (const f of ['app.js', 'nearby.js', 'pull-refresh.js', 'game.js', 'supa.js', 'stats-page.js', 'styles.css', 'theme-init.js', 'favicon.svg', 'manifest.webmanifest']) await writeFile(path.join(DIST, f), await readFile(path.join(ROOT, 'public', f)));
 // App-Icons (Homescreen, Browser-Tab)
 await mkdir(path.join(DIST, 'icons'), { recursive: true });
 for (const f of await readdir(path.join(ROOT, 'public', 'icons'))) await copyFile(path.join(ROOT, 'public', 'icons', f), path.join(DIST, 'icons', f));
