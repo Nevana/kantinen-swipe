@@ -736,6 +736,8 @@ body.stats-body { height: auto; min-height: 100%; }
 .stats-main [hidden], .dash[hidden] { display: none !important; }
 .stats-state { margin: 40px 0; }
 .dash { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+/* Zwei Panels übereinander in einer Spalte (Like-Quote und Kalorien neben den Top-Gerichten) */
+.dash-stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; min-width: 0; box-shadow: 0 1px 2px rgba(0, 0, 0, .04); }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-bottom: 10px; }
 .panel-title { margin: 0; font-size: .8rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
@@ -750,8 +752,6 @@ body.stats-body { height: auto; min-height: 100%; }
 .key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-left: 4px; }
 .key-like { background: var(--like); }
 .key-nope { background: repeating-linear-gradient(45deg, var(--nope) 0 2px, color-mix(in srgb, var(--nope) 30%, transparent) 2px 4.2px); }
-.key-line { height: 3px; border-radius: 2px; background: var(--accent-text); }
-.key-dash { height: 0; border-top: 2px dashed var(--muted); border-radius: 0; }
 /* SVG-Bestandteile */
 .grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 2 4; }
 .axis { stroke: var(--border); stroke-width: 1; }
@@ -763,8 +763,6 @@ body.stats-body { height: auto; min-height: 100%; }
 .hl { fill: var(--text); opacity: .06; }
 .line { fill: none; stroke: var(--accent-text); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .area { fill: var(--accent-text); opacity: .12; }
-.dot { fill: var(--accent-text); stroke: var(--surface); stroke-width: 2; }
-.ref { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
 /* Kennzahlen */
 .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .kpi { position: relative; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px 38px; min-height: 104px; display: flex; flex-direction: column; gap: 2px; }
@@ -779,17 +777,6 @@ body.stats-body { height: auto; min-height: 100%; }
 .mini span { font-size: .74rem; color: var(--muted); }
 .mini b { font-size: 1rem; font-variant-numeric: tabular-nums; }
 /* Heatmap */
-.heat { display: grid; grid-template-columns: 2em repeat(var(--cols), minmax(0, 1fr)); gap: 3px; align-items: center; }
-.heat-h { font-size: 10px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
-.heat-d { font-size: .74rem; color: var(--muted); }
-.heat-c { aspect-ratio: 1; min-height: 14px; border-radius: 4px; background: var(--chip); }
-.heat-c[data-l="1"] { background: color-mix(in srgb, var(--accent) 22%, var(--chip)); }
-.heat-c[data-l="2"] { background: color-mix(in srgb, var(--accent) 40%, var(--chip)); }
-.heat-c[data-l="3"] { background: color-mix(in srgb, var(--accent) 60%, var(--chip)); }
-.heat-c[data-l="4"] { background: color-mix(in srgb, var(--accent) 80%, var(--chip)); }
-.heat-c[data-l="5"] { background: var(--accent); }
-.heat-c:hover { outline: 2px solid var(--text); outline-offset: 1px; }
-.heat-scale { display: inline-block; width: 64px; height: 10px; border-radius: 3px; background: linear-gradient(90deg, var(--chip), var(--accent)); }
 /* Bestenliste */
 .board { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .board li { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 12px; min-width: 0; }

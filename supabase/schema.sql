@@ -142,14 +142,14 @@ end $$;
 
 -- ---------- Lesen (öffentlich, nur Summen) ----------
 
--- Bestenliste seit p_since (null = Rekorde aller Zeiten): die zehn besten Runden, ohne Namen. Nur intern (über public_stats).
+-- Bestenliste seit p_since (null = Rekorde aller Zeiten): die fünf besten Runden, ohne Namen. Nur intern (über public_stats).
 create or replace function public.stats_leaderboard(p_since timestamptz, p_location text) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object('score', score, 'level', level, 'created_at', created_at) order by score desc, created_at), '[]')
   from (
     select score, level, created_at from public.game_rounds
     where (p_since is null or created_at >= p_since) and (p_location is null or location = p_location)
-    order by score desc, created_at limit 10
+    order by score desc, created_at limit 5
   ) y
 $$;
 
@@ -167,9 +167,7 @@ language sql stable security definer set search_path = '' as $$
   v as (select * from public.votes where p_location is null or location = p_location),
   v30 as (select * from v where created_at > now() - interval '30 days'),
   g as (select * from public.game_rounds where p_location is null or location = p_location),
-  g30 as (select * from g where created_at > now() - interval '30 days'),
-  -- Bewertungen und Spiele der letzten 30 Tage zusammen, für Heatmap und Wochentage
-  act as (select created_at from v30 union all select created_at from g30)
+  g30 as (select * from g where created_at > now() - interval '30 days')
   select jsonb_build_object(
     'generatedAt', now(),
     -- Summen über die letzten 30 Tage (älteres wird ohnehin gelöscht); Rekord und Ø über alle gespeicherten Runden
@@ -191,21 +189,13 @@ language sql stable security definer set search_path = '' as $$
         'rounds', (select count(*) from g30 where (created_at at time zone 'Europe/Berlin')::date = d::date)
       ) order by d)
       from t, generate_series(t.local_now::date - 29, t.local_now::date, interval '1 day') d),
-    -- Wochentag (1 = Montag) mal Stunde
-    'heatmap', coalesce((select jsonb_agg(x) from (
-      select extract(isodow from created_at at time zone 'Europe/Berlin')::int as day,
-             extract(hour from created_at at time zone 'Europe/Berlin')::int as hour, count(*) as n
-      from act group by 1, 2) x), '[]'),
-    -- Punkteverteilung (Zehnerschritte), alle Runden
-    'scores', coalesce((select jsonb_agg(x order by x.bucket) from (
-      select least(score / 10 * 10, 150) as bucket, count(*) as n from g group by 1) x), '[]'),
     -- Kalorien der bewerteten Gerichte in 200er-Schritten, Likes und Nopes getrennt
     'kcalBins', coalesce((select jsonb_agg(x order by x.bin) from (
       select least(kcal / 200 * 200, 1600) as bin, count(*) filter (where liked) as likes, count(*) filter (where not liked) as nopes
       from v30 where kcal is not null group by 1) x), '[]'),
     'restaurants', coalesce((select jsonb_agg(x) from (
       select restaurant, location, count(*) filter (where liked) as likes, count(*) as total
-      from v30 group by restaurant, location order by total desc limit 12) x), '[]'),
+      from v30 group by restaurant, location order by total desc limit 8) x), '[]'),
     'leaderboard', jsonb_build_object(
       'week', public.stats_leaderboard((select week_start from t), p_location),
       'month', public.stats_leaderboard((select month_start from t), p_location),
@@ -216,12 +206,12 @@ language sql stable security definer set search_path = '' as $$
       select dish, restaurant, location, count(*) filter (where liked) as likes, count(*) filter (where not liked) as nopes
       from v, t where menu_date >= t.monday and menu_date < t.monday + 7
       group by dish, restaurant, location having count(*) filter (where liked) > 0
-      order by likes desc, nopes, dish limit 10) x), '[]'),
+      order by likes desc, nopes, dish limit 5) x), '[]'),
     'flopDishes', coalesce((select jsonb_agg(x) from (
       select dish, restaurant, location, count(*) filter (where liked) as likes, count(*) filter (where not liked) as nopes
       from v, t where menu_date >= t.monday and menu_date < t.monday + 7
       group by dish, restaurant, location having count(*) filter (where not liked) > 0
-      order by nopes desc, likes, dish limit 5) x), '[]'),
+      order by nopes desc, likes, dish limit 3) x), '[]'),
     'categories', coalesce((select jsonb_agg(x) from (
       select category, count(*) filter (where liked) as likes, count(*) as total
       from v30 group by category order by total desc) x), '[]'),
@@ -231,17 +221,7 @@ language sql stable security definer set search_path = '' as $$
     'kcal', jsonb_build_object(
       'liked', (select round(avg(kcal)) from v30 where liked and kcal is not null),
       'noped', (select round(avg(kcal)) from v30 where not liked and kcal is not null)
-    ),
-    -- Nutzung der letzten 30 Tage (Bewertungen und Spiele), Berliner Zeit. Wochentag 1 = Montag.
-    'weekdays', coalesce((select jsonb_agg(x order by x.day) from (
-      select extract(isodow from created_at at time zone 'Europe/Berlin')::int as day, count(*) as n
-      from act group by 1) x), '[]'),
-    'hours', coalesce((select jsonb_agg(x order by x.hour) from (
-      select extract(hour from created_at at time zone 'Europe/Berlin')::int as hour, count(*) as n
-      from act group by 1) x), '[]'),
-    'nutrition', coalesce((select jsonb_agg(x order by x.day) from (
-      select day, dishes, compared, median_kcal, median_protein, median_fat, replaced, threshold
-      from public.nutrition_runs order by day desc limit 30) x), '[]')
+    )
   )
 $$;
 

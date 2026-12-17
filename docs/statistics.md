@@ -23,7 +23,7 @@ The publishable key is public by design (it ships in `config.json`). So the role
 | `submit_vote(...) → uuid` | Validates and stores one rating, returns its ID. Dates only ±14 days, known categories and diets only. |
 | `undo_vote(id) → boolean` | Deletes one rating by its random ID (within 14 days). |
 | `submit_round(...) → { week, all }` | Stores a round if it is plausible (level = score/8 + 1, at most 13 points per catch, at most 4 catches per second). A nickname from older pages is accepted but never stored. Returns the rank this week and overall. About every 50th write also runs `stats_prune()`. |
-| `public_stats(location) → json` | Aggregates only: totals (incl. today, record, average score), leaderboards (week/month/records, top 10 rounds without names), daily series for 30 days, weekday × hour heatmap, score histogram, likes/nopes per 200-kcal bin, like rate by category, diet and bistro, top and flop dishes this week, AI cross-check history. |
+| `public_stats(location) → json` | Aggregates only: totals (incl. today, record, average score), leaderboards (week/month/records, top 5 rounds without names), daily series for 30 days, likes/nopes per 200-kcal bin, like rate by category, diet and bistro, top 5 and flop 3 dishes this week. The AI cross-check history stays in `nutrition_runs` and is not shown publicly. |
 
 Both write functions refuse new rows when more than 600 ratings or 60 rounds arrived in the last minute (crude flood guard). A determined person can still post fake scores within the plausible range; delete them in the Table Editor if needed.
 

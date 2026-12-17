@@ -21,7 +21,7 @@ let zug = 0;
 function zeige(px) {
   zug = px;
   // unter der Kopfleiste ansetzen, damit die Anzeige nicht über Titel und Knöpfen liegt
-  anzeige.style.top = `${document.querySelector('.topbar')?.getBoundingClientRect().bottom ?? 0}px`;
+  anzeige.style.top = `${document.querySelector('.topbar, .stats-head')?.getBoundingClientRect().bottom ?? 0}px`;
   const p = Math.min(1, px / SCHWELLE);
   anzeige.style.setProperty('--ptr-y', `${Math.min(px, MAX) - 30}px`);
   anzeige.style.opacity = String(p);

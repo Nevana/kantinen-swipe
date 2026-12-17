@@ -90,17 +90,18 @@ const menu = () => ({
 });
 const STATS = {
   totals: { votes: 40, likes: 30, rounds: 7, days: 3 },
-  leaderboard: { month: [], week: [{ score: 42, level: 6, created_at: '2026-12-08T11:00:00Z' }, { score: 17, level: 3, created_at: '2026-12-09T11:00:00Z' }], all: [{ score: 99, level: 13, created_at: '2026-12-01T11:00:00Z' }] },
+  leaderboard: {
+    week: [{ score: 42, level: 6, created_at: '2026-12-08T11:00:00Z' }, { score: 17, level: 3, created_at: '2026-12-09T11:00:00Z' }],
+    month: [50, 42, 30, 20, 17, 9].map((score, i) => ({ score, level: 2, created_at: `2026-12-0${i + 2}T11:00:00Z` })),
+    all: [{ score: 99, level: 13, created_at: '2026-12-01T11:00:00Z' }],
+  },
   topDishes: [{ dish: 'Schnitzel', restaurant: 'Pavillon', location: 'ffm', likes: 9, nopes: 1 }],
   flopDishes: [{ dish: 'Rosenkohl', restaurant: 'Pavillon', location: 'ffm', likes: 0, nopes: 6 }],
   categories: [{ category: 'Hauptgericht', likes: 30, total: 40 }], diets: [{ diet: 'vegan', likes: 3, total: 4 }],
-  kcal: { liked: 712, noped: 901 }, weekdays: [{ day: 1, n: 10 }, { day: 3, n: 4 }], hours: [{ hour: 11, n: 9 }, { hour: 13, n: 2 }],
+  kcal: { liked: 712, noped: 901 },
   daily: [{ day: '2026-12-08', likes: 5, nopes: 2, rounds: 1 }, { day: '2026-12-09', likes: 25, nopes: 8, rounds: 6 }],
-  heatmap: [{ day: 1, hour: 11, n: 9 }, { day: 3, hour: 12, n: 4 }],
-  scores: [{ bucket: 10, n: 3 }, { bucket: 40, n: 1 }],
   kcalBins: [{ bin: 400, likes: 10, nopes: 3 }, { bin: 800, likes: 20, nopes: 7 }],
   restaurants: [{ restaurant: 'Frankfurt Pavillon', location: 'ffm', likes: 20, total: 25 }],
-  nutrition: [{ day: '2026-12-16', dishes: 150, compared: 140, median_kcal: 17, replaced: 120, threshold: 10 }],
 };
 
 let srv, srvOff, browser;
@@ -117,7 +118,7 @@ after(async () => {
 });
 
 // Öffnet die App (oder path) und zeichnet alle Supabase-Aufrufe auf: calls = [{ name, body, headers }]
-async function open({ base = srv.base, path = '/', init, fresh = false, viewport = { width: 390, height: 844 } } = {}) {
+async function open({ base = srv.base, path = '/', init, fresh = false, viewport = { width: 390, height: 844 }, stats = STATS } = {}) {
   const ctx = await browser.newContext({ viewport, hasTouch: true });
   if (fresh) await ctx.addInitScript(() => { window.__ohneEinwilligung = true; });
   await ctx.addInitScript(() => { localStorage.setItem('swipe-intro', '1'); if (!window.__ohneEinwilligung) localStorage.setItem('swipe-stats', 'ja'); });
@@ -129,7 +130,7 @@ async function open({ base = srv.base, path = '/', init, fresh = false, viewport
   await page.route(SB + '/**', async (r) => {
     const name = new URL(r.request().url()).pathname.split('/').pop();
     calls.push({ name, body: r.request().postDataJSON(), headers: r.request().headers() });
-    const json = name === 'submit_vote' ? `00000000-0000-4000-8000-00000000000${n++}` : name === 'public_stats' ? STATS : name === 'submit_round' ? { week: 3, all: 9 } : true;
+    const json = name === 'submit_vote' ? `00000000-0000-4000-8000-00000000000${n++}` : name === 'public_stats' ? stats : name === 'submit_round' ? { week: 3, all: 9 } : true;
     await r.fulfill({ json, headers: { 'access-control-allow-origin': '*' } });
   });
   await page.route('**/api/menu*', (r) => r.fulfill({ json: menu() }));
@@ -223,22 +224,27 @@ test('Statistikseite: Zahlen, anonyme Bestenliste und Abschalten', { skip }, asy
   await page.waitForSelector('#stats-content:not([hidden])');
   assert.deepEqual(calls.find((c) => c.name === 'public_stats').body, { p_location: 'ffm' });
   assert.match(await page.locator('#kpis').textContent(), /Bewertungen · 30 Tage40.*Like-Quote75 %.*Spiele · 30 Tage7/);
-  // Diagramme: Säulen, Heatmap, Gauge, Linie; Tooltip beim Zeigen
+  // Diagramme: Säulen; Tooltip beim Zeigen
   assert.ok(await page.locator('#ch-daily svg path.f-like').count() >= 2);
   assert.ok(await page.locator('#ch-daily svg path.bar-nope').count() >= 2);
-  assert.equal(await page.locator('#ch-heat .heat-c[data-l="5"]').count(), 1);
   assert.match(await page.locator('#kcal-avg').textContent(), /712 kcal.*901 kcal/);
-  assert.ok(await page.locator('#ch-ki svg circle.dot').count() >= 1);
-  assert.match(await page.locator('#stats-rest').textContent(), /Pavillon/);
-  await page.locator('#ch-heat .heat-c[data-l="5"]').hover();
-  assert.match(await page.locator('#tip').textContent(), /Montag, 11–12 Uhr.*9 Aktionen/);
+  await page.locator('#ch-kcal svg rect[fill="transparent"]').first().hover();
+  assert.match(await page.locator('#tip').textContent(), /400–599 kcal.*10 Likes/);
+  // Gekürzt: keine Heatmap, keine Punkteverteilung, keine KI-Kurve mehr
+  assert.equal(await page.locator('#ch-heat, #ch-scores, #ki-panel').count(), 0);
   assert.deepEqual(await page.locator('#stats-board .board-score').allTextContents(), ['42', '17']);
   assert.deepEqual(await page.locator('#stats-board .board-name').allTextContents(), ['Stufe 6 · 8. Dez.', 'Stufe 3 · 9. Dez.']); // keine Namen
   await page.click('[data-board="all"]');
   assert.deepEqual(await page.locator('#stats-board .board-score').allTextContents(), ['99']);
+  await page.click('[data-board="month"]');
+  assert.deepEqual(await page.locator('#stats-board .board-score').allTextContents(), ['50', '42', '30', '20', '17']); // höchstens fünf
   assert.match(await page.locator('#stats-top').textContent(), /Schnitzel.*♥ 9/);
-  assert.match(await page.locator('#stats-cats').textContent(), /75 %\(40\)/);
-  assert.ok(await page.locator('#ki-panel').isVisible());
+  // Like-Quote: ein Panel, umschaltbar
+  assert.match(await page.locator('#stats-rate').textContent(), /Hauptgericht.*75 %\(40\)/);
+  await page.click('[data-rate="diets"]');
+  assert.match(await page.locator('#stats-rate').textContent(), /Vegan.*75 %/);
+  await page.click('[data-rate="rest"]');
+  assert.match(await page.locator('#stats-rate').textContent(), /Pavillon/);
   assert.match(await page.locator('#stats-streak').textContent(), /1 Werktag in Folge/);
   // Standort wechseln lädt neu
   await page.click('.stats-loc[data-loc=""]');
@@ -254,6 +260,30 @@ test('Statistikseite: Zahlen, anonyme Bestenliste und Abschalten', { skip }, asy
     const b = await page.locator(sel).first().boundingBox();
     assert.ok(b.width >= 40 && b.height >= 40, sel);
   }
+  await close();
+});
+
+test('Statistikseite: ältere Datenbank ohne Monatsliste blendet den Monat aus', { skip }, async () => {
+  const { month, ...boards } = STATS.leaderboard;
+  const { page, close } = await open({ path: '/stats.html', stats: { ...STATS, leaderboard: boards } });
+  await page.waitForSelector('#stats-content:not([hidden])');
+  assert.ok(await page.locator('[data-board="month"]').isHidden());
+  assert.deepEqual(await page.locator('#stats-board .board-score').allTextContents(), ['42', '17']);
+  await close();
+});
+
+test('Statistikseite: Runterziehen lädt neu, wie in der App', { skip }, async () => {
+  const { page, calls, close } = await open({ path: '/stats.html' });
+  await page.waitForSelector('#stats-content:not([hidden])');
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 200 }] });
+  for (let y = 220; y <= 560; y += 40) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y }] });
+  assert.ok(Number(await page.evaluate(() => getComputedStyle(document.querySelector('.ptr')).opacity)) > 0.9);
+  const reload = page.waitForEvent('load');
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await reload;
+  await wait(() => calls.filter((c) => c.name === 'public_stats').length === 2);
+  assert.equal(calls.filter((c) => c.name === 'public_stats').length, 2);
   await close();
 });
 

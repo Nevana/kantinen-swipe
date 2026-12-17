@@ -2,10 +2,9 @@
 // Farben kommen aus den CSS-Variablen der Seite (Farbthema, Hell/Dunkel). Like und Nope unterscheiden sich zusätzlich durch Schraffur.
 // Persönliches (Serie) rechnet nur der Browser.
 import { rpc, config, enabled, asked, setEnabled, streak } from './supa.js';
+import './pull-refresh.js'; // Runterziehen lädt neu, wie in der App
 
 const LOCS = [['', 'Alle'], ['ffm', 'Frankfurt'], ['dus', 'Düsseldorf'], ['han', 'Hannover']];
-const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-const WEEKDAYS_LONG = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 const DIET_NAMES = { vegan: '🌱 Vegan', vegetarisch: '🥕 Vegetarisch', fisch: '🐟 Fisch', fleisch: '🍖 Fleisch' };
 const REFRESH_MS = 60_000;
 const $ = (id) => document.getElementById(id);
@@ -129,33 +128,6 @@ function columns(box, { labels, series, stacked = false, every = 1, tipLines, la
 }
 
 // Linie mit Punkten und optionaler Referenzlinie (gestrichelt)
-function line(box, { labels, values, ref, label, yFmt, tipLines }) {
-  const { svg, w, h } = frame(box, label);
-  const n = labels.length;
-  const max = niceMax(Math.max(...values, ref ?? 0) * 1.1);
-  const m = { l: 38, r: 12, t: 12, b: 24 };
-  const pw = w - m.l - m.r, ph = h - m.t - m.b;
-  const x = (i) => m.l + (n === 1 ? pw / 2 : (i / (n - 1)) * pw);
-  const y = (v) => m.t + ph - (v / max) * ph;
-  for (const t of [0, max / 2, max]) {
-    S('line', { x1: m.l, x2: w - m.r, y1: y(t), y2: y(t), class: t ? 'grid' : 'axis' }, svg);
-    S('text', { x: m.l - 6, y: y(t) + 4, class: 'tick', 'text-anchor': 'end' }, svg, yFmt(t));
-  }
-  if (ref != null) S('line', { x1: m.l, x2: w - m.r, y1: y(ref), y2: y(ref), class: 'ref' }, svg);
-  const d = values.map((v, i) => `${i ? 'L' : 'M'}${x(i)},${y(v)}`).join('');
-  if (n > 1) S('path', { d: `${d}L${x(n - 1)},${y(0)}L${x(0)},${y(0)}Z`, class: 'area' }, svg);
-  S('path', { d, class: 'line' }, svg);
-  const every = Math.ceil(n / Math.max(2, Math.floor(pw / 56)));
-  values.forEach((v, i) => {
-    const dot = S('circle', { cx: x(i), cy: y(v), r: 4, class: 'dot' }, svg);
-    if (i % every === 0 || i === n - 1) S('text', { x: x(i), y: h - 6, class: 'tick', 'text-anchor': 'middle' }, svg, labels[i]);
-    const hw = Math.max(16, pw / n);
-    const hit = S('rect', { x: x(i) - hw / 2, y: m.t, width: hw, height: ph + m.b, fill: 'transparent' }, svg);
-    hover(hit, () => tipLines(i), () => dot.setAttribute('r', 6), () => dot.setAttribute('r', 4));
-  });
-}
-
-// Mini-Verlauf in den Kennzahl-Kacheln
 function sparkline(values) {
   const w = 120, h = 34;
   const svg = S('svg', { viewBox: `0 0 ${w} ${h}`, class: 'spark', 'aria-hidden': 'true', preserveAspectRatio: 'none' });
@@ -169,34 +141,6 @@ function sparkline(values) {
 }
 
 // Heatmap Wochentag × Stunde (HTML-Raster, Farbe = Akzent in fünf Stufen)
-function heatmap(box, cells) {
-  if (!cells.length) return empty(box);
-  const map = new Map(cells.map((c) => [`${c.day}|${c.hour}`, c.n]));
-  const hours = cells.map((c) => c.hour);
-  const from = Math.min(7, ...hours), to = Math.max(15, ...hours);
-  const days = [1, 2, 3, 4, 5, ...[6, 7].filter((d) => cells.some((c) => c.day === d))];
-  const max = Math.max(...cells.map((c) => c.n));
-  const grid = el('div', 'heat');
-  grid.style.setProperty('--cols', to - from + 1);
-  grid.setAttribute('role', 'img');
-  const busiest = cells.reduce((a, b) => (b.n > a.n ? b : a));
-  grid.setAttribute('aria-label', `Am meisten los: ${WEEKDAYS_LONG[busiest.day - 1]} ${busiest.hour} Uhr (${busiest.n})`);
-  grid.append(el('span'));
-  const wide = to - from < 10;
-  for (let hr = from; hr <= to; hr++) grid.append(el('span', 'heat-h', wide || hr % 2 === 0 ? String(hr) : ''));
-  for (const d of days) {
-    grid.append(el('span', 'heat-d', WEEKDAYS[d - 1]));
-    for (let hr = from; hr <= to; hr++) {
-      const n = map.get(`${d}|${hr}`) || 0;
-      const c = el('span', 'heat-c');
-      c.dataset.l = n ? Math.ceil((n / max) * 5) : 0;
-      hover(c, () => [`${WEEKDAYS_LONG[d - 1]}, ${hr}–${hr + 1} Uhr`, `${nf.format(n)} Aktionen`]);
-      grid.append(c);
-    }
-  }
-  box.replaceChildren(grid);
-}
-
 // Waagerechte Anteilsbalken (Like-Quote), Wert und Anzahl als Text, Referenzstrich bei 50 %
 function hbars(box, rows) {
   if (!rows.length) return empty(box);
@@ -216,7 +160,8 @@ function hbars(box, rows) {
 }
 
 // ---------- Panels ----------
-let data = null, board = 'week';
+let data = null, board = 'week', rateBy = 'cats';
+const BOARD_MAX = 5; // Tablett-Rush: nur die besten fünf je Zeitraum
 function kpis() {
   const t = data.totals || {};
   const daily = data.daily || [];
@@ -235,8 +180,13 @@ function kpis() {
   }));
 }
 function renderBoard() {
+  const boards = data?.leaderboard || {};
+  // Ältere Datenbank ohne Monatsliste: Tab ausblenden statt leer zeigen
+  const month = document.querySelector('[data-board="month"]');
+  month.hidden = !('month' in boards);
+  if (month.hidden && board === 'month') board = 'week';
   for (const b of document.querySelectorAll('[data-board]')) b.setAttribute('aria-pressed', String(b.dataset.board === board));
-  const list = data?.leaderboard?.[board] || [];
+  const list = (boards[board] || []).slice(0, BOARD_MAX);
   const ol = $('stats-board');
   if (!list.length) { ol.replaceChildren(el('li', 'muted chart-empty', 'Noch keine Runden. 🎮 in der App starten!')); return; }
   const top = list[0].score || 1;
@@ -273,6 +223,19 @@ function dishList(ol, rows, flop) {
   }));
 }
 
+function renderRate() {
+  for (const b of document.querySelectorAll('[data-rate]')) b.setAttribute('aria-pressed', String(b.dataset.rate === rateBy));
+  const rate = (rows, name) => rows.map((c) => ({ label: name(c), share: pct(c.likes, c.total), likes: c.likes, total: c.total }));
+  // Bistro ohne Stadt; bei „Alle“ mit Standortkürzel davor
+  const city = /^(Frankfurt|Düsseldorf|Hannover)\s+/;
+  const rows = {
+    cats: () => rate(data.categories || [], (c) => c.category),
+    diets: () => rate(data.diets || [], (c) => DIET_NAMES[c.diet] || c.diet),
+    rest: () => rate(data.restaurants || [], (c) => `${loc ? '' : `${(c.location || '').toUpperCase()} · `}${c.restaurant.replace(city, '')}`).slice(0, 8),
+  }[rateBy]();
+  hbars($('stats-rate'), rows);
+}
+
 function render() {
   if (!data) return;
   hideTip();
@@ -289,16 +252,10 @@ function render() {
   const mini = (label, v) => { const m = el('div', 'mini'); m.append(el('span', null, label), el('b', null, v != null ? `${nf.format(v)} kcal` : '–')); return m; };
   $('kcal-avg').replaceChildren(mini('Ø gelikt', data.kcal?.liked), mini('Ø abgelehnt', data.kcal?.noped));
 
-  heatmap($('ch-heat'), data.heatmap || []);
   renderBoard();
-  dishList($('stats-top'), (data.topDishes || []).slice(0, 6), false);
+  dishList($('stats-top'), (data.topDishes || []).slice(0, 5), false);
   dishList($('stats-flop'), (data.flopDishes || []).slice(0, 3), true);
-  const rate = (rows, name) => rows.map((c) => ({ label: name(c), share: pct(c.likes, c.total), likes: c.likes, total: c.total }));
-  hbars($('stats-cats'), rate(data.categories || [], (c) => c.category));
-  hbars($('stats-diets'), rate(data.diets || [], (c) => DIET_NAMES[c.diet] || c.diet));
-  // Bistro ohne Stadt; bei „Alle“ mit Standortkürzel davor
-  const city = /^(Frankfurt|Düsseldorf|Hannover)\s+/;
-  hbars($('stats-rest'), rate(data.restaurants || [], (c) => `${loc ? '' : `${(c.location || '').toUpperCase()} · `}${c.restaurant.replace(city, '')}`));
+  renderRate();
 
   const bins = data.kcalBins || [];
   if (bins.length) {
@@ -309,29 +266,6 @@ function render() {
       tipLines: (i) => { const b = bins[i]; return [b.bin >= 1600 ? 'ab 1600 kcal' : `${b.bin}–${b.bin + 199} kcal`, `♥ ${b.likes} Likes`, `✗ ${b.nopes} Nopes`, `${pct(b.likes, b.likes + b.nopes)} % Likes`]; },
     });
   } else empty($('ch-kcal'));
-  const scores = data.scores || [];
-  if (scores.length) {
-    const hi = Math.max(...scores.map((s) => s.bucket));
-    const byB = new Map(scores.map((s) => [s.bucket, s.n]));
-    const buckets = [];
-    for (let b = 0; b <= hi; b += 10) buckets.push(b);
-    columns($('ch-scores'), {
-      label: 'Verteilung der Punkte', every: Math.ceil(buckets.length / 8),
-      labels: buckets.map((b) => (b >= 150 ? '150+' : String(b))),
-      series: [{ values: buckets.map((b) => byB.get(b) || 0), cls: 'f-accent' }],
-      tipLines: (i) => [buckets[i] >= 150 ? 'ab 150 Punkte' : `${buckets[i]}–${buckets[i] + 9} Punkte`, `${byB.get(buckets[i]) || 0} Runden`],
-    });
-  } else empty($('ch-scores'), 'Noch keine Runden.');
-  const runs = (data.nutrition || []).filter((r) => r.median_kcal != null);
-  $('ki-panel').hidden = !runs.length;
-  if (runs.length) {
-    const thr = runs.at(-1).threshold != null ? Number(runs.at(-1).threshold) : null;
-    line($('ch-ki'), {
-      label: 'Abweichung KI gegenüber Baukasten je Tag', ref: thr, yFmt: (v) => `${Math.round(v)} %`,
-      labels: runs.map((r) => shortFmt.format(asDay(r.day))), values: runs.map((r) => r.median_kcal),
-      tipLines: (i) => { const r = runs[i]; return [dayFmt.format(asDay(r.day)), `Abweichung ${r.median_kcal} %`, `${r.replaced} von ${r.dishes} Gerichten mit KI-Werten`, thr != null ? `Schwelle ${thr} %` : '']; },
-    });
-  }
 }
 
 // ---------- Laden, Auffrischen ----------
@@ -413,6 +347,7 @@ async function start() {
     nav.append(b);
   }
   for (const b of document.querySelectorAll('[data-board]')) b.addEventListener('click', () => { board = b.dataset.board; renderBoard(); });
+  for (const b of document.querySelectorAll('[data-rate]')) b.addEventListener('click', () => { rateBy = b.dataset.rate; if (data) renderRate(); });
   $('stats-refresh').addEventListener('click', () => load(true));
 
   // Einwilligung und Abschalten
