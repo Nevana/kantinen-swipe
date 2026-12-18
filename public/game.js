@@ -256,7 +256,7 @@ export function startGame({ onClose, onScore, lives = LIVES, rng = Math.random, 
     sh.addColorStop(0, 'transparent'); sh.addColorStop(1, dark ? 'rgba(0,0,0,.35)' : 'rgba(20,24,40,.08)');
     ctx.fillStyle = sh; ctx.fillRect(0, ty - 18, w, 18);
     // Führungsschiene mit Pfeilen, solange noch nichts gefangen wurde
-    if (s.caught === 0 && !s.over) {
+    if (s.caught === 0 && !s.over && !(s.coffee > 0 || s.heavy > 0)) {
       ctx.globalAlpha = 0.5 + (still ? 0 : Math.sin(clock * 3) * 0.2);
       label(coarse ? '‹  ziehen  ›' : '‹  ← →  ›', w / 2, ty + FLOOR / 2 - 2, 13, C.muted, ctx.globalAlpha, 700);
       ctx.globalAlpha = 1;
@@ -306,6 +306,16 @@ export function startGame({ onClose, onScore, lives = LIVES, rng = Math.random, 
     }
     blit(it.emoji, it.size, it.x, it.y, it.rot);
   }
+  function drawPops() {
+    for (const p of pops) {
+      const age = p.max - p.life;
+      const sc = still ? 1 : Math.min(1, 0.6 + age * 4) + Math.max(0, 0.25 - age) * 1.2; // springt kurz auf
+      ctx.font = `900 ${p.big ? 20 : 17}px system-ui, sans-serif`;
+      const half = ctx.measureText(p.text).width / 2 + 10;
+      const x = Math.min(Math.max(p.x, half), s.w - half);
+      label(p.text, x, p.y, (p.big ? 20 : 17) * sc, p.color, Math.min(1, p.life * 2));
+    }
+  }
   function drawFx() {
     for (const r of rings) {
       ctx.globalAlpha = Math.max(0, r.life / r.max) * 0.8;
@@ -319,14 +329,6 @@ export function startGame({ onClose, onScore, lives = LIVES, rng = Math.random, 
       else { ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill(); }
     }
     ctx.globalAlpha = 1;
-    for (const p of pops) {
-      const age = p.max - p.life;
-      const sc = still ? 1 : Math.min(1, 0.6 + age * 4) + Math.max(0, 0.25 - age) * 1.2; // springt kurz auf
-      ctx.font = `900 ${p.big ? 24 : 20}px system-ui, sans-serif`;
-      const half = ctx.measureText(p.text).width / 2 + 10;
-      const x = Math.min(Math.max(p.x, half), s.w - half);
-      label(p.text, x, p.y, (p.big ? 24 : 20) * sc, p.color, Math.min(1, p.life * 2));
-    }
     // Treffer: roter Rand statt Vollfläche
     if (flash > 0) {
       const { w, h } = s;
@@ -335,24 +337,24 @@ export function startGame({ onClose, onScore, lives = LIVES, rng = Math.random, 
       ctx.globalAlpha = Math.min(0.55, flash * 0.7); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1;
     }
   }
-  // Effekte als Plakette mit ablaufendem Balken, oben unter der Leiste
+  // Effekte als kleine Plakette mit ablaufendem Balken, unten in der Theke (dort fällt nichts mehr, was man fangen muss)
   function drawEffects() {
     const fx = [];
     if (s.coffee > 0) fx.push(['☕', `Koffein ×${String(BOOST).replace('.', ',')}`, s.coffee / 6, C.accentText]);
     if (s.heavy > 0) fx.push(['😴', 'Schwer im Magen', s.heavy / 3, C.muted]);
     if (!fx.length) return;
-    const hudBottom = hudH() + 8;
-    const bw = Math.min(170, (s.w - 32 - (fx.length - 1) * 8) / fx.length), bh = 34;
+    const hudBottom = s.h - FLOOR + 16;
+    const bw = Math.min(160, (s.w - 32 - (fx.length - 1) * 8) / fx.length), bh = 30;
     let x = s.w / 2 - (fx.length * bw + (fx.length - 1) * 8) / 2;
     for (const [icon, t, frac, color] of fx) {
       ctx.save();
       ctx.globalAlpha = 0.94; ctx.fillStyle = C.surface; rrect(x, hudBottom, bw, bh, 12); ctx.fill();
       ctx.globalAlpha = 1; ctx.strokeStyle = color; ctx.lineWidth = 1.5; rrect(x, hudBottom, bw, bh, 12); ctx.stroke();
-      ctx.fillStyle = color; ctx.globalAlpha = 0.9; rrect(x + 8, hudBottom + bh - 6, (bw - 16) * Math.max(0, Math.min(1, frac)), 3, 2); ctx.fill();
+      ctx.fillStyle = color; ctx.globalAlpha = 0.9; rrect(x + 8, hudBottom + bh - 5, (bw - 16) * Math.max(0, Math.min(1, frac)), 3, 2); ctx.fill();
       ctx.globalAlpha = 1;
-      blit(icon, 15, x + 18, hudBottom + 15, 0, 1, 1, 1, false);
+      blit(icon, 14, x + 17, hudBottom + 13, 0, 1, 1, 1, false);
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = '800 12px system-ui, -apple-system, sans-serif';
-      ctx.fillStyle = C.text; ctx.fillText(t, x + 32, hudBottom + 15, bw - 38);
+      ctx.fillStyle = C.text; ctx.fillText(t, x + 30, hudBottom + 13, bw - 36);
       ctx.restore();
       x += bw + 8;
     }
@@ -366,6 +368,21 @@ export function startGame({ onClose, onScore, lives = LIVES, rng = Math.random, 
       ctx.globalAlpha = 1;
     }
   }
+  // Stufenwechsel: schmale Plakette direkt unter der Leiste, nur kurz sichtbar und leicht durchscheinend
+  const BANNER = 1.4;
+  function drawBanner() {
+    if (!banner || banner.life <= 0) return;
+    const a = Math.min(1, banner.life * 3, (BANNER - banner.life) * 6) * 0.88;
+    ctx.save();
+    ctx.font = '800 13px system-ui, -apple-system, sans-serif';
+    const bw = Math.min(s.w - 24, ctx.measureText(banner.text).width + 28), bh = 28;
+    const x = s.w / 2 - bw / 2, y = hudH() + 6;
+    ctx.globalAlpha = a; ctx.fillStyle = C.surface; rrect(x, y, bw, bh, 14); ctx.fill();
+    ctx.strokeStyle = C.accentText; ctx.lineWidth = 1.5; rrect(x, y, bw, bh, 14); ctx.stroke();
+    ctx.fillStyle = C.accentText; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(banner.text, s.w / 2, y + bh / 2 + 0.5, bw - 16);
+    ctx.restore();
+  }
   let hudCache = 0;
   function hudH() { return hudCache || (hudCache = q('.game-hud').getBoundingClientRect().height); }
   function draw() {
@@ -375,6 +392,8 @@ export function startGame({ onClose, onScore, lives = LIVES, rng = Math.random, 
     ctx.save();
     if (shake > 0 && !still) ctx.translate((Math.random() - 0.5) * 10 * shake, (Math.random() - 0.5) * 10 * shake);
     drawBg();
+    drawBanner(); // Hinweise liegen hinter dem Essen, damit man immer sieht, was fällt
+    drawPops();
     for (const it of s.items) drawItem(it);
     drawTray();
     drawFx();
@@ -392,16 +411,6 @@ export function startGame({ onClose, onScore, lives = LIVES, rng = Math.random, 
         ctx.beginPath(); ctx.arc(w / 2, cy, 70, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); ctx.stroke(); ctx.lineCap = 'butt';
       }
       label(n, w / 2, cy + 2, (count > 0 ? 72 : 44) * sc, C.accentText, Math.min(1, f * 2.5));
-    }
-    if (banner && banner.life > 0) { // Stufenwechsel: Banner über die ganze Breite
-      const a = Math.min(1, banner.life * 1.5, (2.4 - banner.life) * 4);
-      const y = h * 0.3;
-      ctx.save();
-      ctx.globalAlpha = a * 0.94; ctx.fillStyle = C.surface; ctx.fillRect(0, y - 34, w, 68);
-      ctx.globalAlpha = a; ctx.fillStyle = C.accent; ctx.fillRect(0, y - 34, w, 3); ctx.fillRect(0, y + 31, w, 3);
-      ctx.restore();
-      label(banner.top, w / 2, y - 11, 13, C.muted, a, 800);
-      label(banner.text, w / 2, y + 11, 24, C.accentText, a);
     }
     drawEffects();
   }
@@ -465,7 +474,7 @@ export function startGame({ onClose, onScore, lives = LIVES, rng = Math.random, 
         burst(l.x, l.y, bonus ? [C.gold, C.accent, C.like] : [C.like, C.accent], bonus ? 16 : 9);
         if (bonus && !still) for (let i = 0; i < 4; i++) parts.push({ e: '✨', x: l.x, y: l.y, vx: (Math.random() - 0.5) * 240, vy: -120 - Math.random() * 160, r: 0, life: 0.7 });
         const m = mult(s.combo), mPrev = mult(s.combo - 1);
-        if (m > mPrev) { pops.push({ x: s.w / 2, y: s.h * 0.5, text: `Combo ×${m}!`, color: C.accentText, life: 1.2, max: 1.2, big: true }); navigator.vibrate?.(15); }
+        if (m > mPrev) { pops.push({ x: s.x, y: s.h - FLOOR - 70, text: `Combo ×${m}!`, color: C.accentText, life: 0.9, max: 0.9, big: true }); navigator.vibrate?.(15); }
       } else if (l.ev === 'bad' || l.ev === 'miss') {
         pops.push({ x: l.x, y: l.y - 26, text: l.text, color: C.nope, life: 0.9, max: 0.9 });
         if (l.ev === 'bad') { flash = 1; shake = 1; burst(l.x, l.y, [C.nope, C.muted], 12); navigator.vibrate?.(40); }
@@ -476,7 +485,7 @@ export function startGame({ onClose, onScore, lives = LIVES, rng = Math.random, 
         pops.push({ x: l.x, y: l.y - 26, text: l.text, color: C.accentText, life: 1.1, max: 1.1, big: true });
         rings.push({ x: l.x, y: l.y, r: 12, vr: 180, color: C.accentText, life: 0.5, max: 0.5 }); burst(l.x, l.y, [C.accent, C.accentText], 10);
       } else if (l.ev === 'level') {
-        banner = { top: 'Stufe geschafft', text: l.text, life: 2.4 };
+        banner = { text: `⬆ ${l.text}`, life: BANNER };
       } else if (l.ev === 'over') {
         shake = 1; navigator.vibrate?.(120);
       }
