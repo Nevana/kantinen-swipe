@@ -12,15 +12,17 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="stats-body">
-  <header class="stats-head">
-    <a class="stats-back" href="./" aria-label="Zurück zur App">←</a>
-    <div class="stats-head-titles">
-      <h1 class="stats-title">Kantinen-Statistik</h1>
-      <p class="stats-live" id="stats-live"></p>
+  <header class="topbar stats-head">
+    <div class="topbar-row">
+      <a class="nav-btn stats-back" href="./" aria-label="Zurück zur App" title="Zurück">←</a>
+      <div class="stats-head-titles">
+        <h1 class="title">Statistik</h1>
+        <p class="stats-live" id="stats-live"></p>
+      </div>
+      <button type="button" class="nav-btn stats-refresh" id="stats-refresh" aria-label="Neu laden" title="Neu laden">↻</button>
     </div>
-    <button type="button" class="stats-refresh" id="stats-refresh" aria-label="Neu laden" title="Neu laden">↻</button>
+    <nav class="cat-strip stats-locs" id="stats-locs" aria-label="Standort"></nav>
   </header>
-  <nav class="stats-locs" id="stats-locs" aria-label="Standort"></nav>
 
   <main class="stats-main">
     <p id="stats-state" class="muted center stats-state">Lade Statistik …</p>

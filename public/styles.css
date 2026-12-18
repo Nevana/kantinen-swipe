@@ -100,6 +100,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .game-btn:active { transform: scale(.94); }
 .stats-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; color: inherit; }
 .stats-btn[hidden] { display: none; }
+:root[data-supa="1"] .stats-btn[hidden] { display: inline-flex !important; }
+/* Knöpfe wie 🎮 in der Kopfzeile, auch als Link (Zurück auf der Statistikseite) */
+.nav-btn { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; font-size: 1.15rem; line-height: 1; font-weight: 700; text-decoration: none; }
+.nav-btn:active { transform: scale(.94); }
+/* Seitenwechsel App ↔ Statistik: sanft überblenden, Kopfzeile bleibt stehen (Browser ohne Unterstützung wechseln wie bisher) */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; }
+}
+.topbar { view-transition-name: topbar; }
 .palette-btn { flex: 0 0 auto; width: 40px; height: 40px; padding: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); font-size: 1rem; line-height: 1; }
 .palette-btn:active { transform: scale(.94); }
 .palette-swatch { display: inline-flex; flex: 0 0 auto; width: 1.5rem; height: 1.5rem; border-radius: 50%; overflow: hidden; border: 1px solid color-mix(in srgb, currentColor 45%, transparent); }
@@ -826,18 +836,18 @@ body.game-open { overflow: hidden; }
 
 /* Dashboard (stats.html): Panels im 12er-Raster, auf dem Handy eine Spalte */
 body.stats-body { height: auto; min-height: 100%; }
-.stats-head { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
-.stats-back, .stats-refresh { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; color: var(--text); text-decoration: none; font: inherit; font-size: 1.25rem; background: var(--chip); border: none; }
+.stats-head .topbar-row, .stats-head .cat-strip { max-width: 1240px; }
+.stats-head .cat-strip { margin-top: 6px; }
 .stats-refresh.spin { animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .stats-refresh.spin { animation: none; opacity: .6; } }
 .stats-head-titles { flex: 1; min-width: 0; }
-.stats-title { margin: 0; font-size: 1.1rem; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stats-head-titles .title { display: block; }
 .stats-live { margin: 1px 0 0; font-size: .76rem; color: var(--muted); min-height: 1em; display: flex; align-items: center; gap: 6px; }
 .stats-live:not(:empty)::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--like); box-shadow: 0 0 0 3px color-mix(in srgb, var(--like) 25%, transparent); }
-.stats-locs { display: flex; gap: 6px; overflow-x: auto; padding: 10px 12px 2px; max-width: 1240px; margin: 0 auto; scrollbar-width: none; }
-.stats-loc, .stats-tabs button { flex: 0 0 auto; min-height: 40px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: .9rem; }
-.stats-loc[aria-pressed="true"], .stats-tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+/* Tabs in den Panels wie die Kategorie-Filter der App */
+.stats-tabs button { flex: 0 0 auto; min-height: 40px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--muted); font: inherit; font-size: .82rem; font-weight: 600; }
+.stats-tabs button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--surface); }
 .stats-main { max-width: 1240px; margin: 0 auto; padding: 10px 12px calc(28px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
 .stats-main [hidden], .dash[hidden] { display: none !important; }
 .stats-state { margin: 40px 0; }

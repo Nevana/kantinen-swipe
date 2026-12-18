@@ -236,7 +236,11 @@ function kpis() {
   $('kpis').replaceChildren(...tiles.map(([label, value, sub, spark]) => {
     const k = el('div', 'kpi');
     k.append(el('span', 'kpi-label', label), el('b', 'kpi-value', value), el('span', 'kpi-sub', sub));
-    if (spark && spark.some((v) => v > 0)) k.append(sparkline(spark));
+    if (spark && spark.some((v) => v > 0)) {
+      // Erst ab dem ersten Tag mit Daten (mindestens eine Woche), sonst ist die Linie bei wenig Daten nur flach
+      const first = spark.findIndex((v) => v > 0);
+      k.append(sparkline(spark.slice(Math.max(0, Math.min(first, spark.length - 7)))));
+    }
     return k;
   }));
 }
@@ -276,7 +280,7 @@ function dishList(ol, rows, flop) {
     split.style.width = `${Math.max(12, ((r.likes + r.nopes) / max) * 100)}%`;
     const a = el('span', 'split-like'); a.style.flexGrow = r.likes;
     const b = el('span', 'split-nope'); b.style.flexGrow = r.nopes;
-    split.append(a, b);
+    split.append(...[r.likes && a, r.nopes && b].filter(Boolean)); // leere Seite weglassen, sonst bleibt ein Strich
     main.append(split);
     li.append(el('span', 'dish-rank', String(i + 1)), main, el('span', 'dish-count', flop ? `✗ ${r.nopes}` : `♥ ${r.likes}`));
     li.setAttribute('aria-label', `${r.dish}, ${r.restaurant}: ${r.likes} Likes, ${r.nopes} Nopes`);
@@ -353,7 +357,14 @@ let loc = '', loading = false, lastLoad = 0;
 async function load(quiet = false) {
   if (loading) return;
   loading = true;
-  if (!quiet) { $('stats-state').hidden = false; $('stats-state').textContent = 'Lade Statistik …'; }
+  // Zuletzt gesehene Zahlen dieses Standorts sofort zeigen (kein „Lade …“-Aufblitzen beim Zurückkommen), dann frisch laden
+  const cacheKey = `swipe-stats-cache:${loc || 'alle'}`;
+  if (!quiet) {
+    let cached = null;
+    try { cached = JSON.parse(sessionStorage.getItem(cacheKey)); } catch {}
+    if (cached) { data = cached; show(); quiet = true; }
+    else if (!data) { $('stats-state').hidden = false; $('stats-state').textContent = 'Lade Statistik …'; }
+  }
   $('stats-refresh').classList.add('spin');
   const res = await rpc('public_stats', { p_location: loc || null }, { read: true });
   loading = false;
@@ -366,8 +377,12 @@ async function load(quiet = false) {
     return;
   }
   data = res;
+  try { sessionStorage.setItem(cacheKey, JSON.stringify(res)); } catch {}
   lastLoad = new Date();
   $('stats-live').textContent = `Live · aktualisiert ${timeFmt.format(lastLoad)}`;
+  show();
+}
+function show() {
   $('stats-state').hidden = true;
   $('stats-content').hidden = false;
   render();
@@ -415,7 +430,7 @@ async function start() {
   loc = storedLoc();
   const nav = $('stats-locs');
   for (const [id, name] of LOCS) {
-    const b = el('button', 'stats-loc', name);
+    const b = el('button', 'cat-btn stats-loc', name);
     b.type = 'button';
     b.dataset.loc = id;
     b.setAttribute('aria-pressed', String(id === loc));

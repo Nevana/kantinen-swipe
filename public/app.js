@@ -1883,7 +1883,9 @@ function showIntro() {
 // ---------- Start ----------
 // Statistik nur, wenn eingerichtet (config.json mit Supabase): Links zeigen und einmal um Einwilligung bitten
 config().then((c) => {
-  if (!c) return;
+  // merken, damit theme-init.js 📊 beim nächsten Mal sofort zeigt (kein Nachrutschen der Kopfzeile)
+  try { if (c) localStorage.setItem('swipe-supa', '1'); else localStorage.removeItem('swipe-supa'); } catch {}
+  if (!c) { delete document.documentElement.dataset.supa; return; }
   $('stats-link').hidden = false;
   $('stats-btn').hidden = false;
   if (!asked()) askConsent();
