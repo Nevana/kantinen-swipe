@@ -38,8 +38,9 @@ export async function dispatch(env, fetchFn = fetch) {
 
 // --- Wächter: Mail, wenn werktags bis mittags kein Build angekommen ist -------------------------------------------
 // Fragt data/index.json der Seite ab (generatedAt = Zeitpunkt des letzten Builds). Der Build läuft nur Mo–Fr 9–12 Uhr,
-// deshalb prüft der Wächter einmal um 12:30 Berliner Zeit, ob generatedAt von heute ist. Das findet fehlgeschlagene
-// Läufe, einen ausgefallenen Worker und einen abgelaufenen Token. Die Mail geht über Cloudflare Email Routing (Bindung MAIL).
+// deshalb prüft der Wächter einmal um 12:30 Berliner Zeit, ob generatedAt von heute ist und ob der Worker heute selbst
+// Läufe gestartet hat (pruefeWorkerStarts). Das findet fehlgeschlagene Läufe, einen ausgefallenen Worker und einen
+// abgelaufenen Token, auch wenn ein Push am selben Tag gebaut hat. Die Mail geht über Cloudflare Email Routing (Bindung MAIL).
 export const WAECHTER_CRON = '30 10,11 * * 1-5'; // UTC, muss mit wrangler.toml übereinstimmen
 
 const berlin = (date) => Object.fromEntries(
@@ -72,6 +73,42 @@ export async function pruefeAktualitaet(env, jetzt = new Date(), fetchFn = fetch
   return null;
 }
 
+// Hat der Worker heute selbst gestartet? Ein Push auf main baut auch und macht generatedAt „heute“, deshalb reicht
+// pruefeAktualitaet allein nicht: Fällt der Worker aus (z. B. abgelaufener Token), fiele das an solchen Tagen nicht auf.
+// Fragt die workflow_dispatch-Läufe von heute (Berliner Tag) mit demselben GITHUB_TOKEN ab, den auch dispatch nutzt.
+export async function pruefeWorkerStarts(env, jetzt = new Date(), fetchFn = fetch) {
+  const { GITHUB_TOKEN: token, GITHUB_REPO: repo, WORKFLOW_FILE: workflow } = env;
+  if (!token) return 'Secret GITHUB_TOKEN fehlt, der Worker kann keine Builds starten.';
+  const seit = new Date(jetzt.getTime() - 36 * 3600000).toISOString().slice(0, 10); // GitHub filtert nach UTC-Tagen
+  const url = `https://api.github.com/repos/${repo}/actions/workflows/${workflow}/runs?event=workflow_dispatch&created=%3E%3D${seit}&per_page=100`;
+  let res;
+  try {
+    res = await fetchFn(url, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'kantinen-swipe-scheduler',
+      },
+    });
+  } catch (err) {
+    return `GitHub ist nicht erreichbar (${err.message}), Worker-Starts unbekannt.`;
+  }
+  if (res.status === 401 || res.status === 403) {
+    return `GitHub lehnt den GITHUB_TOKEN ab (HTTP ${res.status}). Vermutlich ist er abgelaufen, dann startet der Worker keine Builds.`;
+  }
+  if (!res.ok) return `GitHub antwortet mit HTTP ${res.status}, Worker-Starts unbekannt.`;
+  const data = await res.json().catch(() => null);
+  const heute = berlinTag(jetzt);
+  const laeufe = (data?.workflow_runs || []).filter((r) => berlinTag(new Date(r.created_at)) === heute);
+  if (laeufe.length === 0) return 'Der Worker hat heute keinen Build gestartet (kein Lauf mit „workflow_dispatch“).';
+  const fertig = laeufe.filter((r) => r.status === 'completed');
+  if (fertig.length > 0 && fertig.every((r) => r.conclusion !== 'success')) {
+    return `Alle ${fertig.length} vom Worker gestarteten Läufe von heute sind fehlgeschlagen.`;
+  }
+  return null;
+}
+
 // Rohe Mail (UTF-8, Base64-Text), wie sie die Bindung send_email erwartet.
 export function rohMail({ from, to, betreff, text, jetzt = new Date() }) {
   const b64 = (str) => btoa(String.fromCharCode(...new TextEncoder().encode(str)));
@@ -100,8 +137,9 @@ export async function sendeMail(env, betreff, text, MessageKlasse) {
 }
 
 export async function waechter(env, jetzt = new Date(), fetchFn = fetch, MessageKlasse) {
-  const problem = await pruefeAktualitaet(env, jetzt, fetchFn);
-  if (!problem) return false;
+  const probleme = [await pruefeAktualitaet(env, jetzt, fetchFn), await pruefeWorkerStarts(env, jetzt, fetchFn)].filter(Boolean);
+  if (probleme.length === 0) return false;
+  const problem = probleme.join('\n');
   await sendeMail(env, 'Kantinen-Swipe: Speiseplan nicht aktuell', `${problem}\n\nSeite: ${env.SITE_URL}\nPrüfen: GitHub → Actions → „Speiseplan aktualisieren“, danach Worker-Logs bei Cloudflare und das Ablaufdatum des GITHUB_TOKEN.`, MessageKlasse);
   return true;
 }

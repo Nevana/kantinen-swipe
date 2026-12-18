@@ -72,7 +72,7 @@ test('scheduled: außerhalb des Fensters kein Aufruf, innerhalb einer', async ()
 });
 
 // --- Wächter ---
-import { pruefeAktualitaet, sendeMail, waechter, waechterZeit, WAECHTER_CRON } from '../scheduler/worker.js';
+import { pruefeAktualitaet, pruefeWorkerStarts, sendeMail, waechter, waechterZeit, WAECHTER_CRON } from '../scheduler/worker.js';
 import { readFile } from 'node:fs/promises';
 
 const wEnv = { ...env, SITE_URL: 'https://seite.example', MAIL_TO: 'ich@example.org' };
@@ -92,11 +92,37 @@ test('Wächter: Tageswechsel in Berliner Zeit, nicht UTC', async () => {
   assert.equal(await pruefeAktualitaet(wEnv, jetzt, seite('2026-12-09T23:30:00Z')), null);
 });
 
+// GitHub-Antwort mit workflow_dispatch-Läufen
+const gh = (runs, status = 200) => async () => new Response(JSON.stringify({ workflow_runs: runs }), { status });
+const lauf = (created_at, conclusion = 'success', status = 'completed') => ({ created_at, status, conclusion });
+// Seite und GitHub über eine fetch-Funktion, je nach URL
+const beide = (seiteFn, ghFn) => async (url, init) => (String(url).startsWith('https://api.github.com/') ? ghFn : seiteFn)(url, init);
+
+test('Wächter: Worker-Starts von heute sind in Ordnung, keine oder nur gescheiterte nicht', async () => {
+  let gefragt;
+  const ok = async (url, init) => { gefragt = { url, init }; return gh([lauf('2026-12-10T08:07:00Z')])(); };
+  assert.equal(await pruefeWorkerStarts(wEnv, jetzt, ok), null);
+  assert.match(gefragt.url, /^https:\/\/api\.github\.com\/repos\/nevana\/kantinen-swipe\/actions\/workflows\/update\.yml\/runs\?event=workflow_dispatch&created=%3E%3D2026-12-08/);
+  assert.equal(gefragt.init.headers.Authorization, 'Bearer geheim123');
+  assert.match(await pruefeWorkerStarts(wEnv, jetzt, gh([])), /keinen Build gestartet/);
+  assert.match(await pruefeWorkerStarts(wEnv, jetzt, gh([lauf('2026-12-09T10:52:00Z')])), /keinen Build gestartet/); // gestern
+  assert.match(await pruefeWorkerStarts(wEnv, jetzt, gh([lauf('2026-12-10T08:07:00Z', 'failure'), lauf('2026-12-10T08:22:00Z', 'failure')])), /Alle 2 .* fehlgeschlagen/);
+  assert.equal(await pruefeWorkerStarts(wEnv, jetzt, gh([lauf('2026-12-10T08:07:00Z', 'failure'), lauf('2026-12-10T08:22:00Z')])), null);
+  assert.equal(await pruefeWorkerStarts(wEnv, jetzt, gh([lauf('2026-12-10T11:22:00Z', null, 'in_progress')])), null);
+});
+
+test('Wächter: abgelaufener Token, fehlender Token und GitHub-Ausfall werden gemeldet', async () => {
+  assert.match(await pruefeWorkerStarts(wEnv, jetzt, gh([], 401)), /lehnt den GITHUB_TOKEN ab \(HTTP 401\)/);
+  assert.match(await pruefeWorkerStarts(wEnv, jetzt, gh([], 500)), /HTTP 500/);
+  assert.match(await pruefeWorkerStarts({ ...wEnv, GITHUB_TOKEN: '' }, jetzt, gh([])), /GITHUB_TOKEN fehlt/);
+  assert.match(await pruefeWorkerStarts(wEnv, jetzt, async () => { throw new Error('offline'); }), /nicht erreichbar/);
+});
+
 class FakeMessage { constructor(from, to, raw) { Object.assign(this, { from, to, raw }); } }
 const mailEnv = () => { const gesendet = []; return { gesendet, env: { ...wEnv, MAIL: { send: async (m) => { gesendet.push(m); } }, MAIL_FROM: 'wacht@example.org', MAIL_TO: 'ich@example.org' } }; };
 
 test('Wächter: Mail nur bei Problem, über die Bindung, mit lesbarem UTF-8-Text', async () => {
-  const alt = async () => new Response(JSON.stringify({ generatedAt: '2026-12-09T09:00:00Z' }));
+  const alt = beide(seite('2026-12-09T09:00:00Z'), gh([lauf('2026-12-10T08:07:00Z')]));
   const { gesendet, env: e } = mailEnv();
   assert.equal(await waechter(e, jetzt, alt, FakeMessage), true);
   assert.equal(gesendet.length, 1);
@@ -108,8 +134,16 @@ test('Wächter: Mail nur bei Problem, über die Bindung, mit lesbarem UTF-8-Text
   const koerper = Buffer.from(m.raw.split('\r\n\r\n')[1].replaceAll('\r\n', ''), 'base64').toString('utf8');
   assert.match(koerper, /Heute wurde noch nicht gebaut/);
   const ok = mailEnv();
-  assert.equal(await waechter(ok.env, jetzt, async () => new Response(JSON.stringify({ generatedAt: '2026-12-10T09:00:00Z' })), FakeMessage), false);
+  assert.equal(await waechter(ok.env, jetzt, beide(seite('2026-12-10T09:00:00Z'), gh([lauf('2026-12-10T08:07:00Z')])), FakeMessage), false);
   assert.equal(ok.gesendet.length, 0);
+});
+
+test('Wächter: Mail auch, wenn ein Push heute gebaut hat, der Worker aber nicht gestartet hat', async () => {
+  const { gesendet, env: e } = mailEnv();
+  assert.equal(await waechter(e, jetzt, beide(seite('2026-12-10T09:58:00Z'), gh([], 401)), FakeMessage), true);
+  const koerper = Buffer.from(gesendet[0].raw.split('\r\n\r\n')[1].replaceAll('\r\n', ''), 'base64').toString('utf8');
+  assert.match(koerper, /lehnt den GITHUB_TOKEN ab/);
+  assert.doesNotMatch(koerper, /noch nicht gebaut/);
 });
 
 test('Wächter: fehlende Bindung oder Adressen wirft ohne zu senden', async () => {
