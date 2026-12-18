@@ -58,6 +58,21 @@
         <ol class="board" id="stats-board"></ol>
       </section>
 
+      <section class="panel span-8" aria-labelledby="h-trend">
+        <header class="panel-head">
+          <h2 id="h-trend" class="panel-title">Like-Quote im Verlauf</h2>
+          <div class="legend"><span class="key key-line"></span>Like-Quote <span class="key key-dash"></span>50 %</div>
+        </header>
+        <div class="chart" id="ch-trend" data-h="190"></div>
+        <p class="panel-foot muted">Anteil der Likes je Tag, letzte 30 Tage (nur Tage mit Bewertungen)</p>
+      </section>
+
+      <section class="panel span-4" aria-labelledby="h-diet">
+        <header class="panel-head"><h2 id="h-diet" class="panel-title">Was bewertet wird</h2></header>
+        <div class="donut-wrap" id="ch-diet"></div>
+        <p class="panel-foot muted">Bewertungen nach Ernährung, letzte 30 Tage</p>
+      </section>
+
       <section class="panel span-6" aria-labelledby="h-top">
         <header class="panel-head"><h2 id="h-top" class="panel-title">♥ Top-Gerichte der Woche</h2></header>
         <ol class="dishes" id="stats-top"></ol>
@@ -92,16 +107,24 @@
     </div>
 
     <section class="panel me-panel" aria-labelledby="h-me">
-      <h2 id="h-me" class="panel-title">Du</h2>
-      <p id="stats-streak" class="stats-streak"></p>
+      <div class="me-row">
+        <div class="me-streak">
+          <h2 id="h-me" class="panel-title">Du</h2>
+          <p id="stats-streak" class="stats-streak"></p>
+        </div>
+        <label class="switch" id="optout-row" hidden>
+          <input type="checkbox" role="switch" id="optout">
+          <span class="switch-track" aria-hidden="true"></span>
+          <span class="switch-label">Anonym mitzählen</span>
+        </label>
+      </div>
       <p id="consent-msg" class="stats-note muted" role="status"></p>
-      <label class="stats-toggle" id="optout-row" hidden>
-        <input type="checkbox" id="optout"> Anonyme Statistik senden
-      </label>
-      <p class="stats-note muted">
-        Nur mit Einwilligung und vollständig anonym: Bewertungen und Spielstände, keine Namen, keine Geräte-ID, kein Konto, keine IP-Adresse.
-        Gelöscht wird nach 31 Tagen, nur die Rekorde bleiben. Deine Serie berechnet nur dein Browser.
-      </p>
+      <details class="me-more">
+        <summary>Was wird gespeichert?</summary>
+        <p>Nur mit deiner Einwilligung: Bewertungen (Gericht, Tag, Standort, Kategorie, Kalorien, Like oder Nope) und Spielstände.
+        Keine Namen, keine Geräte-ID, kein Konto, keine IP-Adresse. Nach 31 Tagen wird gelöscht, nur die Rekorde bleiben.
+        Deine Serie berechnet nur dein Browser.</p>
+      </details>
     </section>
   </main>
   <div class="tip" id="tip" hidden aria-hidden="true"></div>

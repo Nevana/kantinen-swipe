@@ -128,6 +128,65 @@ function columns(box, { labels, series, stacked = false, every = 1, tipLines, la
 }
 
 // Linie mit Punkten und optionaler Referenzlinie (gestrichelt)
+// Linie mit Fläche, optionaler Referenzlinie (gestrichelt) und Tooltip je Punkt
+function line(box, { labels, values, ref, label, yFmt, tipLines, max: fixedMax }) {
+  const { svg, w, h } = frame(box, label);
+  const n = labels.length;
+  const max = fixedMax ?? niceMax(Math.max(...values, ref ?? 0) * 1.1);
+  const m = { l: 38, r: 12, t: 12, b: 24 };
+  const pw = w - m.l - m.r, ph = h - m.t - m.b;
+  const x = (i) => m.l + (n === 1 ? pw / 2 : (i / (n - 1)) * pw);
+  const y = (v) => m.t + ph - (v / max) * ph;
+  for (const t of [0, max / 2, max]) {
+    S('line', { x1: m.l, x2: w - m.r, y1: y(t), y2: y(t), class: t ? 'grid' : 'axis' }, svg);
+    S('text', { x: m.l - 6, y: y(t) + 4, class: 'tick', 'text-anchor': 'end' }, svg, yFmt(t));
+  }
+  if (ref != null) S('line', { x1: m.l, x2: w - m.r, y1: y(ref), y2: y(ref), class: 'ref' }, svg);
+  const d = values.map((v, i) => `${i ? 'L' : 'M'}${x(i)},${y(v)}`).join('');
+  if (n > 1) S('path', { d: `${d}L${x(n - 1)},${y(0)}L${x(0)},${y(0)}Z`, class: 'area' }, svg);
+  S('path', { d, class: 'line' }, svg);
+  const every = Math.ceil(n / Math.max(2, Math.floor(pw / 56)));
+  values.forEach((v, i) => {
+    const dot = S('circle', { cx: x(i), cy: y(v), r: 4, class: 'dot' }, svg);
+    // Beschriftung jede every-te Stelle und am Ende, ohne dass sich die letzten beiden überlappen
+    if (i === n - 1 || (i % every === 0 && n - 1 - i >= every * 0.7)) S('text', { x: x(i), y: h - 6, class: 'tick', 'text-anchor': 'middle' }, svg, labels[i]);
+    const hw = Math.max(16, pw / n);
+    const hit = S('rect', { x: x(i) - hw / 2, y: m.t, width: hw, height: ph + m.b, fill: 'transparent' }, svg);
+    hover(hit, () => tipLines(i), () => dot.setAttribute('r', 6), () => dot.setAttribute('r', 4));
+  });
+}
+
+// Ringdiagramm mit Summe in der Mitte und Legende (Name, Anteil). Farben: feste Reihenfolge .c1 … .c4
+function donut(box, { slices, label, center, tipLines }) {
+  box.replaceChildren();
+  const total = slices.reduce((a, s) => a + s.value, 0);
+  const size = 150, r = 62, sw = 22, c = 2 * Math.PI * r;
+  const svg = S('svg', { viewBox: `0 0 ${size} ${size}`, width: size, height: size, role: 'img', 'aria-label': label, class: 'donut' });
+  let off = 0;
+  const gap = slices.length > 1 ? 2 : 0; // Flächenlücke zwischen den Stücken
+  slices.forEach((sl, i) => {
+    const len = (sl.value / total) * c;
+    const arc = S('circle', {
+      cx: size / 2, cy: size / 2, r, fill: 'none', class: `arc c${(i % 4) + 1}`, 'stroke-width': sw,
+      'stroke-dasharray': `${Math.max(0, len - gap)} ${c}`, 'stroke-dashoffset': -off, transform: `rotate(-90 ${size / 2} ${size / 2})`,
+    }, svg);
+    hover(arc, () => tipLines(i));
+    off += len;
+  });
+  S('text', { x: size / 2, y: size / 2 + 2, class: 'donut-value', 'text-anchor': 'middle' }, svg, center);
+  S('text', { x: size / 2, y: size / 2 + 20, class: 'donut-sub', 'text-anchor': 'middle' }, svg, 'Bewertungen');
+  const legend = el('ul', 'donut-legend');
+  slices.forEach((sl, i) => {
+    const li = el('li');
+    const k = el('span', `key c${(i % 4) + 1}`);
+    k.setAttribute('aria-hidden', 'true');
+    li.append(k, el('span', 'donut-name', sl.label), el('b', null, `${pct(sl.value, total)} %`));
+    hover(li, () => tipLines(i));
+    legend.append(li);
+  });
+  box.append(svg, legend);
+}
+
 function sparkline(values) {
   const w = 120, h = 34;
   const svg = S('svg', { viewBox: `0 0 ${w} ${h}`, class: 'spark', 'aria-hidden': 'true', preserveAspectRatio: 'none' });
@@ -166,11 +225,13 @@ function kpis() {
   const t = data.totals || {};
   const daily = data.daily || [];
   const votesDaily = daily.map((d) => d.likes + d.nopes);
+  // Ältere Datenbank ohne totals.best: Rekord aus der Bestenliste
+  const best = t.best ?? data.leaderboard?.all?.[0]?.score ?? null;
   const tiles = [
     ['Bewertungen · 30 Tage', nf.format(t.votes || 0), t.today != null ? `heute ${nf.format(t.today)}` : '', votesDaily],
     ['Like-Quote', `${pct(t.likes || 0, t.votes || 0)} %`, `${nf.format(t.likes || 0)} Likes`, daily.filter((d) => d.likes + d.nopes).map((d) => pct(d.likes, d.likes + d.nopes))],
     ['Spiele · 30 Tage', nf.format(t.rounds || 0), t.roundsToday != null ? `heute ${nf.format(t.roundsToday)}` : '', daily.map((d) => d.rounds)],
-    ['Rekord', t.best != null ? nf.format(t.best) : '–', t.avgScore != null ? `Ø ${nf.format(t.avgScore)} Punkte` : 'Punkte', null],
+    ['Rekord', best != null ? nf.format(best) : '–', t.avgScore != null ? `Ø ${nf.format(t.avgScore)} Punkte` : 'Punkte', null],
   ];
   $('kpis').replaceChildren(...tiles.map(([label, value, sub, spark]) => {
     const k = el('div', 'kpi');
@@ -241,6 +302,8 @@ function render() {
   hideTip();
   kpis();
   const daily = data.daily || [];
+  // Fehlt der Tagesverlauf ganz, läuft die Datenbank noch mit einem älteren Schema
+  const none = 'daily' in data ? 'Noch keine Bewertungen in den letzten 30 Tagen.' : 'Erscheint nach dem nächsten Datenbank-Update.';
   if (daily.some((d) => d.likes + d.nopes > 0)) {
     columns($('ch-daily'), {
       label: 'Bewertungen pro Tag, Likes und Nopes', stacked: true, every: 7,
@@ -248,7 +311,24 @@ function render() {
       series: [{ values: daily.map((d) => d.likes), cls: 'f-like' }, { values: daily.map((d) => d.nopes), cls: 'hatch' }],
       tipLines: (i) => { const d = daily[i]; return [dayFmt.format(asDay(d.day)), `♥ ${d.likes} Likes`, `✗ ${d.nopes} Nopes`, `${pct(d.likes, d.likes + d.nopes)} % Likes`]; },
     });
-  } else empty($('ch-daily'));
+  } else empty($('ch-daily'), none);
+  const voted = daily.filter((d) => d.likes + d.nopes > 0);
+  if (voted.length) {
+    line($('ch-trend'), {
+      label: 'Like-Quote je Tag', ref: 50, max: 100, yFmt: (v) => `${Math.round(v)} %`,
+      labels: voted.map((d) => shortFmt.format(asDay(d.day))), values: voted.map((d) => pct(d.likes, d.likes + d.nopes)),
+      tipLines: (i) => { const d = voted[i]; return [dayFmt.format(asDay(d.day)), `${pct(d.likes, d.likes + d.nopes)} % Likes`, `${d.likes + d.nopes} Bewertungen`]; },
+    });
+  } else empty($('ch-trend'), none);
+  const diets = (data.diets || []).filter((d) => d.total > 0);
+  if (diets.length) {
+    const total = diets.reduce((a, d) => a + d.total, 0);
+    donut($('ch-diet'), {
+      label: 'Bewertungen nach Ernährung', center: nf.format(total),
+      slices: diets.map((d) => ({ label: DIET_NAMES[d.diet] || d.diet, value: d.total })),
+      tipLines: (i) => { const d = diets[i]; return [DIET_NAMES[d.diet] || d.diet, `${pct(d.total, total)} % der Bewertungen`, `${nf.format(d.total)} Bewertungen, ${pct(d.likes, d.total)} % Likes`]; },
+    });
+  } else empty($('ch-diet'));
   const mini = (label, v) => { const m = el('div', 'mini'); m.append(el('span', null, label), el('b', null, v != null ? `${nf.format(v)} kcal` : '–')); return m; };
   $('kcal-avg').replaceChildren(mini('Ø gelikt', data.kcal?.liked), mini('Ø abgelehnt', data.kcal?.noped));
 
@@ -265,7 +345,7 @@ function render() {
       series: [{ values: bins.map((b) => b.likes), cls: 'f-like' }, { values: bins.map((b) => b.nopes), cls: 'hatch' }],
       tipLines: (i) => { const b = bins[i]; return [b.bin >= 1600 ? 'ab 1600 kcal' : `${b.bin}–${b.bin + 199} kcal`, `♥ ${b.likes} Likes`, `✗ ${b.nopes} Nopes`, `${pct(b.likes, b.likes + b.nopes)} % Likes`]; },
     });
-  } else empty($('ch-kcal'));
+  } else empty($('ch-kcal'), 'kcalBins' in data ? 'Noch keine Bewertungen mit Kalorien.' : 'Erscheint nach dem nächsten Datenbank-Update.');
 }
 
 // ---------- Laden, Auffrischen ----------

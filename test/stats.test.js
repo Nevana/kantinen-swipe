@@ -230,6 +230,10 @@ test('Statistikseite: Zahlen, anonyme Bestenliste und Abschalten', { skip }, asy
   assert.match(await page.locator('#kcal-avg').textContent(), /712 kcal.*901 kcal/);
   await page.locator('#ch-kcal svg rect[fill="transparent"]').first().hover();
   assert.match(await page.locator('#tip').textContent(), /400–599 kcal.*10 Likes/);
+  // Verlauf der Like-Quote und Ringdiagramm Ernährung
+  assert.equal(await page.locator('#ch-trend svg circle.dot').count(), 2);
+  assert.match(await page.locator('#ch-diet .donut-legend').textContent(), /Vegan100 %/);
+  assert.match(await page.locator('#kpis').textContent(), /Rekord99/); // ohne totals.best aus der Bestenliste
   // Gekürzt: keine Heatmap, keine Punkteverteilung, keine KI-Kurve mehr
   assert.equal(await page.locator('#ch-heat, #ch-scores, #ki-panel').count(), 0);
   assert.deepEqual(await page.locator('#stats-board .board-score').allTextContents(), ['42', '17']);
@@ -263,10 +267,12 @@ test('Statistikseite: Zahlen, anonyme Bestenliste und Abschalten', { skip }, asy
   await close();
 });
 
-test('Statistikseite: ältere Datenbank ohne Monatsliste blendet den Monat aus', { skip }, async () => {
+test('Statistikseite: ältere Datenbank ohne Monatsliste und Verlauf sieht nicht kaputt aus', { skip }, async () => {
   const { month, ...boards } = STATS.leaderboard;
-  const { page, close } = await open({ path: '/stats.html', stats: { ...STATS, leaderboard: boards } });
+  const { daily, kcalBins, ...rest } = STATS;
+  const { page, close } = await open({ path: '/stats.html', stats: { ...rest, leaderboard: boards } });
   await page.waitForSelector('#stats-content:not([hidden])');
+  for (const id of ['#ch-daily', '#ch-trend', '#ch-kcal']) assert.match(await page.locator(id).textContent(), /nach dem nächsten Datenbank-Update/);
   assert.ok(await page.locator('[data-board="month"]').isHidden());
   assert.deepEqual(await page.locator('#stats-board .board-score').allTextContents(), ['42', '17']);
   await close();
