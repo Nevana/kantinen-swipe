@@ -54,6 +54,10 @@ Kantinen-Swipe: Vanilla JS, Node ≥ 20, **keine Dependencies**. Sprache von UI,
 - Neue Endpunkte, Dateien oder Umgebungsvariablen stehen in `docs/` („api.md“, „files.md“, „hosting.md“ für Variablen).
 - Keine Secrets oder Konto-Tokens committen.
 
+## Skills
+
+Wiederkehrende Abläufe liegen als Skills in `.claude/skills/<name>/SKILL.md`: `naehrwerte-kategorien-aendern`, `frontend-aendern`, `statistik-aendern`, `statische-version-pruefen`, `release-pruefen`. Die Regeln in dieser Datei gelten weiter; die Skills beschreiben nur den Ablauf dazu.
+
 ## Abschluss
 
 - Beende die letzte Nachricht mit ein bis zwei Zeilen dazu, was du übersprungen oder nicht geprüft hast.
