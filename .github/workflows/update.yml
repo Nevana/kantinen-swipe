@@ -80,7 +80,8 @@ jobs:
           if [ "$(jq .compared stats-run.json)" = "0" ]; then echo "keine Gegenprobe in diesem Lauf"; exit 0; fi
           auth=()
           case "$SUPABASE_SECRET_KEY" in eyJ*) auth=(-H "Authorization: Bearer $SUPABASE_SECRET_KEY");; esac
-          curl -sS --fail-with-body -X POST "${SUPABASE_URL%/}/rest/v1/nutrition_runs?on_conflict=day" \
+          base="${SUPABASE_URL%/}"; base="${base%/rest/v1}" # die Variable darf auch mit /rest/v1/ eingetragen sein
+          curl -sS --fail-with-body -X POST "$base/rest/v1/nutrition_runs?on_conflict=day" \
             -H "apikey: $SUPABASE_SECRET_KEY" "${auth[@]}" -H "Content-Type: application/json" \
             -H "Prefer: resolution=merge-duplicates,return=minimal" --data @stats-run.json
 
