@@ -3,6 +3,6 @@
   "private": true,
   "description": "Nur das Werkzeug für den Upload zu Cloudflare Pages. Dependabot schlägt neue Versionen vor; die App selbst hat keine Abhängigkeiten.",
   "devDependencies": {
-    "wrangler": "4.173.1"
+    "wrangler": "4.176.0"
   }
 }
