@@ -40,7 +40,7 @@ export async function dispatch(env, fetchFn = fetch) {
 // Fragt data/index.json der Seite ab (generatedAt = Zeitpunkt des letzten Builds). Der Build läuft nur Mo–Fr 9–12 Uhr,
 // deshalb prüft der Wächter einmal um 12:30 Berliner Zeit, ob generatedAt von heute ist. Das findet fehlgeschlagene
 // Läufe, einen ausgefallenen Worker und einen abgelaufenen Token. Die Mail geht über Cloudflare Email Routing (Bindung MAIL).
-export const WAECHTER_CRON = '30 10,11 * * 1-5'; // UTC, muss mit wrangler.toml übereinstimmen
+export const WAECHTER_CRON = '30 10,11 * * mon-fri'; // UTC, muss mit wrangler.toml übereinstimmen
 
 const berlin = (date) => Object.fromEntries(
   new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' })

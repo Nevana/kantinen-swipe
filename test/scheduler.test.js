@@ -138,3 +138,10 @@ test('scheduled: Wächter-Cron löst keinen Build aus, Cron-Zeile steht in wrang
   const toml = await readFile(new URL('../scheduler/wrangler.toml', import.meta.url), 'utf8');
   assert.ok(toml.includes(`"${WAECHTER_CRON}"`));
 });
+
+test('wrangler.toml: Wochentage als Namen (Cloudflare zählt 1 = Sonntag)', async () => {
+  const toml = await readFile(new URL('../scheduler/wrangler.toml', import.meta.url), 'utf8');
+  const crons = [...toml.match(/^crons = \[(.*)\]$/m)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(crons.length, 2);
+  for (const cron of crons) assert.equal(cron.split(' ')[4], 'mon-fri', cron);
+});

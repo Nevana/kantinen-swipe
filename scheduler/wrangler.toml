@@ -8,8 +8,9 @@ workers_dev = false # keine öffentliche URL, der Worker reagiert nur auf den Cr
 [triggers]
 # UTC, Mo–Fr, alle 15 Minuten, nicht zur vollen Viertelstunde (Lastspitzen). 7–10 Uhr UTC deckt
 # Berlin 9–12 Uhr im Sommer (UTC+2) und im Winter (UTC+1) ab. Das genaue Fenster prüft worker.js.
+# Wochentage als Namen: bei Cloudflare ist 1 = Sonntag, "1-5" hieße Sonntag bis Donnerstag.
 # Zweiter Cron = Wächter: einmal um 12:30 Berliner Zeit (10:30 UTC Sommer, 11:30 UTC Winter), worker.js prüft die Stunde.
-crons = ["7,22,37,52 7-10 * * 1-5", "30 10,11 * * 1-5"]
+crons = ["7,22,37,52 7-10 * * mon-fri", "30 10,11 * * mon-fri"]
 
 [vars]
 GITHUB_REPO = "nevana/kantinen-swipe"
