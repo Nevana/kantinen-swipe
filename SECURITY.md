@@ -17,7 +17,7 @@ Out of scope: the upstream API behind it (owned by third parties) and issues tha
 ## Measures in the repository
 
 - No runtime dependencies (Node standard library only).
-- Actions in the workflow are pinned to commit SHAs, Dependabot keeps them up to date.
+- Actions in the workflow are pinned to commit SHAs, Dependabot keeps them and `wrangler` (`deploy/`) up to date.
 - Workflow permissions default to `contents: read` only; the Cloudflare token is present only in the upload step.
 - No pull-request or issue triggers, so strangers cannot run code with secrets.
 - Inputs (date, IDs) are validated at trust boundaries; images only for the whitelisted bistros.

@@ -44,7 +44,7 @@ Kantinen-Swipe: vanilla JS, Node ≥ 20, **no dependencies**. UI text, code comm
 
 ## Workflow `.github/workflows/update.yml`
 
-- Third-party actions stay pinned to commit SHAs, `wrangler` to a fixed version. The token may appear only in the upload step.
+- Third-party actions stay pinned to commit SHAs, `wrangler` to a fixed version (`deploy/package.json` plus lockfile). The token may appear only in the upload step.
 - Never let it react to pull requests or issues from strangers.
 - The workflow has no `schedule:`. The schedule (Mon–Fri 9–12 Berlin time, every 15 minutes) comes from the Cloudflare Worker in `scheduler/` via `workflow_dispatch`. Do not remove `workflow_dispatch` from the workflow. Changes to `scheduler/` take effect only after `wrangler deploy` by the owner. Mind the action quotas (500 Cloudflare deployments/month).
 - **Do not reintroduce `schedule:`/`cron:` in `update.yml`.** GitHub runs scheduled workflows as whoever last changed them. An agent commit (author `claude`) silenced the schedule (December 2026), and GitHub cron is unreliable anyway. That is what the worker is for.

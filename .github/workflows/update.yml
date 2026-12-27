@@ -12,7 +12,7 @@ on:
 #
 # Sicherheit (öffentliches Repository): Der Workflow reagiert nur auf workflow_dispatch (Worker, manuell)
 # und Push auf main – nie auf Pull Requests oder Issues von Fremden. Fremde Actions sind auf
-# Commit-SHAs festgenagelt, wrangler auf eine feste Version, der Token liegt nur im Upload-Schritt.
+# Commit-SHAs festgenagelt, wrangler auf eine feste Version (deploy/package-lock.json), der Token liegt nur im Upload-Schritt.
 env:
   CLOUDFLARE_ACCOUNT_ID: 79fab7ba8281e9175f88dbd237449df9
   PAGES_PROJECT: kantinen-swipe
@@ -103,6 +103,9 @@ jobs:
           key: nutrition-${{ hashFiles('.cache/nutrition.json') }}
         continue-on-error: true # Cache mit gleichem Inhalt existiert schon
 
+      - name: wrangler installieren # feste Version samt Lockfile aus deploy/, ohne Token in der Umgebung
+        run: npm ci --prefix deploy --no-audit --no-fund
+
       - name: Zu Cloudflare Pages hochladen
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -111,4 +114,4 @@ jobs:
             echo "::error::Secret CLOUDFLARE_API_TOKEN fehlt (Settings → Secrets and variables → Actions)."
             exit 1
           fi
-          npx --yes wrangler@4.173.1 pages deploy dist --project-name "$PAGES_PROJECT" --branch main --commit-dirty=true
+          deploy/node_modules/.bin/wrangler pages deploy dist --project-name "$PAGES_PROJECT" --branch main --commit-dirty=true
