@@ -10,7 +10,9 @@ diet.js            Classifies vegan / vegetarian / fish / meat
 build-static.js    Creates the static snapshot version in dist/
 test/              Tests (`npm test`, node:test; UI tests with Playwright, API mocked)
 .github/workflows/update.yml  Build + publish to Cloudflare Pages
-.github/dependabot.yml, CODEOWNERS  Action updates, owners of workflow and security files
+.github/dependabot.yml, CODEOWNERS  Action and wrangler updates, owners of workflow and security files
+.github/workflows/ci.yml  tests for pull requests (no secrets)
+deploy/            pinned wrangler for the upload (package.json, lockfile)
 scheduler/         Cloudflare Worker: timer and watchdog (worker.js, wrangler.toml)
 public/index.html, app.js, styles.css   Markup, swipe logic, styles (mobile first, light/dark)
 public/game.js     Minigame "Tablett-Rush" (loaded only on start)

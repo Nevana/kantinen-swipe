@@ -1,6 +1,5 @@
-# Hält die festgenagelten GitHub Actions aktuell (Commit-SHAs bleiben, Dependabot aktualisiert sie).
-# Das Projekt hat keine npm-Abhängigkeiten, deshalb gibt es keinen npm-Eintrag.
-# wrangler steht fest im Workflow (npx wrangler@x.y.z) und wird von Hand angehoben.
+# Hält die festgenagelten GitHub Actions und wrangler (deploy/) aktuell: Dependabot öffnet dafür Pull Requests.
+# Die App selbst hat keine npm-Abhängigkeiten.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -18,3 +17,16 @@ updates:
     groups:
       actions:
         patterns: ['*']
+
+  - package-ecosystem: npm
+    directory: /deploy
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: 'Deploy:'

@@ -15,7 +15,7 @@ Options: `IMG_CACHE=.cache/img` (keep images; an image counts as fresh for 24 h,
 
 ## Cloudflare Pages
 
-`.github/workflows/update.yml` builds the site and uploads it with `wrangler pages deploy` (free tier). Images are kept in the Actions cache between runs.
+`.github/workflows/update.yml` builds the site and uploads it with `wrangler pages deploy` (free tier). `wrangler` is pinned in `deploy/package.json`; Dependabot proposes updates as pull requests, and `.github/workflows/ci.yml` tests them. Images are kept in the Actions cache between runs.
 
 - **Triggers:** Mon–Fri 9:00–11:59 Berlin time every 15 minutes via the Worker (below), on every push to `main`, and manually under *Actions → Speiseplan aktualisieren*. The workflow deliberately has no `schedule:`. Runs do not overlap (`concurrency`).
 - **If the API is down,** the run fails and the last published site stays online.
