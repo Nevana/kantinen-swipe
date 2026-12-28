@@ -28,7 +28,7 @@ Options: `IMG_CACHE=.cache/img` (keep images; an image counts as fresh for 24 h,
 GitHub's `schedule:` starts late or not at all. So a Worker (`scheduler/worker.js`, cron in `wrangler.toml`) triggers the workflow via `workflow_dispatch`.
 
 - **Schedule:** Cloudflare cron only knows UTC. It runs Mon–Fri 7–10 UTC (minutes 7, 22, 37, 52); `worker.js` only starts the workflow when it is 9:00–11:59 in Berlin. To change the window: `imZeitfenster` in `worker.js`, and `crons` in `wrangler.toml` if needed.
-- **Watchdog:** at 12:30 Berlin time it reads `SITE_URL/data/index.json` and sends a mail (Cloudflare Email Routing, binding `MAIL`) if the build is not from today, the file is missing or the site does not respond.
+- **Watchdog:** at 10:00 Berlin time it reads `SITE_URL/data/index.json` and sends a mail (Cloudflare Email Routing, binding `MAIL`) if the build is not from today, the file is missing or the site does not respond.
 - **Setup (once):**
   ```bash
   cd scheduler

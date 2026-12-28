@@ -76,7 +76,7 @@ import { pruefeAktualitaet, sendeMail, waechter, waechterZeit, WAECHTER_CRON } f
 import { readFile } from 'node:fs/promises';
 
 const wEnv = { ...env, SITE_URL: 'https://seite.example', MAIL_TO: 'ich@example.org' };
-const jetzt = new Date('2026-12-10T11:30:00Z'); // Do 12:30 Berlin
+const jetzt = new Date('2026-12-10T09:00:00Z'); // Do 10:00 Berlin
 const seite = (generatedAt, status = 200) => async () => new Response(JSON.stringify({ generatedAt }), { status });
 
 test('Wächter: Build von heute ist in Ordnung, gestern oder kaputt ist ein Problem', async () => {
@@ -119,12 +119,12 @@ test('Wächter: fehlende Bindung oder Adressen wirft ohne zu senden', async () =
   assert.equal(gesendet.length, 0);
 });
 
-test('Wächter: läuft nur um 12 Uhr Berliner Zeit, Mo–Fr (Sommer und Winter)', () => {
-  assert.equal(waechterZeit(new Date('2026-12-10T11:30:00Z')), true);  // Winter 12:30
-  assert.equal(waechterZeit(new Date('2026-12-10T10:30:00Z')), false); // 11:30
-  assert.equal(waechterZeit(new Date('2026-07-09T10:30:00Z')), true);  // Sommer 12:30
-  assert.equal(waechterZeit(new Date('2026-07-09T11:30:00Z')), false); // 13:30
-  assert.equal(waechterZeit(new Date('2026-12-12T11:30:00Z')), false); // Samstag
+test('Wächter: läuft nur um 10 Uhr Berliner Zeit, Mo–Fr (Sommer und Winter)', () => {
+  assert.equal(waechterZeit(new Date('2026-12-10T09:00:00Z')), true);  // Winter 10:00
+  assert.equal(waechterZeit(new Date('2026-12-10T08:00:00Z')), false); // 9:00
+  assert.equal(waechterZeit(new Date('2026-07-09T08:00:00Z')), true);  // Sommer 10:00
+  assert.equal(waechterZeit(new Date('2026-07-09T09:00:00Z')), false); // 11:00
+  assert.equal(waechterZeit(new Date('2026-12-12T09:00:00Z')), false); // Samstag
 });
 
 test('scheduled: Wächter-Cron löst keinen Build aus, Cron-Zeile steht in wrangler.toml', async () => {
@@ -132,7 +132,7 @@ test('scheduled: Wächter-Cron löst keinen Build aus, Cron-Zeile steht in wrang
   const f = mockFetch(204);
   globalThis.fetch = f;
   try {
-    await worker.scheduled({ cron: WAECHTER_CRON, scheduledTime: Date.parse('2026-12-10T10:30:00Z') }, wEnv); // 11:30, nicht dran
+    await worker.scheduled({ cron: WAECHTER_CRON, scheduledTime: Date.parse('2026-12-10T08:00:00Z') }, wEnv); // 9:00, nicht dran
     assert.equal(f.calls.length, 0);
   } finally { globalThis.fetch = echt; }
   const toml = await readFile(new URL('../scheduler/wrangler.toml', import.meta.url), 'utf8');
